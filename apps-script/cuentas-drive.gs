@@ -14,7 +14,7 @@ function sincronizarCuentas() {
   const it = DriveApp.getFolderById(CARPETA_CUENTAS_ID).getFiles();
   while (it.hasNext()) {
     const f = it.next();
-    const m = /^por_prioridad_(?:dia_)?(\d{2})-(\d{2})-(\d{4})\.xlsx$/i.exec(f.getName());
+    const m = /^por_prioridad.*?(\d{2})-(\d{2})-(\d{4}).*\.xlsx$/i.exec(f.getName());
     if (!m) continue;
     const fecha = m[3] + '-' + m[2] + '-' + m[1];
     if (fecha > fechaMejor) { fechaMejor = fecha; mejor = f; }

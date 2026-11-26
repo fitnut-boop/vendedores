@@ -1,7 +1,7 @@
 /**
  * Cuentas corrientes: carga sola el Excel más nuevo "por_prioridad_dia_DD-MM-AAAA.xlsx" de la carpeta de cobranzas.
  * Va en el MISMO proyecto de Apps Script que objetivos-drive.gs (usa sus constantes SUPABASE_URL y sinTildes
- * y las mismas propiedades SUPABASE_ANON_KEY y TOKEN_OBJETIVOS). Corre cada 2 horas y solo sube si el archivo cambió.
+ * y las mismas propiedades SUPABASE_ANON_KEY y TOKEN_OBJETIVOS). Corre cada hora y solo sube si el archivo cambió (el Excel del día aparece cerca de las 8:40).
  */
 const CARPETA_CUENTAS_ID = '1gtXdWu3TkFT6IMyaAG5WV-5xIjpxH5aE';
 
@@ -64,8 +64,8 @@ function leerCuentas(archivo) {
   }
 }
 
-// Programa la carga cada 2 horas (el Excel nuevo aparece a media mañana)
+// Programa la carga cada hora (el Excel nuevo aparece cerca de las 8:40) y carga el último ahora mismo
 function instalarDisparadorCuentas() {
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'sincronizarCuentas').forEach(t => ScriptApp.deleteTrigger(t));
-  ScriptApp.newTrigger('sincronizarCuentas').timeBased().everyHours(2).create();
+  ScriptApp.newTrigger('sincronizarCuentas').timeBased().everyHours(1).create();
 }

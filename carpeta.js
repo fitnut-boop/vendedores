@@ -110,14 +110,19 @@ function pintarCarpeta() {
 
   // ----- filtros y búsqueda -----
   const filtros = [['todos', 'Todos', cl.length], ['sin', 'No compraron', sin.length], ['venc', 'Con deuda vencida', venc.length], ['ped', 'Con pedido pendiente', ped.length], ['top', '★ Top 4', top4.length]];
-  const barra = el('div', 'carp-filtros');
+  const barra = el('div', 'carp-filtros' + (carp.verFiltros ? ' abiertos' : ''));
+  const chips = el('div', 'carp-chips');
   for (const [key, nom, n] of filtros) {
     const b = el('button', 'cc-chip' + (carp.filtro === key ? ' on' : ''), `${nom} · ${n}`); b.type = 'button';
-    b.addEventListener('click', () => { carp.filtro = key; pintarCarpeta(); }); barra.append(b);
+    b.addEventListener('click', () => { carp.filtro = key; carp.verFiltros = false; pintarCarpeta(); }); chips.append(b);
   }
+  const fila1 = el('div', 'carp-bus-fila');
   const bus = el('input', 'carp-bus'); bus.type = 'search'; bus.placeholder = 'Buscar cliente o N°'; bus.value = carp.busca;
   bus.addEventListener('input', () => { carp.busca = bus.value; pintarLista(); });
-  barra.append(bus); cuerpo.append(barra);
+  const act = filtros.find(f => f[0] === carp.filtro);
+  const fbtn = el('button', 'carp-fbtn' + (carp.filtro !== 'todos' ? ' on' : ''), carp.filtro !== 'todos' ? `Filtro: ${act[1]} · ${act[2]}` : 'Filtros'); fbtn.type = 'button';
+  fbtn.addEventListener('click', () => { carp.verFiltros = !carp.verFiltros; barra.classList.toggle('abiertos', carp.verFiltros); });
+  fila1.append(bus, fbtn); barra.append(fila1, chips); cuerpo.append(barra);
   // ubicación: ordenar por cercanía y ver el mapa
   const geo = el('div', 'carp-geo');
   const bCerca = el('button', 'btn carp-geo-b' + (carp.orden === 'cerca' ? ' on' : ''), carp.orden === 'cerca' ? '📍 Ordenados por cercanía · volver al volumen' : '📍 Ordenar por cercanía'); bCerca.type = 'button';
@@ -173,11 +178,14 @@ function pintarLista() {
     const fila = el('button', 'carp-fila'); fila.type = 'button';
     const nom = el('div', 'carp-nom'); nom.append(el('b', null, c.razon), el('small', null, `N° ${c.id}${c.fantasia && c.fantasia !== c.razon ? ' · ' + c.fantasia : ''}`));
     const comp = (c.categorias || []).filter(x => universo.includes(x)).length;
-    fila.append(el('i', 'carp-mk ' + (c.compro ? 'si' : 'no'), carp.orden === 'cerca' ? String(n) : c.compro ? '✓' : '✗'), nom, el('span', 'carp-cat', `${comp} de ${universo.length} categ.`), el('span', 'carp-monto', c.compro ? plata2(c.importe) : '—'));
-    if (dist.has(c.id)) fila.append(el('span', 'carp-dist', distTxt(dist.get(c.id))));
-    else if (carp.orden === 'cerca') fila.append(el('span', 'carp-dist sin', 'sin ubicación'));
-    if (Number(c.vencido) > 0) fila.append(el('span', 'tag mal', 'deuda vencida'));
-    if (c.pedido) fila.append(el('span', 'tag', 'pedido pendiente'));
+    fila.append(el('i', 'carp-mk ' + (c.compro ? 'si' : 'no'), carp.orden === 'cerca' ? String(n) : c.compro ? '✓' : '✗'), nom, el('span', 'carp-monto', c.compro ? plata2(c.importe) : '—'));
+    const extra = el('div', 'carp-extra');
+    extra.append(el('span', 'carp-cat', `${comp} de ${universo.length} categ.`));
+    if (dist.has(c.id)) extra.append(el('span', 'carp-dist', distTxt(dist.get(c.id))));
+    else if (carp.orden === 'cerca') extra.append(el('span', 'carp-dist sin', 'sin ubicación'));
+    if (Number(c.vencido) > 0) extra.append(el('span', 'tag mal', 'deuda vencida'));
+    if (c.pedido) extra.append(el('span', 'tag', 'pedido pendiente'));
+    fila.append(extra);
     fila.addEventListener('click', () => { carp.abierto = carp.abierto === c.id ? null : c.id; carp.tab = 'sum'; pintarLista(); });
     w.append(fila);
     if (carp.abierto === c.id) w.append(detalleCliente(c, universo));

@@ -1071,3 +1071,45 @@ details.ayuda summary{font-weight:700}
   .rg-fr-pct.alta{background:#3562cf}.rg-fr-pct.media{background:#7d9cdc;color:#0f1b33}
   .acc-badge{background:linear-gradient(145deg,#3b78f0,#2a54c0)}
 }@media (max-width:720px){.avatar-sm{background:#3562cf;color:#fff}.carp-cab .avatar-sm{background:#fff;color:#2a54c0}}
+
+/* ===== Carpeta: filtros plegados y tarjetas de cliente simples ===== */
+.carp-bus-fila{display:flex;gap:8px;flex:1 1 100%;align-items:center}
+.carp-bus-fila .carp-bus{flex:1}
+.carp-fbtn{display:none}
+.carp-chips{display:contents}
+.carp-extra{display:contents}
+@media (max-width:640px){
+  .carp-filtros{flex-direction:column;align-items:stretch;gap:8px}
+  .carp-bus{min-height:44px;font-size:16px}
+  .carp-fbtn{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 16px;border-radius:999px;border:1.5px solid #c3cbe0;background:#fff;color:#0f1b33;font:inherit;font-weight:700;white-space:nowrap;max-width:62%;overflow:hidden;text-overflow:ellipsis}
+  .carp-fbtn::after{content:"▾";font-size:12px}
+  .carp-fbtn.on{background:#eaf0ff;border-color:#3562cf;color:#2a54c0}
+  .carp-chips{display:none;flex-wrap:wrap;gap:6px}
+  .carp-filtros.abiertos .carp-chips{display:flex}
+  .carp-geo{margin-top:6px}
+  /* tarjeta de cliente: nombre, importe y una linea con lo importante */
+  .carp-cli{margin-bottom:8px;border-radius:14px}
+  .carp-fila{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:2px 12px;padding:12px}
+  .carp-mk{width:30px;height:30px;grid-row:1}
+  .carp-nom{grid-column:2;min-width:0}
+  .carp-nom b{font-size:15px;line-height:1.25}
+  .carp-nom small{font-size:12px}
+  .carp-monto{grid-column:3;min-width:0;font-size:14px}
+  .carp-extra{display:flex;flex-wrap:wrap;gap:6px;grid-column:2/-1;margin-top:4px}
+  .carp-extra .carp-cat{display:none}
+  .carp-extra:empty{display:none}
+  .carp-extra .tag{font-size:12px;padding:2px 9px}
+  /* cliente desplegado */
+  .carp-det{border-top:1px solid #e2e7f3}
+  .carp-tabs{padding:6px 6px 0;gap:2px}
+  .carp-tabs button{padding:9px 12px;font-size:14px}
+  .carp-det-cuerpo{padding:12px}
+  .carp-k2s{grid-template-columns:1fr;gap:6px}
+  .carp-k2{display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:0 10px;padding:10px 12px;border-radius:12px;border-left-width:5px}
+  .carp-k2 small{font-size:11px}
+  .carp-k2 b{font-size:17px;text-align:right}
+  .carp-k2 span{grid-column:1/-1;font-size:12.5px}
+  .carp-ir{width:100%;justify-content:center;margin-top:10px}
+  .carp-rec{padding:10px 14px}.carp-rec li{font-size:14.5px;margin:6px 0}
+  .carp-linea{font-size:14px}
+}

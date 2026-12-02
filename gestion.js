@@ -118,6 +118,7 @@ function rutasDeHoy(rutas) {
   const justas = delDia.filter(r => Number(r.periodicidad) <= 1 || (Number(r.semana) || 1) === cicloHoy(Number(r.periodicidad)));
   return justas.length ? justas : delDia;
 }
+let rutReco = new Set();   // rutas recomendadas de hoy (se marcan en la grilla)
 let rutVerComo = (() => { try { return Number(sessionStorage.getItem('rutVerComo')) || 0; } catch { return 0; } })();   // administración: "ver como" un vendedor (0 = todos)
 
 async function cargarRutas(autoAbrir) {
@@ -142,16 +143,17 @@ async function cargarRutas(autoAbrir) {
     bar.append(sel); cont.append(bar);
   }
   if (miId && !datos.length) { estado.textContent = 'No tenés rutas asignadas.'; return; }
-  estado.textContent = miId ? 'Tu ruta de hoy ya está elegida. Podés cambiarla tocando otra.' : 'Tocá un vendedor para ver sus rutas. Cada casillero muestra la ruta y el % de clientes que compró; tocalo para ver el detalle.';
+  estado.textContent = miId ? 'La ruta de hoy está marcada como recomendada. Tocá cualquier casillero para ver sus clientes.' : 'Tocá un vendedor para ver sus rutas. Cada casillero muestra la ruta y el % de clientes que compró; tocalo para ver el detalle.';
 
   // opciones para cambiar de ruta dentro de la carpeta
   const opcionesDe = rutas => rutas.flatMap(r => { const ds = diasDe(r).filter(d => NOM_DIA_C[d]); return (ds.length ? ds : ['']).map(d => ({ r, titulo: etiquetaRuta(r, d), dia: d })); })
     .sort((x, y) => (Number(x.dia) || 9) - (Number(y.dia) || 9) || (Number(x.r.semana) || 0) - (Number(y.r.semana) || 0) || x.r.id_ruta - y.r.id_ruta);
 
   const hoyR = miId ? rutasDeHoy(datos) : [];
+  rutReco = new Set(hoyR.map(r => r.id_ruta));
   if (miId) {
     const bn = el('div', 'rut-hoy');
-    bn.append(el('small', null, `RUTA DE HOY · ${NOM_DIA_C[hoyCod] || ''}`));
+    bn.append(el('small', null, `RUTA RECOMENDADA DE HOY · ${NOM_DIA_C[hoyCod] || ''}`));
     if (hoyR.length) for (const r of hoyR) {
       const b = el('button', 'rut-hoy-btn'); b.type = 'button';
       b.append(el('b', null, `Ruta ${r.id_ruta}${Number(r.periodicidad) > 1 ? ' · Sem. ' + (Number(r.semana) || 1) : ''}`), el('span', null, `${nClientes(r.clientes)} · compraron ${nf0.format(r.compraron)} (${r.clientes ? nf0.format(r.compraron / r.clientes * 100) : 0}%)`), el('i', 'rut-hoy-go', 'Abrir'));
@@ -159,7 +161,6 @@ async function cargarRutas(autoAbrir) {
       bn.append(b);
     } else bn.append(el('p', null, 'Hoy no tenés ruta de visita. Elegí otra más abajo.'));
     cont.append(bn);
-    if (autoAbrir === true && hoyR.length) abrirCarpeta(hoyR[0], etiquetaRuta(hoyR[0], hoyCod), opcionesDe(datos));
   }
 
   const ley = el('div', 'rg-ley');
@@ -229,6 +230,7 @@ function filaRuta(r, tituloDia, opc) {
   const c = Number(r.clientes), k = Number(r.compraron), cob = c ? k / c * 100 : 0;
   const b = el('button', 'rg-fr'); b.type = 'button';
   const t = el('div'); t.append(el('b', null, 'Ruta ' + r.id_ruta + (Number(r.periodicidad) > 1 ? ' · Sem. ' + (Number(r.semana) || 1) : '')), el('small', null, `${nClientes(c)} · compraron ${nf0.format(k)}`));
+  if (rutReco.has(r.id_ruta)) { b.classList.add('reco'); t.append(el('em', 'reco-tag', '★ Recomendada')); }
   b.append(t, el('span', 'rg-fr-pct ' + claseCob(c, cob), c ? `${nf0.format(cob)}%` : '—'));
   b.addEventListener('click', () => abrirCarpeta(r, tituloDia, opc));
   return b;
@@ -240,6 +242,7 @@ function botonRuta(r, tituloDia, opc) {
   const b = el('button', 'rg-ruta ' + (!c ? 'vacia' : cob >= 65 ? 'alta' : cob >= 45 ? 'media' : 'baja')); b.type = 'button';
   b.title = `Ruta ${r.id_ruta} · ${nClientes(c)} · compraron ${k} · cobertura ${nf0.format(cob)}%`;
   b.append(el('small', null, 'Ruta ' + r.id_ruta), el('b', null, c ? `${nf0.format(cob)}%` : '—'));
+  if (rutReco.has(r.id_ruta)) { b.classList.add('reco'); b.append(el('em', 'reco-tag', '★ Recomendada')); }
   b.addEventListener('click', () => abrirCarpeta(r, tituloDia, opc));
   return b;
 }

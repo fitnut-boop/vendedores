@@ -205,6 +205,18 @@ async function initAuth() {
   logueado = true;
   esAdmin = p?.rol === 'admin';
   esJefe = esAdmin || p?.rol === 'jefe';
+  // Administración: "ver como vendedor" (sin crear usuarios ni tocar contraseñas). Solo cambia lo que se muestra: los datos siguen siendo los de administración.
+  let comoId = 0; try { comoId = esAdmin ? Number(sessionStorage.getItem('verComoVend')) || 0 : 0; } catch { /* sin sessionStorage */ }
+  if (comoId) {
+    const { data: cv } = await sb.from('vendedores_config').select('nombre_mostrar').eq('id', comoId).maybeSingle();
+    esAdmin = false; esJefe = false;
+    Object.assign(perfilActual, { rol: 'vendedor', idVendedor: comoId, nombre: cv?.nombre_mostrar || ('Vendedor ' + comoId) });
+    const bn = document.createElement('div'); bn.id = 'comoBanner';
+    const tx = document.createElement('span'); tx.textContent = `Estás viendo la app como ${perfilActual.nombre} (vista de vendedor)`;
+    const bt = document.createElement('button'); bt.type = 'button'; bt.textContent = 'Volver a administración';
+    bt.addEventListener('click', () => { try { sessionStorage.removeItem('verComoVend'); } catch { /* nada */ } location.reload(); });
+    bn.append(tx, bt); document.body.prepend(bn); document.body.classList.add('con-como');
+  }
   aplicarRol();
   if (esAdmin) cargarVendedores();
   if (!perfilActual.cuentaLista) setTimeout(() => { if (typeof abrirCuenta === 'function') abrirCuenta(true); }, 300);   // primer ingreso: mail asociado y contraseña propia
@@ -280,6 +292,11 @@ async function cargarVendedores() {
   if (error) { cont.textContent = 'No se pudo cargar la lista de vendedores.'; return; }
   const { data: cfgV } = await sb.from('vendedores_config').select('id,nombre_mostrar').order('id');   // códigos de vendedor de Chess
   $('#cardVend').hidden = false;
+  const selComo = $('#comoSel');
+  if (selComo && !selComo.options.length) {
+    for (const v of cfgV || []) selComo.append(new Option(`${v.nombre_mostrar || 'Vendedor'} (código ${v.id})`, String(v.id)));
+    $('#comoGo').onclick = () => { try { sessionStorage.setItem('verComoVend', selComo.value); } catch { /* nada */ } location.reload(); };
+  }
   const pend = data.filter(u => u.rol === 'pendiente'), resto = data.filter(u => u.rol !== 'pendiente');
   const insignia = $('[data-tab="datos"] .badge'); insignia.textContent = pend.length; insignia.hidden = !pend.length;
 

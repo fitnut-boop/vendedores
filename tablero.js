@@ -74,11 +74,31 @@ function medidor(pct, estado) {
   return svg;
 }
 
-// Tarjeta de indicador: etiqueta, valor grande, medidor, barra fina con marca del 100% y dos líneas de detalle
+// Ícono de cada tarjeta según lo que mide (trazos simples, sin dependencias)
+const K_ICONOS = [
+  [/atraso/i, 'k-ic-ro', 'M12 3 2 20h20L12 3Z M12 10v5 M12 18h.01'],
+  [/altas/i, 'k-ic-ve', 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z M19 8v6 M22 11h-6'],
+  [/clientes|ccc/i, 'k-ic-am', 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z M22 21v-2a4 4 0 0 0-3-3.9 M16 3.1a4 4 0 0 1 0 7.8'],
+  [/purina|hileret/i, 'k-ic-vi', 'M12 21s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 11c0 5.5-7 10-7 10Z'],
+  [/nestl/i, 'k-ic-te', 'M5 19c0-9 6-15 15-15 0 9-6 15-15 15Z M5 19 13 11'],
+  [/total|kg/i, 'k-ic-az', 'M21 8 12 3 3 8v8l9 5 9-5V8Z M3 8l9 5 9-5 M12 13v8']
+];
+function iconoTarjeta(etiqueta) {
+  const m = K_ICONOS.find(x => x[0].test(etiqueta));
+  if (!m) return null;
+  const s = el('span', 'k-ic ' + m[1]); s.setAttribute('aria-hidden', 'true');
+  const svg = svgEl('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.9', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+  for (const d of m[2].split(' M')) svg.append(svgEl('path', { d: d.startsWith('M') ? d : 'M' + d }));
+  s.append(svg); return s;
+}
+
+// Tarjeta de indicador: ícono, etiqueta, valor grande, medidor, barra fina con marca del 100% y dos líneas de detalle
 function tarjeta(etiqueta, valor, pct, lineas, tono, estado) {
   const c = el('div', 'kcard' + (tono ? ' ' + tono : ''));
   const sup = el('div', 'k-sup');
-  const izq = el('div'); izq.append(el('small', 'k-et', etiqueta), el('div', 'k-val', valor));
+  const izq = el('div'); const ic = iconoTarjeta(etiqueta);
+  const cab = el('div', 'k-cab'); if (ic) cab.append(ic); cab.append(el('small', 'k-et', etiqueta));
+  izq.append(cab, el('div', 'k-val', valor));
   sup.append(izq, medidor(pct, estado));
   c.append(sup);
   if (pct != null) c.append(barraFina(pct, estado));
@@ -201,6 +221,8 @@ function renderPills() {
     b.addEventListener('click', () => { mesRes = d; cargarResumen(); });
     cont.append(b);
   }
+  const on = cont.querySelector('.on');
+  if (on) cont.scrollLeft = Math.max(0, on.offsetLeft - (cont.clientWidth - on.offsetWidth) / 2);
 }
 
 function renderEncabezado(info) {

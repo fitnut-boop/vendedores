@@ -300,7 +300,8 @@ async function cargarCuentas() {
   } catch (e) { estado.textContent = msgErr(e); return; }
   if (!filas.length) { estado.textContent = 'No hay cuentas corrientes para mostrar. Si todavía no se cargó el Excel, avisá al administrador; si sos vendedor, el administrador tiene que asignarte tu código de vendedor.'; return; }
   const fecha = meta?.fecha_archivo ? new Date(meta.fecha_archivo + 'T12:00:00').toLocaleDateString('es-AR') : '—';
-  estado.textContent = `Archivo ${meta?.archivo || ''} · datos al ${fecha}. Los clientes están ordenados según el día y la semana de su ruta de visita.`;
+  const simple = !esJefe;   // vendedor: vista simple y solo sus clientes · administración: todo el detalle
+  estado.textContent = simple ? `Datos al ${fecha}. Si tenés dudas sobre una cuenta corriente, hablalo con administración.` : `Archivo ${meta?.archivo || ''} · datos al ${fecha}. Los clientes están ordenados según el día y la semana de su ruta de visita.`;
 
   const nombreDe = new Map(cfg.map(v => [v.id, v.nombre_mostrar]));
   const titulo = s => String(s || '').toLowerCase().replace(/(^|\s)\S/g, m => m.toUpperCase());
@@ -317,6 +318,7 @@ async function cargarCuentas() {
     const saldo = Number(f.saldo) || 0, venc = Number(f.vencido) || 0;
     if (saldo === 0 && venc === 0) continue;
     const id = Number(f.id_vendedor) || 0;
+    if (simple && (!perfilActual?.idVendedor || id !== perfilActual.idVendedor)) continue;   // cada vendedor ve solo las suyas
     const prop = (rutasDe.get(f.codigo) || []).filter(r => f.tipo === 'CL');
     const r = prop.find(x => x.id_vendedor === id && diaDe(x)) || prop.find(diaDe) || null;
     const sem = !r ? null : Number(r.periodicidad) > 1 ? 's' + (Number(r.semana) || 1) : 'w';
@@ -341,7 +343,7 @@ async function cargarCuentas() {
       if (ic) cab.append(ic);
       cab.append(el('small', 'k-et', et)); c.append(cab, el('div', 'k-val', val), el('div', 'k-lin', sub)); return c;
     };
-    kp.append(
+    if (!simple) kp.append(
       kpi('Deuda total', plataCorta(T.deuda), `${nf0.format(T.cli)} clientes con deuda`),
       kpi('Vencida', plataCorta(T.venc), `${nf0.format(T.deuda ? T.venc / T.deuda * 100 : 0)}% de la deuda`, 'rojo'),
       kpi('No vencida', plataCorta(T.deuda - T.venc), 'Todavía en plazo'),
@@ -407,13 +409,14 @@ async function cargarCuentas() {
       else if (i.venc > 0) tags.append(el('span', 'tag mal', `${nf0.format(i.atraso)} días de atraso`));
       else tags.append(el('span', 'tag', 'en plazo'));
       // Ruta de visita del cliente y número de vendedor
-      tags.append(el('span', 'tag', i.ruta ? `Ruta ${i.ruta.id_ruta}${i.dia ? ' · ' + NOM_DIA[i.dia] : ''}${i.sem && i.sem !== 'w' ? ' · ' + nomSem(i.sem) : ''}` : 'Sin ruta'));
+      if (!simple) tags.append(el('span', 'tag', i.ruta ? `Ruta ${i.ruta.id_ruta}${i.dia ? ' · ' + NOM_DIA[i.dia] : ''}${i.sem && i.sem !== 'w' ? ' · ' + nomSem(i.sem) : ''}` : 'Sin ruta'));
       if (multi) tags.append(el('span', 'tag', i.idv ? `Vendedor ${i.idv} · ${i.vend}` : i.vend));
       izq.append(tags);
       const d1 = el('div', 'cc-monto'); d1.append(el('small', null, 'Deuda total'), el('b', i.saldo < 0 ? 'ok' : '', dinero(i.saldo)));
       const d2 = el('div', 'cc-monto'); d2.append(el('small', null, 'Vencida'), el('b', i.venc > 0 ? 'rojo' : '', dinero(i.venc)));
       c.append(izq, d1, d2);
-      if (i.saldo > 0 && i.venc > 0) {
+      if (simple) c.classList.add('cc-simple');
+      if (!simple && i.saldo > 0 && i.venc > 0) {
         const pv = Math.min(100, i.venc / i.saldo * 100), bar = el('div', 'cc-pbar'), fill = el('i'); fill.style.width = pv + '%';
         bar.append(fill); bar.title = `${nf0.format(pv)}% de la deuda está vencida`; c.append(bar);
       }

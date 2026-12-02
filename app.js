@@ -446,7 +446,10 @@ function ddShow(input, results, render, pick) {
     b.type = 'button';
     if (i === 0) b.className = 'on';
     render(b, it);
-    b.addEventListener('pointerdown', e => { e.preventDefault(); const p = ddS; ddHide(); p.pick(it); });
+    const elegir = () => { const p = ddS; if (!p) return; ddHide(); p.pick(it); };
+    // mouse: al apretar (no saca el foco del campo); celular: al soltar el dedo sin haber deslizado, así se puede scrollear la lista
+    b.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') { e.preventDefault(); elegir(); } });
+    b.addEventListener('click', elegir);
     return b;
   }));
   dd.hidden = false;

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0a1a3f">
 <title>App Vendedores</title>
-<link rel="stylesheet" href="styles.css?v=202612021100">
+<link rel="stylesheet" href="styles.css?v=202612021300">
 </head>
 <body>
 <header class="top">
@@ -176,6 +176,7 @@
 
 <main id="tab-cot" hidden>
   <section class="card enc">
+    <h3 class="cot-h cot-h-datos">Cliente y condiciones</h3>
     <div class="f">
       <label for="fecha">Fecha</label>
       <input id="fecha" readonly>
@@ -205,13 +206,14 @@
     </div>
   </section>
 
-  <section class="card">
+  <section class="card cot-prod">
+    <h3 class="cot-h cot-h-prod">Productos</h3>
     <div class="head row-grid">
       <span>Código</span><span>Descripción</span><span>Bultos</span><span>Unidades</span>
       <span>Precio lista (bulto)</span><span>Bonif. %</span><span>Precio c/IVA</span><span></span>
     </div>
     <div id="rows"></div>
-    <button id="addRow" type="button" class="btn ghost">+ Agregar producto</button>
+    <button id="addRow" type="button" class="btn ghost">Agregar producto</button>
   </section>
 
   <section class="card tot">
@@ -428,18 +430,18 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=202612021100"></script>
-<script src="app.js?v=202612021100"></script>
-<script src="gestion.js?v=202612021100"></script>
-<script src="tablero.js?v=202612021100"></script>
-<script src="reconocimientos.js?v=202612021100"></script>
-<script src="concursos.js?v=202612021100"></script>
-<script src="lista.js?v=202612021100"></script>
-<script src="cuenta.js?v=202612021100"></script>
-<script src="brenda.js?v=202612021100"></script>
-<script src="categorias.js?v=202612021100"></script>
-<script src="acciones.js?v=202612021100"></script>
-<script src="recuperar.js?v=202612021100"></script>
-<script src="carpeta.js?v=202612021100"></script>
+<script src="config.js?v=202612021300"></script>
+<script src="app.js?v=202612021300"></script>
+<script src="gestion.js?v=202612021300"></script>
+<script src="tablero.js?v=202612021300"></script>
+<script src="reconocimientos.js?v=202612021300"></script>
+<script src="concursos.js?v=202612021300"></script>
+<script src="lista.js?v=202612021300"></script>
+<script src="cuenta.js?v=202612021300"></script>
+<script src="brenda.js?v=202612021300"></script>
+<script src="categorias.js?v=202612021300"></script>
+<script src="acciones.js?v=202612021300"></script>
+<script src="recuperar.js?v=202612021300"></script>
+<script src="carpeta.js?v=202612021300"></script>
 </body>
 </html>

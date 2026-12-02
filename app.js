@@ -455,6 +455,8 @@ function ddPlace() {
   dd.style.top = (r.bottom + 2) + 'px';
 }
 function ddHide() { dd.hidden = true; ddS = null; }
+// Al sacar el foco del campo se cierra con una pequeña demora: en el celu tocar una sugerencia quita el foco antes de que llegue el toque
+function ddHideLater(input) { setTimeout(() => { if (ddS && ddS.input === input) ddHide(); }, 350); }
 function ddShow(input, results, render, pick) {
   if (!results.length) return ddHide();
   ddS = { input, results, idx: 0, render, pick };
@@ -528,7 +530,7 @@ elCli.addEventListener('input', () => {
   }, setCliente);
 });
 elCli.addEventListener('keydown', ddKey);
-elCli.addEventListener('blur', () => { ddHide(); elCli.value = cliente ? cliLabel(cliente) : 'General'; });
+elCli.addEventListener('blur', () => { ddHideLater(elCli); elCli.value = cliente ? cliLabel(cliente) : 'General'; });
 elClear.addEventListener('click', () => setCliente(null));
 elSeg.addEventListener('change', () => { rows.forEach(r => r.refresh()); save(); });
 
@@ -618,12 +620,12 @@ function addRow(init = {}) {
   });
   for (const i of [iCode, iDesc]) i.addEventListener('keydown', ddKey);
   iCode.addEventListener('blur', () => {
-    ddHide();
+    ddHideLater(iCode);
     const m = catalogo.find(i => i.c === iCode.value.trim());
     if (m && r.item !== m) pick(m);
   });
   iDesc.addEventListener('blur', () => {
-    ddHide();
+    ddHideLater(iDesc);
     const m = !r.item && /^\d+$/.test(iDesc.value.trim()) && catalogo.find(i => i.c === iDesc.value.trim());
     if (m) pick(m);
   });

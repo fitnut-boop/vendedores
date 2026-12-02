@@ -1139,3 +1139,12 @@ details.ayuda summary{font-weight:700}
   .carp-k2{grid-template-columns:1fr auto auto}
   .carp-acc>.carp-k2::after{grid-column:3;margin-left:6px}
 }
+
+/* ===== Carpeta movil: fila unica de orden + mapa ===== */
+@media (max-width:640px){
+  .carp-geo{display:flex;flex-direction:row;flex-wrap:nowrap;align-items:center;gap:8px;margin-top:8px}
+  .carp-geo .carp-seg{flex:1 1 auto;width:auto;display:flex;border-radius:12px;border:1.5px solid #c3cbe0;height:42px}
+  .carp-geo .carp-seg button{flex:1;min-height:0;height:100%;padding:0 6px;font-size:14px;white-space:nowrap;border-radius:0}
+  .carp-geo .carp-geo-b{flex:0 0 auto;width:auto;min-height:0;height:42px;padding:0 14px;border-radius:12px;font-size:14px;white-space:nowrap;background:#fff;color:#14306f;border:1.5px solid #c3cbe0}
+  .carp-geo .carp-geo-b.on{background:#eaf0ff;color:#2a54c0;border-color:#3562cf}
+}

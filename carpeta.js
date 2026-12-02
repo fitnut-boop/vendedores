@@ -126,11 +126,11 @@ function pintarCarpeta() {
   // ubicación: ordenar por cercanía y ver el mapa
   const geo = el('div', 'carp-geo');
   const seg = el('div', 'carp-seg');
-  const bVol = el('button', carp.orden === 'cerca' ? '' : 'on', 'Por volumen'); bVol.type = 'button';
-  const bCerca = el('button', carp.orden === 'cerca' ? 'on' : '', '📍 Por cercanía'); bCerca.type = 'button';
-  seg.append(el('small', null, 'Ordenar:'), bVol, bCerca);
+  const bVol = el('button', carp.orden === 'cerca' ? '' : 'on', 'Volumen'); bVol.type = 'button';
+  const bCerca = el('button', carp.orden === 'cerca' ? 'on' : '', '📍 Cercanía'); bCerca.type = 'button';
+  seg.append(bVol, bCerca);
   bVol.addEventListener('click', () => { if (carp.orden === 'cerca') { carp.orden = 'vol'; pintarCarpeta(); } });
-  const bMapa = el('button', 'btn ghost carp-geo-b' + (carp.mapa ? ' on' : ''), carp.mapa ? '🗺️ Ocultar mapa' : '🗺️ Ver mapa'); bMapa.type = 'button';
+  const bMapa = el('button', 'btn ghost carp-geo-b' + (carp.mapa ? ' on' : ''), carp.mapa ? '🗺️ Ocultar' : '🗺️ Mapa'); bMapa.type = 'button';
   const aviso = el('p', 'hint carp-geo-msg'); aviso.hidden = true;
   const falla = m => { aviso.textContent = m; aviso.hidden = false; };
   bCerca.addEventListener('click', async () => {
@@ -140,7 +140,7 @@ function pintarCarpeta() {
       await cargarGeo();
       if (geoError || !geoCli?.size) throw new Error('Todavía no están cargadas las coordenadas de los clientes. Avisá al administrador.');
       carp.pos = posVend = await ubicarVendedor(); carp.orden = 'cerca'; pintarCarpeta();
-    } catch (e) { bCerca.disabled = false; bCerca.textContent = '📍 Por cercanía'; falla(e.message); }
+    } catch (e) { bCerca.disabled = false; bCerca.textContent = '📍 Cercanía'; falla(e.message); }
   });
   bMapa.addEventListener('click', async () => {
     if (carp.mapa) { carp.mapa = false; pintarCarpeta(); return; }
@@ -151,7 +151,7 @@ function pintarCarpeta() {
       carp.mapa = true;
       if (!carp.pos) { try { carp.pos = posVend = await ubicarVendedor(); } catch { /* el mapa se ve igual, sin tu punto */ } }
       pintarCarpeta();
-    } catch (e) { bMapa.disabled = false; bMapa.textContent = '🗺️ Ver mapa'; falla(e.message); }
+    } catch (e) { bMapa.disabled = false; bMapa.textContent = '🗺️ Mapa'; falla(e.message); }
   });
   geo.append(seg, bMapa); cuerpo.append(geo, aviso);
   if (carp.mapa) { const mp = el('div', 'carp-mapa'); mp.id = 'carpMapa'; cuerpo.append(mp); }

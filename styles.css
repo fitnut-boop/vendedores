@@ -1015,3 +1015,20 @@ details.ayuda summary{font-weight:700}
   #sub-rut .hint,.rg-ley{display:none}
   .rut-hoy{padding:12px;margin-bottom:10px}.rut-hoy-btn{padding:10px 12px}.rut-hoy-btn b{font-size:17px}
 }
+
+/* ===== Celular: Resumen mas corto (los datos aparecen antes) ===== */
+@media (max-width:640px){
+  #mesPills{margin-bottom:6px}
+  .kpi-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:0}
+  .kpi-strip .ks{padding:8px 8px 9px;border-radius:12px;min-height:0}
+  .kpi-strip .ks-mes{display:none}
+  .kpi-strip .ks small{font-size:9px;letter-spacing:.04em;line-height:1.2}
+  .kpi-strip .ks b{font-size:19px;margin-top:2px}
+  .res-cab{margin-top:10px}
+  .res-cab h2{font-size:19px;margin:0 0 6px}
+  .res-cab .frase{font-size:13.5px;padding:8px 12px;margin:0 0 8px}
+  #modoNota,.cmp-mes small,#resEstado{display:none}
+  .modo-fact{padding:0;margin:6px 0}
+  .cmp-mes{margin:2px 0 8px}
+  #kCards{gap:10px}
+}

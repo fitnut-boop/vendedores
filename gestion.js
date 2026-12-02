@@ -111,8 +111,11 @@ async function cargarRutas() {
   const { data, error } = await sb.rpc('rutas_grilla', { desde: iso(mesRut), hasta: iso(fin) });
   if (error) { estado.textContent = msgErr(error); return; }
   if (!data?.length) { estado.textContent = 'Todavía no hay rutas cargadas desde Chess.'; return; }
-  estado.textContent = 'Cada casillero es una ruta: número de ruta, cantidad de clientes y % que compró en el mes. Más oscuro = más cobertura. Tocá una ruta para ver el detalle.';
+  estado.textContent = 'Tocá un vendedor para ver sus rutas. Cada casillero muestra la ruta y el % de clientes que compró; tocalo para ver el detalle.';
 
+  const ley = el('div', 'rg-ley');
+  for (const [c, t] of [['alta', '65% o más'], ['media', '45 a 64%'], ['baja', 'menos de 45%']]) { const s = el('span'); s.append(el('i', 'rg-pt ' + c), t); ley.append(s); }
+  cont.append(ley);
   const porVend = new Map();
   for (const r of data) {
     const k = r.vendedor || 'Sin vendedor asignado';
@@ -121,11 +124,17 @@ async function cargarRutas() {
   }
   for (const [nombre, rutas] of porVend) {
     const cli = rutas.reduce((s, r) => s + Number(r.clientes), 0), comp = rutas.reduce((s, r) => s + Number(r.compraron), 0);
-    const tarjeta = el('div', 'rv-card');
-    const cab = el('div', 'rv-head');
-    const tit = el('div'); tit.append(el('b', null, nombre), el('small', null, `${nClientes(cli)} · ${cli ? nf0.format(comp / cli * 100) : 0}% compraron`));
-    cab.append(el('i', 'avatar-sm', iniciales(nombre)), tit);
-    tarjeta.append(cab);
+    const tarjeta = el('div', 'rv-card' + (porVend.size === 1 ? ' abierta' : ''));
+    const pctV = cli ? comp / cli * 100 : 0, claseV = !cli ? 'vacia' : pctV >= 65 ? 'alta' : pctV >= 45 ? 'media' : 'baja';
+    const cab = el('div', 'rv-head'); cab.setAttribute('role', 'button'); cab.tabIndex = 0;
+    const tit = el('div', 'rv-tit'); tit.append(el('b', null, nombre), el('small', null, `${rutas.length} ruta${rutas.length === 1 ? '' : 's'} · ${nClientes(cli)}`));
+    cab.append(el('i', 'avatar-sm', iniciales(nombre)), tit, el('div', 'rv-pct ' + claseV, `${nf0.format(pctV)}%`), el('span', 'rv-chev'));
+    const alternar = () => tarjeta.classList.toggle('abierta');
+    cab.addEventListener('click', alternar);
+    cab.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); alternar(); } });
+    const barraV = el('div', 'rv-barra'), relV = el('i', claseV); relV.style.width = Math.min(100, pctV) + '%'; barraV.append(relV);
+    const cuerpo = el('div', 'rv-cuerpo');
+    tarjeta.append(cab, barraV, cuerpo);
 
     const dias = (r) => String(r.dias_visita || '').split(/[,\s]+/).filter(Boolean);
     const claveFila = r => (Number(r.periodicidad) > 1 ? 's' + (Number(r.semana) || 1) : 'w');
@@ -138,7 +147,8 @@ async function cargarRutas() {
 
     const grid = el('div', 'rgrid'); grid.style.gridTemplateColumns = `56px repeat(${columnas.length}, minmax(0, 1fr))`;
     grid.append(el('span'));
-    for (const [, d] of columnas) grid.append(el('span', 'rg-dia', d));
+    const hoyCod = String(new Date().getDay() + 1);
+    for (const [dc, d] of columnas) grid.append(el('span', 'rg-dia' + (dc === hoyCod ? ' hoy' : ''), d));
     for (const [fk, fn] of filas) {
       grid.append(el('span', 'rg-fila', fn));
       for (const [dc] of columnas) {
@@ -147,9 +157,9 @@ async function cargarRutas() {
         grid.append(celda);
       }
     }
-    tarjeta.append(grid);
+    cuerpo.append(grid);
     const sinDia = rutas.filter(r => !dias(r).some(d => columnas.some(([c]) => c === d)));
-    if (sinDia.length) { const f = el('div', 'rg-sin'); f.append(el('small', null, 'Sin día de visita asignado:')); sinDia.forEach(r => f.append(botonRuta(r, 'Sin día asignado'))); tarjeta.append(f); }
+    if (sinDia.length) { const f = el('div', 'rg-sin'); f.append(el('small', null, 'Sin día de visita asignado:')); sinDia.forEach(r => f.append(botonRuta(r, 'Sin día asignado'))); cuerpo.append(f); }
     cont.append(tarjeta);
   }
 }
@@ -159,7 +169,7 @@ function botonRuta(r, tituloDia) {
   const c = Number(r.clientes), k = Number(r.compraron), cob = c ? k / c * 100 : 0;
   const b = el('button', 'rg-ruta ' + (!c ? 'vacia' : cob >= 65 ? 'alta' : cob >= 45 ? 'media' : 'baja')); b.type = 'button';
   b.title = `Ruta ${r.id_ruta} · ${nClientes(c)} · compraron ${k} · cobertura ${nf0.format(cob)}%`;
-  b.append(el('small', null, String(r.id_ruta)), el('b', null, nf0.format(c)), el('em', null, c ? `${nf0.format(cob)}%` : '—'));
+  b.append(el('small', null, 'Ruta ' + r.id_ruta), el('b', null, c ? `${nf0.format(cob)}%` : '—'));
   b.addEventListener('click', () => abrirCarpeta(r, tituloDia));
   return b;
 }
@@ -256,7 +266,11 @@ async function cargarCuentas() {
     const T = { deuda: 0, venc: 0, favor: 0, cli: 0, m90: 0 };
     for (const i of base) { if (i.saldo > 0) { T.deuda += i.saldo; T.cli++; } else T.favor += -i.saldo; const v = Math.min(Math.max(i.venc, 0), Math.max(i.saldo, 0)); T.venc += v; if (v > 0 && i.atraso > 90) T.m90 += v; }
     kp.replaceChildren();
-    const kpi = (et, val, sub, tono) => { const c = el('div', 'kcard sin-medidor' + (tono ? ' ' + tono : '')); c.append(el('small', 'k-et', et), el('div', 'k-val', val), el('div', 'k-lin', sub)); return c; };
+    const kpi = (et, val, sub, tono) => {
+      const c = el('div', 'kcard sin-medidor' + (tono ? ' ' + tono : '')), cab = el('div', 'k-cab'), ic = iconoTarjeta(et);
+      if (ic) cab.append(ic);
+      cab.append(el('small', 'k-et', et)); c.append(cab, el('div', 'k-val', val), el('div', 'k-lin', sub)); return c;
+    };
     kp.append(
       kpi('Deuda total', plataCorta(T.deuda), `${nf0.format(T.cli)} clientes con deuda`),
       kpi('Vencida', plataCorta(T.venc), `${nf0.format(T.deuda ? T.venc / T.deuda * 100 : 0)}% de la deuda`, 'rojo'),
@@ -314,8 +328,9 @@ async function cargarCuentas() {
     cab.append(t1, t2); lista.append(cab);
 
     for (const i of grupo) {
-      const c = el('div', 'cc-cliente'), izq = el('div', 'cc-cl-izq');
-      izq.append(el('b', null, i.f.nombre));
+      const est = i.saldo < 0 ? 'fav' : i.venc > 0 ? (i.atraso > 90 ? 'grave' : 'venc') : 'plazo';
+      const c = el('div', 'cc-cliente est-' + est), izq = el('div', 'cc-cl-izq');
+      izq.append(el('b', null, titulo(i.f.nombre)));
       const tags = el('div', 'cc-tags');
       tags.append(el('span', 'tag', '#' + i.f.codigo));
       if (i.saldo < 0) tags.append(el('span', 'tag ok', 'saldo a favor'));
@@ -327,7 +342,12 @@ async function cargarCuentas() {
       izq.append(tags);
       const d1 = el('div', 'cc-monto'); d1.append(el('small', null, 'Deuda total'), el('b', i.saldo < 0 ? 'ok' : '', dinero(i.saldo)));
       const d2 = el('div', 'cc-monto'); d2.append(el('small', null, 'Vencida'), el('b', i.venc > 0 ? 'rojo' : '', dinero(i.venc)));
-      c.append(izq, d1, d2); lista.append(c);
+      c.append(izq, d1, d2);
+      if (i.saldo > 0 && i.venc > 0) {
+        const pv = Math.min(100, i.venc / i.saldo * 100), bar = el('div', 'cc-pbar'), fill = el('i'); fill.style.width = pv + '%';
+        bar.append(fill); bar.title = `${nf0.format(pv)}% de la deuda está vencida`; c.append(bar);
+      }
+      lista.append(c);
     }
   }
   pintar();

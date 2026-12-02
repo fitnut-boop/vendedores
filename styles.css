@@ -853,3 +853,97 @@ details.ayuda summary{font-weight:700}
   .tabs button.on{background:var(--hl);color:var(--brand);border-bottom-color:transparent}
   .tabs .lock{top:8px;left:auto;right:6px}
 }
+
+/* ===== Rutas: encabezado con cobertura, leyenda y día de hoy ===== */
+.rg-ley{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--muted);margin:2px 2px 0}
+.rg-ley span{display:inline-flex;align-items:center;gap:6px}
+.rg-pt{display:inline-block;width:12px;height:12px;border-radius:4px}
+.rg-pt.alta{background:#0f2a63}.rg-pt.media{background:#4a6aa8}.rg-pt.baja{background:#a9b8d8}.rg-pt.vacia{background:#d8deec;border:1px solid #b8c2db}
+.rv-card{border-radius:18px;box-shadow:0 1px 2px rgba(10,26,63,.05);padding:16px}
+.rv-head{margin-bottom:8px}
+.rv-tit{flex:1;min-width:0}
+.rv-pct{font:700 20px system-ui,sans-serif;padding:4px 12px;border-radius:999px;background:#e6edff;color:#0f2a63;font-variant-numeric:tabular-nums}
+.rv-pct.media{background:#e8edf8;color:#34508f}.rv-pct.baja{background:#fff2d9;color:#8a5200}.rv-pct.vacia{background:var(--bg);color:var(--muted)}
+.rv-barra{height:8px;background:var(--line);border-radius:99px;overflow:hidden;margin-bottom:14px}
+.rv-barra i{display:block;height:100%;border-radius:99px;background:#0f2a63}.rv-barra i.media{background:#4a6aa8}.rv-barra i.baja{background:#e0a800}
+.rg-dia.hoy{color:#fff;background:var(--brand);border-radius:8px;padding:2px 0}
+.rgrid{gap:8px}
+.rg-celda,.rg-ruta{border-radius:12px}
+.rg-ruta{box-shadow:0 2px 6px rgba(10,26,63,.15);transition:transform .12s ease,box-shadow .12s ease}
+.rg-ruta:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(10,26,63,.25)}
+
+/* ===== Cuentas corrientes: tarjetas con estado ===== */
+.cc-kpis .kcard{border-left-width:1px}
+.cc-kpis .kcard.rojo .k-val{color:var(--bajo)}
+.cc-vend{flex-wrap:nowrap;overflow-x:auto;padding:4px 2px 8px;scrollbar-width:none}
+.cc-vend::-webkit-scrollbar{display:none}
+.cc-chip{flex:0 0 auto;min-height:40px;padding:8px 18px;font-weight:700;box-shadow:0 1px 2px rgba(10,26,63,.05)}
+.cc-tabs{gap:8px;flex-wrap:nowrap;overflow-x:auto;padding:2px 2px 8px;scrollbar-width:none}
+.cc-tabs::-webkit-scrollbar{display:none}
+.cc-tab{flex:0 0 auto;border-radius:999px;font-size:15px;padding:9px 18px;box-shadow:0 1px 2px rgba(10,26,63,.05)}
+.cc-tab small{background:var(--hl);color:var(--brand);border-radius:999px;padding:1px 8px;font-size:12.5px;font-weight:700;margin-left:6px}
+.cc-tab.on{background:#0e7490;border:1px solid #0e7490;color:#fff;padding:9px 18px}
+.cc-tab.on small{background:rgba(255,255,255,.22);color:#fff}
+.cc-sems{border-radius:999px;box-shadow:0 1px 2px rgba(10,26,63,.05)}
+.cc-sem{padding:9px 20px;font-size:15px}
+.cc-grupo{background:var(--hl);border-radius:16px;padding:14px 18px;margin:6px 0 14px;align-items:center}
+.cc-grupo h3{font:600 20px Georgia,'Times New Roman',serif;color:var(--brand)}
+.cc-sum{background:var(--card);border-radius:999px;padding:5px 14px;font-size:14px}
+.cc-cliente{position:relative;border-radius:16px;border-left-width:6px;padding:14px 18px 16px;box-shadow:0 1px 2px rgba(10,26,63,.05);transition:transform .12s ease,box-shadow .12s ease}
+.cc-cliente:hover{transform:translateY(-1px);box-shadow:0 6px 18px rgba(10,26,63,.1)}
+.cc-cliente.est-grave{border-left-color:#b42318}.cc-cliente.est-venc{border-left-color:#e0a800}.cc-cliente.est-plazo{border-left-color:#16803c}.cc-cliente.est-fav{border-left-color:#2563eb}
+.cc-cl-izq b{text-transform:none;font-size:16.5px}
+.tag{font-weight:600}
+.cc-pbar{grid-column:1/-1;height:6px;background:var(--line);border-radius:99px;overflow:hidden;margin-top:2px}
+.cc-pbar i{display:block;height:100%;background:linear-gradient(90deg,#e0a800,#b42318);border-radius:99px}
+
+/* ===== Acciones comerciales: una tarjeta por acción ===== */
+.acc-h{display:flex;align-items:baseline;gap:10px;margin:22px 0 8px;font:600 19px Georgia,'Times New Roman',serif;color:var(--brand)}
+.acc-h small{font:600 13px system-ui,sans-serif;color:var(--muted)}
+.acc-vacio{background:var(--hl);border-radius:12px;padding:12px 16px;color:var(--muted);margin:0}
+.acc-prov h5{margin:18px 0 10px;font-size:13px;letter-spacing:.14em;color:var(--muted)}
+.acc-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+@media (min-width:760px){.acc-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (min-width:1180px){.acc-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.acc-card{display:flex;flex-direction:column;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;box-shadow:0 1px 2px rgba(10,26,63,.05);min-width:0}
+.acc-card.vencida{opacity:.55}
+.acc-top{display:flex;align-items:center;gap:14px}
+.acc-badge{flex-shrink:0;width:64px;height:64px;border-radius:50%;display:grid;place-content:center;text-align:center;color:#fff;background:linear-gradient(145deg,#1d4ed8,#0c2257);box-shadow:0 6px 14px rgba(29,78,216,.35)}
+.acc-badge b{font:700 21px system-ui,sans-serif;line-height:1}
+.acc-badge small{font-size:10px;letter-spacing:.14em;text-transform:uppercase;opacity:.8;margin-top:2px}
+.acc-tt{min-width:0}
+.acc-tt h5{margin:0 0 4px;font:600 18px Georgia,'Times New Roman',serif;color:var(--ink);letter-spacing:0;text-transform:none}
+.acc-vig{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:700}
+.acc-vig.ok{background:#e2f5e8;color:#16803c}.acc-vig.venc{background:#fdeae8;color:#b42318}
+.acc-regla{margin:0;background:var(--hl);border-radius:12px;padding:10px 14px;font-size:14px;line-height:1.45}
+.acc-regla b{color:var(--brand)}
+.acc-prods{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.acc-prods li{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.acc-p-izq{min-width:0}.acc-p-nom{display:block;font-weight:600;font-size:14.5px;line-height:1.3}
+.acc-extra{display:inline-block;margin-top:4px;font-style:normal;font-size:12px;font-weight:700;background:#fff2d9;color:#8a5200;border-radius:999px;padding:2px 10px}
+.acc-p-der{flex-shrink:0;text-align:right}.acc-p-der b{display:block;font-size:16px;font-variant-numeric:tabular-nums;color:#16803c}
+.acc-p-der small{display:block;color:var(--muted);font-size:11.5px;margin-top:2px}
+.acc-id{color:var(--muted);font-size:12px}
+.acc-combo{margin:0;border-radius:18px;box-shadow:0 1px 2px rgba(10,26,63,.05)}
+.acc-combo-cab{background:linear-gradient(135deg,#0c2257,#10306f);color:#fff}
+.acc-combo-cab small{color:#c9d6f5}
+.acc-combo-cab .btn{background:#fff;color:#0c2257;border-color:#fff;border-radius:999px;font-weight:700;min-height:38px;padding:6px 16px}
+@media (prefers-color-scheme:dark){
+  .rg-pt.vacia{border-color:#3a4a70}.rv-pct{background:#14234a;color:#8db4ff}.rv-pct.media{background:#182b57;color:#9db8f0}.rv-pct.baja{background:#33260a;color:#fbbf24}
+  .acc-vig.ok{background:#0f2f1b;color:#4ade80}.acc-vig.venc{background:#3a1a18;color:#ff9d93}.acc-extra{background:#33260a;color:#fbbf24}.acc-p-der b{color:#4ade80}
+}
+
+/* Rutas simplificadas: vendedor plegable y casilleros con solo ruta y % */
+.rv-head{cursor:pointer;margin-bottom:10px;user-select:none}
+.rv-head:focus-visible{outline:3px solid #7aa7ff;outline-offset:3px;border-radius:12px}
+.rv-chev{flex-shrink:0;width:22px;height:22px;position:relative;color:var(--muted)}
+.rv-chev::before{content:"";position:absolute;left:5px;top:6px;width:9px;height:9px;border-right:2.5px solid currentColor;border-bottom:2.5px solid currentColor;transform:rotate(45deg);transition:transform .18s ease}
+.rv-card.abierta .rv-chev::before{transform:rotate(-135deg);top:9px}
+.rv-card:not(.abierta) .rv-cuerpo{display:none}
+.rv-card:not(.abierta) .rv-barra{margin-bottom:0}
+.rv-card.abierta .rv-barra{margin-bottom:16px}
+.rg-ruta small{font-size:11px;opacity:.9;letter-spacing:.02em}
+.rg-ruta b{font-size:22px}
+.rg-ruta{min-height:70px}.rg-celda{min-height:70px}
+.rv-card.abierta{grid-column:1/-1}
+.acc-prods-cab{display:flex;justify-content:space-between;margin-bottom:-4px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:700}

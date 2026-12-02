@@ -76,6 +76,10 @@ function medidor(pct, estado) {
 
 // Ícono de cada tarjeta según lo que mide (trazos simples, sin dependencias)
 const K_ICONOS = [
+  [/no vencida/i, 'k-ic-ve', 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z M12 7v5l3 2'],
+  [/vencida/i, 'k-ic-ro', 'M12 3 2 20h20L12 3Z M12 10v5 M12 18h.01'],
+  [/deuda/i, 'k-ic-az', 'M3 7a2 2 0 0 1 2-2h13v4 M3 7v11a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2Z M16 14h.01'],
+  [/a favor/i, 'k-ic-ve', 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z M9 12l2 2 4-4'],
   [/atraso/i, 'k-ic-ro', 'M12 3 2 20h20L12 3Z M12 10v5 M12 18h.01'],
   [/altas/i, 'k-ic-ve', 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z M19 8v6 M22 11h-6'],
   [/clientes|ccc/i, 'k-ic-am', 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z M22 21v-2a4 4 0 0 0-3-3.9 M16 3.1a4 4 0 0 1 0 7.8'],

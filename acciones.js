@@ -40,12 +40,13 @@ function accEfectiva(f) {
 }
 
 /* ---------- apartado de consulta ---------- */
+const accTitulo = t => String(t || '').toLowerCase().replace(/(^|\s)\S/g, m => m.toUpperCase());
+
 function pintarAcciones() {
   const cont = $('#accCont');
   if (!cont) return;
   cont.replaceChildren();
   const hay = ACC.filas.length;
-  const meta = ACC.meta.filter(m => accProv === 'TODOS' || m.proveedor === accProv);
   $('#accInfo').textContent = hay
     ? 'Archivos: ' + ACC.meta.map(m => `${ACC_PROV[m.proveedor] || m.proveedor} ${m.periodo.slice(5, 7)}/${m.periodo.slice(0, 4)}`).join(' · ') + '. Se actualizan solos desde la carpeta de Drive.'
     : 'Todavía no hay acciones cargadas.';
@@ -65,47 +66,74 @@ function pintarAcciones() {
     .map(f => ({ f, e: accEfectiva(f) })).filter(x => accVencidas || !x.e.vencida);
   const combos = ACC.combos.filter(c => c.segmento === accSeg && (accProv === 'TODOS' || c.proveedor === accProv) && (accVencidas || ((!c.hasta || c.hasta >= hoy) && !accViejo(c.periodo))));
 
-  // Combos
-  const h1 = document.createElement('h4'); h1.className = 'acc-h'; h1.textContent = `Combos (${combos.length})`; cont.append(h1);
-  if (!combos.length) { const p = document.createElement('p'); p.className = 'hint'; p.textContent = 'No hay combos vigentes para este segmento.'; cont.append(p); }
-  for (const c of combos) cont.append(tarjetaCombo(c, hoy));
+  const titulo = (txt, n) => { const h = document.createElement('h4'); h.className = 'acc-h'; h.textContent = txt; const s = document.createElement('small'); s.textContent = n; h.append(s); return h; };
 
-  // Acciones por proveedor y categoría
-  const h2 = document.createElement('h4'); h2.className = 'acc-h'; h2.textContent = `Acciones (${filas.length} productos)`; cont.append(h2);
-  if (!filas.length) { const p = document.createElement('p'); p.className = 'hint'; p.textContent = 'No hay acciones vigentes para este segmento.'; cont.append(p); }
+  // Combos
+  cont.append(titulo('Combos', combos.length ? `${combos.length} vigente${combos.length === 1 ? '' : 's'}` : ''));
+  if (!combos.length) { const p = document.createElement('p'); p.className = 'acc-vacio'; p.textContent = 'No hay combos vigentes para este segmento.'; cont.append(p); }
+  const gc = document.createElement('div'); gc.className = 'acc-grid';
+  for (const c of combos) gc.append(tarjetaCombo(c, hoy));
+  if (combos.length) cont.append(gc);
+
+  // Acciones: una tarjeta por acción (descuento, condición y productos que la tienen)
+  cont.append(titulo('Acciones', filas.length ? `${filas.length} productos` : ''));
+  if (!filas.length) { const p = document.createElement('p'); p.className = 'acc-vacio'; p.textContent = 'No hay acciones vigentes para este segmento.'; cont.append(p); return; }
   const porProv = new Map();
   for (const x of filas) { const k = x.f.proveedor; (porProv.get(k) || porProv.set(k, []).get(k)).push(x); }
   for (const [prov, xs] of porProv) {
     const sec = document.createElement('section'); sec.className = 'acc-prov';
     const t = document.createElement('h5'); t.textContent = ACC_PROV[prov] || prov; sec.append(t);
-    const porCat = new Map();
-    for (const x of xs) { const k = x.f.categoria || 'Otros'; (porCat.get(k) || porCat.set(k, []).get(k)).push(x); }
-    for (const [cat, items] of porCat) {
-      const det = document.createElement('details'); det.className = 'acc-cat'; det.open = true;
-      const sm = document.createElement('summary'); sm.textContent = `${cat.charAt(0) + cat.slice(1).toLowerCase()} (${items.length})`; det.append(sm);
-      const tab = document.createElement('div'); tab.className = 'acc-tabla';
-      const cab = document.createElement('div'); cab.className = 'acc-tr cab';
-      for (const h of ['Producto', 'Mínimo', 'Precio lista c/IVA', 'Bonif.', 'Precio con acción', 'PVP sug.', 'Condición']) { const s = document.createElement('span'); s.textContent = h; cab.append(s); }
-      tab.append(cab);
-      for (const { f, e } of items) tab.append(filaAccion(f, e));
-      det.append(tab); sec.append(det);
-    }
-    cont.append(sec);
+    const grupos = new Map();
+    for (const x of xs) { const f = x.f, k = f.chess_id ? f.chess_id : `${f.categoria}|${f.bonif_total}|${f.unidades_min}`; (grupos.get(k) || grupos.set(k, []).get(k)).push(x); }
+    const lista = [...grupos.values()].sort((a, b) => accPctBase(b) - accPctBase(a));
+    const grid = document.createElement('div'); grid.className = 'acc-grid';
+    for (const g of lista) grid.append(tarjetaAccion(g));
+    sec.append(grid); cont.append(sec);
   }
 }
 
-function filaAccion(f, e) {
-  const r = document.createElement('div'); r.className = 'acc-tr' + (e.vencida ? ' vencida' : '');
-  const celda = (txt, cls) => { const s = document.createElement('span'); if (cls) s.className = cls; s.textContent = txt; return s; };
-  const conAccion = e.total > 0 ? Number(f.costo) * (1 - e.total / 100) : Number(f.costo);
-  const cond = [];
-  if (f.regla === 'combinada') cond.push(`Mínimo ${nf0.format(f.unidades_min)} u combinadas${f.grupo ? ' (grupo ' + f.grupo + ')' : ''}${f.chess_id ? ' · acción ' + f.chess_id : ''}`);
-  else cond.push(`Mínimo ${nf0.format(f.unidades_min)} u por producto${f.chess_id ? ' · acción ' + f.chess_id : ''}`);
-  if (e.viejo) cond.push('Archivo desactualizado (' + String(f.periodo).slice(5, 7) + '/' + String(f.periodo).slice(0, 4) + ')');
-  if (f.nestle_hasta) cond.push(`Nestlé ${Number(f.bonif_adicional)}% ${e.venceNestle ? 'vencida el' : 'hasta'} ${accFechaTxt(f.nestle_hasta)}`);
-  r.append(celda(f.producto, 'nom'), celda(nf0.format(f.unidades_min), 'num'), celda(money(f.costo), 'num'), celda(e.total ? accPct(e.total) : '—', 'num b'),
-    celda(money(conAccion), 'num b'), celda(f.pvp ? money(f.pvp) : '—', 'num'), celda(cond.join(' · '), 'cond'));
-  return r;
+// Porcentaje de la acción: el de FitNut si lo hay; si es solo del proveedor, el total
+const accPctBase = g => Math.max(...g.map(x => (x.e.fit > 0 ? x.e.fit : x.e.total)));
+
+function accEl(tag, cls, txt) { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+
+function tarjetaAccion(g) {
+  const f0 = g[0].f, comb = f0.regla === 'combinada', min = Number(f0.unidades_min) || 1, pct = accPctBase(g);
+  const soloProveedor = g.every(x => !(x.e.fit > 0));
+  const fechas = soloProveedor ? g.map(x => x.f.nestle_hasta).filter(Boolean).sort() : [];
+  const hoy = accHoy(), vencida = g.every(x => x.e.vencida);
+  const card = accEl('article', 'acc-card' + (vencida ? ' vencida' : ''));
+
+  const top = accEl('div', 'acc-top');
+  const badge = accEl('div', 'acc-badge'); badge.append(accEl('b', null, nf0.format(pct) + '%'), accEl('small', null, 'dto.'));
+  const tt = accEl('div', 'acc-tt');
+  tt.append(accEl('h5', null, accTitulo((comb ? f0.grupo : '') || f0.categoria || 'Acción')));
+  const vig = accEl('span', 'acc-vig ' + (vencida ? 'venc' : 'ok'),
+    vencida ? 'Vencida' : fechas.length ? `Hasta el ${accFechaTxt(fechas[fechas.length - 1])}` : 'Vigente');
+  tt.append(vig);
+  top.append(badge, tt); card.append(top);
+
+  // La condición, en una frase
+  const regla = accEl('p', 'acc-regla');
+  const b1 = accEl('b', null, comb ? `Llevando ${nf0.format(min)} unidades o más` : `Desde ${nf0.format(min)} unidad${min === 1 ? '' : 'es'} de cada producto`);
+  regla.append(b1, document.createTextNode(comb ? ', sumando cualquiera de los productos de esta lista.' : '. El mínimo se cuenta producto por producto.'));
+  card.append(regla);
+
+  const cabP = accEl('div', 'acc-prods-cab'); cabP.append(accEl('span', null, 'Producto'), accEl('span', null, 'Precio con la acción'));
+  card.append(cabP);
+  const lista = accEl('ul', 'acc-prods');
+  for (const { f, e } of g.slice().sort((a, b) => a.f.producto.localeCompare(b.f.producto, 'es'))) {
+    const li = accEl('li');
+    const izq = accEl('div', 'acc-p-izq'); izq.append(accEl('span', 'acc-p-nom', accTitulo(f.producto)));
+    if (e.fit > 0 && e.ad > 0) izq.append(accEl('em', 'acc-extra', `+${nf0.format(e.ad)}% Nestlé${f.nestle_hasta ? ' hasta el ' + accFechaTxt(f.nestle_hasta) : ''}`));
+    const conAccion = Number(f.costo) * (1 - e.total / 100);
+    const der = accEl('div', 'acc-p-der'); der.append(accEl('b', null, money(conAccion)), accEl('small', null, 'lista ' + money(f.costo) + (f.pvp ? ' · PVP sug. ' + money(f.pvp) : '')));
+    li.append(izq, der); lista.append(li);
+  }
+  card.append(lista);
+  if (f0.chess_id) card.append(accEl('small', 'acc-id', 'Acción ' + f0.chess_id + ' · precios con IVA'));
+  else card.append(accEl('small', 'acc-id', 'Precios con IVA'));
+  return card;
 }
 
 function tarjetaCombo(c, hoy) {

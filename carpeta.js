@@ -54,7 +54,7 @@ async function abrirCarpeta(r, tituloDia, opc) {
     return;
   }
   if (carp?.map) carp.map.remove();
-  carp = { data, r, tituloDia, opc: opc || null, filtro: 'todos', busca: '', abierto: null, tab: 'sum', orden: posVend && carp?.orden === 'cerca' ? 'cerca' : 'vol', pos: posVend, mapa: false, map: null,
+  carp = { data, r, tituloDia, opc: opc || null, filtro: 'todos', busca: '', abierto: null, tab: null, orden: posVend && carp?.orden === 'cerca' ? 'cerca' : 'vol', pos: posVend, mapa: false, map: null,
     universo: (data.universo || []).filter(u => !CAT_EXCLUIR.test(u.categoria)).sort((a, b) => b.clientes - a.clientes).slice(0, 9).map(u => u.categoria) };
   carp.top = new Set((data.clientes || []).filter(c => c.compro).slice(0, 4).map(c => c.id));
   pintarCarpeta();
@@ -125,18 +125,22 @@ function pintarCarpeta() {
   fila1.append(bus, fbtn); barra.append(fila1, chips); cuerpo.append(barra);
   // ubicación: ordenar por cercanía y ver el mapa
   const geo = el('div', 'carp-geo');
-  const bCerca = el('button', 'btn carp-geo-b' + (carp.orden === 'cerca' ? ' on' : ''), carp.orden === 'cerca' ? '📍 Ordenados por cercanía · volver al volumen' : '📍 Ordenar por cercanía'); bCerca.type = 'button';
+  const seg = el('div', 'carp-seg');
+  const bVol = el('button', carp.orden === 'cerca' ? '' : 'on', 'Por volumen'); bVol.type = 'button';
+  const bCerca = el('button', carp.orden === 'cerca' ? 'on' : '', '📍 Por cercanía'); bCerca.type = 'button';
+  seg.append(el('small', null, 'Ordenar:'), bVol, bCerca);
+  bVol.addEventListener('click', () => { if (carp.orden === 'cerca') { carp.orden = 'vol'; pintarCarpeta(); } });
   const bMapa = el('button', 'btn ghost carp-geo-b' + (carp.mapa ? ' on' : ''), carp.mapa ? '🗺️ Ocultar mapa' : '🗺️ Ver mapa'); bMapa.type = 'button';
   const aviso = el('p', 'hint carp-geo-msg'); aviso.hidden = true;
   const falla = m => { aviso.textContent = m; aviso.hidden = false; };
   bCerca.addEventListener('click', async () => {
-    if (carp.orden === 'cerca') { carp.orden = 'vol'; pintarCarpeta(); return; }
+    if (carp.orden === 'cerca') return;
     bCerca.disabled = true; bCerca.textContent = 'Buscando tu ubicación…';
     try {
       await cargarGeo();
       if (geoError || !geoCli?.size) throw new Error('Todavía no están cargadas las coordenadas de los clientes. Avisá al administrador.');
       carp.pos = posVend = await ubicarVendedor(); carp.orden = 'cerca'; pintarCarpeta();
-    } catch (e) { bCerca.disabled = false; bCerca.textContent = '📍 Ordenar por cercanía'; falla(e.message); }
+    } catch (e) { bCerca.disabled = false; bCerca.textContent = '📍 Por cercanía'; falla(e.message); }
   });
   bMapa.addEventListener('click', async () => {
     if (carp.mapa) { carp.mapa = false; pintarCarpeta(); return; }
@@ -149,9 +153,9 @@ function pintarCarpeta() {
       pintarCarpeta();
     } catch (e) { bMapa.disabled = false; bMapa.textContent = '🗺️ Ver mapa'; falla(e.message); }
   });
-  geo.append(bCerca, bMapa); cuerpo.append(geo, aviso);
+  geo.append(seg, bMapa); cuerpo.append(geo, aviso);
   if (carp.mapa) { const mp = el('div', 'carp-mapa'); mp.id = 'carpMapa'; cuerpo.append(mp); }
-  cuerpo.append(el('p', 'hint carp-ley', `${cl.length} clientes ${carp.orden === 'cerca' ? 'del más cercano al más lejano (según tu ubicación)' : 'en orden de volumen'}. Tocá uno para abrir su sumario. ✓ compró en el mes · ✗ todavía no compró.`));
+  cuerpo.append(el('p', 'hint carp-ley', `${cl.length} clientes ${carp.orden === 'cerca' ? 'del más cercano al más lejano (según tu ubicación)' : 'en orden de volumen'}. Tocá uno para ver su detalle. ✓ compró en el mes · ✗ todavía no compró.`));
   const lista = el('div', 'carp-lista'); lista.id = 'carpLista'; cuerpo.append(lista);
   pintarLista();
 }
@@ -186,66 +190,53 @@ function pintarLista() {
     if (Number(c.vencido) > 0) extra.append(el('span', 'tag mal', 'deuda vencida'));
     if (c.pedido) extra.append(el('span', 'tag', 'pedido pendiente'));
     fila.append(extra);
-    fila.addEventListener('click', () => { carp.abierto = carp.abierto === c.id ? null : c.id; carp.tab = 'sum'; pintarLista(); });
+    fila.addEventListener('click', () => { carp.abierto = carp.abierto === c.id ? null : c.id; carp.tab = null; pintarLista(); });
     w.append(fila);
     if (carp.abierto === c.id) w.append(detalleCliente(c, universo));
     lista.append(w);
   }
 }
 
-// Panel del cliente con pestañas: Sumario · Compras · Categorías · Pedidos · Cuenta cte.
+// Panel del cliente: 5 tarjetas; al tocar una se despliega su detalle
 function detalleCliente(c, universo) {
   const panel = el('div', 'carp-det');
-  const barra = el('div', 'carp-tabs');
-  for (const [k, n] of [['sum', 'Sumario'], ['comp', 'Compras'], ['cat', 'Categorías'], ['ped', 'Pedidos'], ['cc', 'Cuenta cte.']]) {
-    const b = el('button', carp.tab === k ? 'on' : '', n); b.type = 'button';
-    b.addEventListener('click', () => { carp.tab = k; pintarLista(); }); barra.append(b);
-  }
-  panel.append(barra);
   const cuerpo = el('div', 'carp-det-cuerpo'); panel.append(cuerpo);
   const compradas = new Set(c.categorias || []), faltan = universo.filter(u => !compradas.has(u));
-  const tarj = (et, val, sub, cls) => { const d = el('div', 'carp-k2 ' + (cls || '')); d.append(el('small', null, et), el('b', null, val), el('span', null, sub || '')); return d; };
   const venc = Number(c.vencido) > 0;
-
-  if (carp.tab === 'sum') {
-    const g = el('div', 'carp-k2s');
-    g.append(
-      tarj('Compró en el mes', c.compro ? 'Sí' : 'No', c.compro ? `Última compra: ${fechaCorta(c.ultima)}` : 'A recuperar en la próxima visita', c.compro ? 'verde' : 'rojo'),
-      tarj('Kilos del mes', `${nf1.format(c.kg)} kg`, `${plata2(c.importe)} facturados`, 'gris'),
-      tarj('Categorías', `${universo.length - faltan.length} de ${universo.length}`, faltan.length ? `Le faltan ${faltan.length}` : 'Mix completo', faltan.length ? 'amarillo' : 'verde'),
-      tarj('Pedido pendiente', c.pedido ? `${nf1.format(c.pedido.kg)} kg` : 'No', c.pedido ? `Entrega ${fechaCorta(c.pedido.entrega)}` : 'Sin pedidos sin facturar', c.pedido ? 'azul' : 'gris'),
-      tarj('Deuda vencida', venc ? plata2(c.vencido) : 'No', venc ? `${c.antiguedad} días de atraso` : 'Al día', venc ? 'rojo' : 'verde'));
-    cuerpo.append(g);
-    const gl = geoDe(c.id);
-    if (gl) { const ir = el('a', 'btn ghost carp-ir', '🧭 Cómo llegar'); ir.href = linkComoLlegar(gl); ir.target = '_blank'; ir.rel = 'noopener'; cuerpo.append(ir); }
-    const rec = el('div', 'carp-rec'); rec.append(el('h4', null, 'PARA ESTA VISITA'));
-    const li = [];
-    if (!c.compro) li.push('Recuperar la compra del mes en esta visita.');
-    if (faltan.length) li.push(`Ofrecer lo que todavía no compró: ${faltan.slice(0, 4).join(', ')}.`);
-    if (c.pedido) li.push(`Tiene un pedido pendiente de facturar (${c.pedido.lineas} línea${c.pedido.lineas === 1 ? '' : 's'}, unos ${nf1.format(c.pedido.kg)} kg) con entrega ${fechaCorta(c.pedido.entrega)}: confirmarlo.`);
-    if (venc) li.push(`Gestionar el cobro de ${plata2(c.vencido)} vencidos hace ${c.antiguedad} días.`);
-    if (!li.length) li.push('Cliente al día y con el mix completo: mantener el ritmo de compra.');
-    const ul = el('ul'); li.forEach(t => ul.append(el('li', null, t))); rec.append(ul); cuerpo.append(rec);
-  } else if (carp.tab === 'comp') {
-    if (!(c.compras || []).length) cuerpo.append(el('p', 'hint', 'Todavía no compró en este mes.'));
-    for (const x of c.compras || []) { const f = el('div', 'carp-linea'); f.append(el('span', null, x.desc), el('small', null, x.cat || ''), el('b', null, `${nf1.format(x.bultos)} bultos`)); cuerpo.append(f); }
-  } else if (carp.tab === 'cat') {
-    cuerpo.append(el('p', 'hint', 'En verde, las categorías que compró este mes; en rojo, las que le faltan (de las más vendidas a las menos).'));
+  const abre = k => { carp.tab = carp.tab === k ? null : k; pintarLista(); };
+  const tarj = (k, et, val, sub, cls, det) => {
+    const w = el('div', 'carp-acc' + (carp.tab === k ? ' abierta' : ''));
+    const d = el('button', 'carp-k2 ' + (cls || '')); d.type = 'button';
+    d.append(el('small', null, et), el('b', null, val), el('span', null, sub || ''));
+    d.addEventListener('click', e => { e.stopPropagation(); abre(k); });
+    w.append(d);
+    if (carp.tab === k) { const x = el('div', 'carp-acc-det'); det(x); w.append(x); }
+    cuerpo.append(w);
+  };
+  const compras = x => {
+    if (!(c.compras || []).length) { x.append(el('p', 'hint', 'Todavía no compró en este mes.')); return; }
+    for (const l of c.compras) { const f = el('div', 'carp-linea'); f.append(el('span', null, l.desc), el('small', null, l.cat || ''), el('b', null, `${nf1.format(l.bultos)} bultos`)); x.append(f); }
+  };
+  tarj('mes', 'Compró en el mes', c.compro ? 'Sí' : 'No', c.compro ? `Última compra: ${fechaCorta(c.ultima)}` : 'A recuperar en la próxima visita', c.compro ? 'verde' : 'rojo', compras);
+  tarj('kg', 'Kilos del mes', `${nf1.format(c.kg)} kg`, `${plata2(c.importe)} facturados`, 'gris', compras);
+  tarj('cat', 'Categorías', `${universo.length - faltan.length} de ${universo.length}`, faltan.length ? `Le faltan ${faltan.length}` : 'Mix completo', faltan.length ? 'amarillo' : 'verde', x => {
     const g = el('div', 'carp-cats');
     for (const u of universo) g.append(el('span', 'carp-cat-chip ' + (compradas.has(u) ? 'si' : 'no'), (compradas.has(u) ? '✓ ' : '✗ ') + u));
-    cuerpo.append(g);
-  } else if (carp.tab === 'ped') {
-    cuerpo.append(el('p', c.pedido ? null : 'hint', c.pedido
+    x.append(g);
+  });
+  tarj('ped', 'Pedido pendiente', c.pedido ? `${nf1.format(c.pedido.kg)} kg` : 'No', c.pedido ? `Entrega ${fechaCorta(c.pedido.entrega)}` : 'Sin pedidos sin facturar', c.pedido ? 'azul' : 'gris', x => {
+    x.append(el('p', c.pedido ? null : 'hint', c.pedido
       ? `Pedido sin facturar: ${c.pedido.lineas} línea${c.pedido.lineas === 1 ? '' : 's'}, unos ${nf1.format(c.pedido.kg)} kg estimados. Entrega prevista: ${fechaCorta(c.pedido.entrega)}.`
       : 'No tiene pedidos pendientes de facturar.'));
-  } else if (c.saldo == null) {
-    cuerpo.append(el('p', 'hint', 'Sin deuda registrada en el último Excel de cobranzas.'));
-  } else {
-    const g = el('div', 'carp-k2s');
-    g.append(tarj('Saldo', plata2(c.saldo), Number(c.saldo) < 0 ? 'Saldo a favor' : 'Deuda total', Number(c.saldo) < 0 ? 'verde' : 'gris'),
-      tarj('Vencido', plata2(c.vencido), venc ? `${c.antiguedad} días de atraso` : 'Al día', venc ? 'rojo' : 'verde'));
-    cuerpo.append(g);
-  }
+  });
+  tarj('cc', 'Deuda vencida', venc ? plata2(c.vencido) : 'No', venc ? `${c.antiguedad} días de atraso` : 'Al día', venc ? 'rojo' : 'verde', x => {
+    if (c.saldo == null) { x.append(el('p', 'hint', 'Sin deuda registrada en el último Excel de cobranzas.')); return; }
+    const f1 = el('div', 'carp-linea'); f1.append(el('span', null, Number(c.saldo) < 0 ? 'Saldo a favor' : 'Deuda total'), el('b', null, plata2(c.saldo)));
+    const f2 = el('div', 'carp-linea'); f2.append(el('span', null, 'Vencido'), el('b', null, plata2(c.vencido)));
+    x.append(f1, f2);
+  });
+  const gl = geoDe(c.id);
+  if (gl) { const ir = el('a', 'btn ghost carp-ir', '🧭 Cómo llegar'); ir.href = linkComoLlegar(gl); ir.target = '_blank'; ir.rel = 'noopener'; ir.addEventListener('click', e => e.stopPropagation()); cuerpo.append(ir); }
   return panel;
 }
 

@@ -1113,3 +1113,29 @@ details.ayuda summary{font-weight:700}
   .carp-rec{padding:10px 14px}.carp-rec li{font-size:14.5px;margin:6px 0}
   .carp-linea{font-size:14px}
 }
+
+/* ===== Carpeta: orden segmentado y tarjetas desplegables ===== */
+.carp-seg{display:inline-flex;align-items:center;gap:0;border:1.5px solid #c3cbe0;border-radius:999px;background:#fff;overflow:hidden}
+.carp-seg small{padding:0 10px 0 14px;color:#5b6784;font-weight:700}
+.carp-seg button{border:0;background:transparent;padding:10px 14px;font:inherit;font-weight:700;color:#5b6784;min-height:42px}
+.carp-seg button.on{background:#2a54c0;color:#fff}
+.carp-acc{margin-bottom:8px}
+.carp-acc>.carp-k2{width:100%;text-align:left;cursor:pointer;font:inherit}
+.carp-acc>.carp-k2::after{content:"▾";grid-column:2;grid-row:1;justify-self:end;font-size:11px;color:#8a94ad;margin-top:2px}
+.carp-acc.abierta>.carp-k2{border-bottom-left-radius:0;border-bottom-right-radius:0}
+.carp-acc.abierta>.carp-k2::after{content:"▴"}
+.carp-acc-det{background:#f6f8fd;border:1px solid #e2e7f3;border-top:0;border-radius:0 0 12px 12px;padding:10px 12px}
+.carp-acc-det .carp-linea{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid #e6eaf4}
+.carp-acc-det .carp-linea:last-child{border-bottom:0}
+.carp-acc-det .carp-linea small{display:none}
+.carp-acc-det p{margin:0}
+@media (max-width:640px){
+  .carp-geo{display:flex;flex-direction:column;align-items:stretch;gap:8px}
+  .carp-seg{width:100%}.carp-seg button{flex:1}
+  .carp-geo .carp-geo-b{width:100%;min-height:44px}
+  .carp-extra .tag{display:none}
+  .carp-extra .carp-dist{font-size:12px}
+  .carp-ley{display:none}
+  .carp-k2{grid-template-columns:1fr auto auto}
+  .carp-acc>.carp-k2::after{grid-column:3;margin-left:6px}
+}

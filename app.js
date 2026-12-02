@@ -98,7 +98,7 @@ const ACCESO_GENERAL = true;
 // Sin ingresar se ven el Resumen y el Cotizador. El detalle (con candado) pide usuario. "Datos" es solo del administrador.
 function aplicarRol() {
   const detalle = logueado && (ACCESO_GENERAL || esJefe);
-  for (const t of ['vend', 'obj', 'cal']) $(`[data-tab="${t}"]`).classList.toggle('bloqueada', !detalle);
+  for (const t of ['vend', 'obj', 'cal', 'esc']) $(`[data-tab="${t}"]`).classList.toggle('bloqueada', !detalle);
   $('[data-tab="datos"]').hidden = !esAdmin;
   document.body.classList.toggle('anon', !logueado);
   $('#btnIngresar').hidden = !!perfilActual;
@@ -809,6 +809,22 @@ $('#fClientes').addEventListener('change', e => onFile(e.target, rows_ => {
     texto: `Padrón cargado: ${datos.clientes.length} clientes.`,
     rpc: ['reemplazar_clientes', { filas: datos.clientes.map(([n, razon, fantasia, lista, subcanal]) => ({ n, razon, fantasia, lista, subcanal })) }]
   };
+}));
+$('#fPotenciales').addEventListener('change', e => onFile(e.target, rows_ => {
+  const h = rows_.findIndex(r => r.some(c => norm(c) === 'latitud') && r.some(c => norm(c) === 'longitud'));
+  if (h < 0) throw new Error('No encontré las columnas Latitud y Longitud.');
+  const hdr = rows_[h], txt = v => String(v ?? '').trim();
+  const ix = (nombre, fb) => { const i = hdr.findIndex(c => norm(c).startsWith(nombre)); return i >= 0 ? i : fb; };
+  const iId = ix('id fase', 0), iLat = ix('latitud', 3), iLng = ix('longitud', 4), iProp = ix('propens', 5), iCan = ix('canal', 7), iSub = ix('subcanal', 8),
+    iRaz = ix('razon', 9), iFan = ix('nombre de fant', 10), iCuit = ix('cuit', 11), iDom = ix('domicilio', 12), iLoc = ix('localidad', 13);
+  const filas = [];
+  rows_.slice(h + 1).forEach((r, k) => {
+    const lat = Number(r[iLat]), lng = Number(r[iLng]);
+    if (!lat || !lng || Math.abs(lat) > 90 || Math.abs(lng) > 180) return;
+    filas.push({ id: Number(r[iId]) || k + 1, lat, lng, razon: txt(r[iRaz]), fantasia: txt(r[iFan]), cuit: txt(r[iCuit]).replace(/\D/g, ''), domicilio: txt(r[iDom]), localidad: txt(r[iLoc]), canal: txt(r[iCan]), subcanal: txt(r[iSub]), propension: txt(r[iProp]) });
+  });
+  if (!filas.length) throw new Error('No encontré comercios con ubicación en el archivo.');
+  return { texto: `Potenciales cargados: ${filas.length} comercios con ubicación.`, rpc: ['reemplazar_potenciales', { filas }] };
 }));
 $('#fArticulos').addEventListener('change', e => onFile(e.target, rows_ => {
   datos.unidades = parseArticulos(rows_);

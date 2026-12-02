@@ -1148,3 +1148,15 @@ details.ayuda summary{font-weight:700}
   .carp-geo .carp-geo-b{flex:0 0 auto;width:auto;min-height:0;height:42px;padding:0 14px;border-radius:12px;font-size:14px;white-space:nowrap;background:#fff;color:#14306f;border:1.5px solid #c3cbe0}
   .carp-geo .carp-geo-b.on{background:#eaf0ff;color:#2a54c0;border-color:#3562cf}
 }
+
+/* ===== Es cliente? ===== */
+.esc-fila{display:flex;gap:8px;margin:10px 0}
+.esc-fila select{min-height:46px;border-radius:12px;border:1.5px solid #c3cbe0;background:#fff;padding:0 10px;font:inherit}
+.esc-fila .btn{flex:1;min-height:46px}
+.esc-res{margin:12px 0;padding:12px 14px;border-radius:14px;font-weight:700;line-height:1.35}
+.esc-res.si{background:#e6f6ec;color:#146c3c;border:1px solid #b6e3c7}
+.esc-res.no{background:#fff4e0;color:#8a5a00;border:1px solid #f1d9a6}
+#escOut h3{margin:16px 0 8px;font-size:15px}
+.esc-card{display:flex;flex-direction:column;gap:3px;background:#fff;border:1px solid #e2e7f3;border-radius:14px;padding:12px;margin-bottom:8px}
+.esc-card b{font-size:15px}.esc-card small{color:#5b6784}.esc-card span{font-size:13.5px;color:#33405f}
+.esc-card .carp-ir{margin-top:6px;align-self:flex-start}

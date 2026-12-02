@@ -141,7 +141,21 @@ async function syncClientes(chess: Chess, db: any) {
   // si la API repite un cliente en varias sucursales, queda el primero
   const unicos = [...new Map(filas.map((f) => [f.n, f])).values()];
   if (unicos.length === 0) throw new Error('Chess devolvió 0 clientes: no se pisa la base.');
-  return { cantidad: unicos.length, estado: await guardarSiCambio(db, 'clientes', unicos, 'reemplazar_clientes', { filas: unicos }) };
+  const estado = await guardarSiCambio(db, 'clientes', unicos, 'reemplazar_clientes', { filas: unicos });
+  // coordenadas (para ordenar las rutas por cercanía): la del domicilio y, si falta, la de entrega; se descartan las que están en 0 o fuera de Argentina
+  let geoEstado = 'sin cambios';
+  try {
+    const geo = new Map<number, { n: number; lat: number; lng: number }>();
+    const valida = (la: number, lo: number) => la < -21 && la > -56 && lo < -53 && lo > -74;
+    for (const c of crudos) {
+      const n = num(c.idCliente); if (n == null || geo.has(n)) continue;
+      const cand = [[c.latitudGeo, c.longitudGeo], [c.latitudGeoEntrega, c.longitudGeoEntrega]];
+      for (const [a, b] of cand) { const la = parseFloat(String(a)), lo = parseFloat(String(b)); if (valida(la, lo)) { geo.set(n, { n, lat: la, lng: lo }); break; } }
+    }
+    const filasGeo = [...geo.values()].sort((a, b) => a.n - b.n);
+    if (filasGeo.length) geoEstado = await guardarSiCambio(db, 'clientes_geo', filasGeo, 'reemplazar_geo', { filas: filasGeo });
+  } catch (e) { geoEstado = 'error: ' + (e as Error).message; }
+  return { cantidad: unicos.length, estado, geo: geoEstado };
 }
 
 async function syncPrecios(chess: Chess, db: any) {

@@ -947,3 +947,49 @@ details.ayuda summary{font-weight:700}
 .rg-ruta{min-height:70px}.rg-celda{min-height:70px}
 .rv-card.abierta{grid-column:1/-1}
 .acc-prods-cab{display:flex;justify-content:space-between;margin-bottom:-4px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:700}
+
+/* ===== Rutas: ruta de hoy, ver como, lista para celular, ubicación y mapa ===== */
+/* la carpeta siempre es clara: sus textos no heredan los colores del modo oscuro */
+.carp-panel{--ink:#0f1b33;--muted:#5b6780;--line:#d8deec;--card:#fff;--bg:#fff8ea;color:var(--ink)}
+.carp-fila,.carp-topc,.carp-tabs button.on{color:var(--ink)}
+.carp-bus{color:var(--ink)}
+.carp-nom b{font-size:16px;color:var(--ink)}
+.carp-cli{background:#fff}
+.rut-como{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px;padding:10px 14px;background:var(--hl);border-radius:14px}
+.rut-como label{font-weight:700;color:var(--brand)}
+.rut-como select{flex:1 1 200px;min-height:44px;border-radius:12px;border:1.5px solid var(--line);padding:0 12px;font:inherit;background:var(--card);color:var(--ink)}
+.rut-hoy{background:linear-gradient(135deg,#0c2257,#14306f);color:#fff;border-radius:18px;padding:16px;margin:0 0 14px;box-shadow:0 8px 24px rgba(10,26,63,.25)}
+.rut-hoy small{display:block;letter-spacing:.16em;font-size:12px;font-weight:700;color:#9fb4de;margin-bottom:10px}
+.rut-hoy p{margin:0;color:#dbe5ff}
+.rut-hoy-btn{display:grid;grid-template-columns:1fr auto;gap:2px 12px;width:100%;text-align:left;border:0;border-radius:14px;background:rgba(255,255,255,.12);color:#fff;padding:14px;margin-top:8px;cursor:pointer;font:inherit}
+.rut-hoy-btn b{font:600 19px Georgia,serif;grid-column:1}
+.rut-hoy-btn span{grid-column:1;color:#c9d6f2;font-size:14px}
+.rut-hoy-go{grid-column:2;grid-row:1/3;align-self:center;font-style:normal;font-weight:700;background:#ffd54a;color:#0a1a3f;border-radius:999px;padding:9px 18px}
+.rg-lista{display:none}
+.rg-bloque{margin-top:14px}
+.rg-bloque h4{margin:0 0 8px;font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.rg-bloque.hoy h4{color:var(--brand)}
+.rg-fr{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;text-align:left;background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:8px;cursor:pointer;font:inherit;color:var(--ink);min-height:64px}
+.rg-bloque.hoy .rg-fr{border-color:var(--brand)}
+.rg-fr b{display:block;font-size:17px}.rg-fr small{color:var(--muted);font-size:14px}
+.rg-fr-pct{font:700 20px system-ui,sans-serif;min-width:72px;text-align:center;border-radius:999px;padding:8px 10px}
+.rg-fr-pct.alta{background:#0f2a63;color:#fff}.rg-fr-pct.media{background:#4a6aa8;color:#fff}.rg-fr-pct.baja{background:#d6def0;color:#12254f}.rg-fr-pct.vacia{background:var(--hl);color:var(--muted)}
+@media (max-width:720px){.rg-compu{display:none}.rg-lista{display:block}.rv-cuerpo{padding-left:0;border-left:0}}
+/* dentro de la carpeta */
+.carp-cambiar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 20px;background:#e8eefc}
+.carp-cambiar label{font-weight:700;color:#14306f}
+.carp-cambiar select{flex:1 1 220px;min-height:44px;border-radius:12px;border:1.5px solid #c3cbe0;padding:0 12px;font:inherit;background:#fff;color:#0f1b33}
+.carp-geo{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.carp-geo-b{flex:1 1 220px;min-height:48px;border-radius:14px;font-weight:700}
+.carp-geo-b{background:#14306f;color:#fff;border:2px solid #14306f}
+.carp-geo-b.ghost{background:#fff;color:#14306f}
+.carp-geo-b.on{background:#0a1a3d;color:#fff;border-color:#0a1a3d}
+.carp-ir{background:#fff;color:#14306f;border:2px solid #14306f}
+.carp-geo-msg{margin:8px 0 0;color:#b42318}
+.carp-mapa{height:340px;margin-top:12px;border-radius:16px;overflow:hidden;border:1px solid #c3cbe0;z-index:0}
+.mk-wrap{background:none;border:0}
+.mk-pin{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;color:#fff;font:700 13px system-ui,sans-serif;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35)}
+.mk-pin.si{background:#157347}.mk-pin.no{background:#b42318}
+.carp-dist{font-weight:700;color:#14306f;background:#e8eefc;border-radius:999px;padding:4px 10px;font-size:13px;white-space:nowrap}
+.carp-dist.sin{color:#5b6780;background:#eef0f5;font-weight:600}
+.carp-ir{display:inline-flex;margin-top:10px;text-decoration:none;min-height:44px;align-items:center}

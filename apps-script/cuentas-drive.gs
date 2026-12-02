@@ -67,7 +67,7 @@ function leerCuentas(archivo) {
 // Programa la carga cada hora (el Excel nuevo aparece cerca de las 8:40) y carga el último ahora mismo
 function instalarDisparadorCuentas() {
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'sincronizarCuentas').forEach(t => ScriptApp.deleteTrigger(t));
-  // cada 2 horas, empezando a las 9 (el Excel de cobranzas aparece cerca de las 8:40): 9:00, 11:00, 13:00 ... 21:00
-  for (let h = 9; h <= 21; h += 2) ScriptApp.newTrigger('sincronizarCuentas').timeBased().everyDays(1).atHour(h).nearMinute(0).create();
+  // 9:00, 10:00, 12:00 y 14:00 (el Excel de cobranzas aparece cerca de las 8:40)
+  [9, 10, 12, 14].forEach(h => ScriptApp.newTrigger('sincronizarCuentas').timeBased().everyDays(1).atHour(h).nearMinute(0).create());
   sincronizarCuentas();   // y carga el último Excel ahora mismo
 }

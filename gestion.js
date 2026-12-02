@@ -101,7 +101,26 @@ let mesRut = primerDia(new Date());
 const iniciales = n => (n || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(s => s[0].toUpperCase()).join('');
 const nClientes = n => `${nf0.format(n)} cliente${Number(n) === 1 ? '' : 's'}`;
 
-async function cargarRutas() {
+// Semana del ciclo en la que estamos (rutas quincenales/mensuales). Semana ISO del año: con ciclo de 2, las impares son la 1 y las pares la 2.
+function semanaISO(f) {
+  const d = new Date(Date.UTC(f.getFullYear(), f.getMonth(), f.getDate())); const dia = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - dia);
+  return Math.ceil(((d - Date.UTC(d.getUTCFullYear(), 0, 1)) / 864e5 + 1) / 7);
+}
+const cicloHoy = per => ((semanaISO(new Date()) - 1) % Math.max(1, per)) + 1;
+const diasDe = r => String(r.dias_visita || '').split(/[,\s]+/).filter(Boolean);
+const claveSem = r => (Number(r.periodicidad) > 1 ? 's' + (Number(r.semana) || 1) : 'w');
+const etiquetaRuta = (r, dc) => `${NOM_DIA_C[dc] || 'Sin día'} · ${Number(r.periodicidad) > 1 ? 'Sem. ' + (Number(r.semana) || 1) : 'Semanal'} · Ruta ${r.id_ruta}`;
+// Rutas de un vendedor que toca visitar hoy (según día y semana del ciclo)
+function rutasDeHoy(rutas) {
+  const hoy = String(new Date().getDay() + 1);
+  const delDia = rutas.filter(r => diasDe(r).includes(hoy));
+  const justas = delDia.filter(r => Number(r.periodicidad) <= 1 || (Number(r.semana) || 1) === cicloHoy(Number(r.periodicidad)));
+  return justas.length ? justas : delDia;
+}
+let rutVerComo = (() => { try { return Number(sessionStorage.getItem('rutVerComo')) || 0; } catch { return 0; } })();   // administración: "ver como" un vendedor (0 = todos)
+
+async function cargarRutas(autoAbrir) {
   const estado = $('#rutEstado'), cont = $('#rutLista'), det = $('#rutDetalle');
   cont.replaceChildren(); det.hidden = true;
   $('#rutMes').textContent = `${MESES[mesRut.getMonth()]} ${mesRut.getFullYear()}`;
@@ -111,13 +130,43 @@ async function cargarRutas() {
   const { data, error } = await sb.rpc('rutas_grilla', { desde: iso(mesRut), hasta: iso(fin) });
   if (error) { estado.textContent = msgErr(error); return; }
   if (!data?.length) { estado.textContent = 'Todavía no hay rutas cargadas desde Chess.'; return; }
-  estado.textContent = 'Tocá un vendedor para ver sus rutas. Cada casillero muestra la ruta y el % de clientes que compró; tocalo para ver el detalle.';
+  const hoyCod = String(new Date().getDay() + 1);
+  const miId = !esJefe ? (perfilActual?.idVendedor || 0) : rutVerComo;   // vendedor: solo lo suyo · administración: todos o "ver como" uno
+  const datos = miId ? data.filter(r => r.id_vendedor === miId) : data;
+  if (esJefe) {   // administración: ver la app como la ve cada vendedor
+    const bar = el('div', 'rut-como'); bar.append(el('label', null, 'Ver como:'));
+    const sel = el('select'); sel.append(new Option('Todos (administración)', '0'));
+    for (const [id, n] of new Map(data.filter(r => r.id_vendedor).map(r => [r.id_vendedor, r.vendedor || ('Vendedor ' + r.id_vendedor)]))) sel.append(new Option(n, String(id)));
+    sel.value = String(rutVerComo);
+    sel.addEventListener('change', () => { rutVerComo = Number(sel.value) || 0; try { sessionStorage.setItem('rutVerComo', String(rutVerComo)); } catch {} cargarRutas(true); });
+    bar.append(sel); cont.append(bar);
+  }
+  if (miId && !datos.length) { estado.textContent = 'No tenés rutas asignadas.'; return; }
+  estado.textContent = miId ? 'Tu ruta de hoy ya está elegida. Podés cambiarla tocando otra.' : 'Tocá un vendedor para ver sus rutas. Cada casillero muestra la ruta y el % de clientes que compró; tocalo para ver el detalle.';
+
+  // opciones para cambiar de ruta dentro de la carpeta
+  const opcionesDe = rutas => rutas.flatMap(r => { const ds = diasDe(r).filter(d => NOM_DIA_C[d]); return (ds.length ? ds : ['']).map(d => ({ r, titulo: etiquetaRuta(r, d), dia: d })); })
+    .sort((x, y) => (Number(x.dia) || 9) - (Number(y.dia) || 9) || (Number(x.r.semana) || 0) - (Number(y.r.semana) || 0) || x.r.id_ruta - y.r.id_ruta);
+
+  const hoyR = miId ? rutasDeHoy(datos) : [];
+  if (miId) {
+    const bn = el('div', 'rut-hoy');
+    bn.append(el('small', null, `RUTA DE HOY · ${NOM_DIA_C[hoyCod] || ''}`));
+    if (hoyR.length) for (const r of hoyR) {
+      const b = el('button', 'rut-hoy-btn'); b.type = 'button';
+      b.append(el('b', null, `Ruta ${r.id_ruta}${Number(r.periodicidad) > 1 ? ' · Sem. ' + (Number(r.semana) || 1) : ''}`), el('span', null, `${nClientes(r.clientes)} · compraron ${nf0.format(r.compraron)} (${r.clientes ? nf0.format(r.compraron / r.clientes * 100) : 0}%)`), el('i', 'rut-hoy-go', 'Abrir'));
+      b.addEventListener('click', () => abrirCarpeta(r, etiquetaRuta(r, hoyCod), opcionesDe(datos)));
+      bn.append(b);
+    } else bn.append(el('p', null, 'Hoy no tenés ruta de visita. Elegí otra más abajo.'));
+    cont.append(bn);
+    if (autoAbrir === true && hoyR.length) abrirCarpeta(hoyR[0], etiquetaRuta(hoyR[0], hoyCod), opcionesDe(datos));
+  }
 
   const ley = el('div', 'rg-ley');
   for (const [c, t] of [['alta', '65% o más'], ['media', '45 a 64%'], ['baja', 'menos de 45%']]) { const s = el('span'); s.append(el('i', 'rg-pt ' + c), t); ley.append(s); }
   cont.append(ley);
   const porVend = new Map();
-  for (const r of data) {
+  for (const r of datos) {
     const k = r.vendedor || 'Sin vendedor asignado';
     if (!porVend.has(k)) porVend.set(k, []);
     porVend.get(k).push(r);
@@ -135,42 +184,63 @@ async function cargarRutas() {
     const barraV = el('div', 'rv-barra'), relV = el('i', claseV); relV.style.width = Math.min(100, pctV) + '%'; barraV.append(relV);
     const cuerpo = el('div', 'rv-cuerpo');
     tarjeta.append(cab, barraV, cuerpo);
+    const opc = opcionesDe(rutas);
 
-    const dias = (r) => String(r.dias_visita || '').split(/[,\s]+/).filter(Boolean);
-    const claveFila = r => (Number(r.periodicidad) > 1 ? 's' + (Number(r.semana) || 1) : 'w');
     const maxSem = Math.max(0, ...rutas.map(r => (Number(r.periodicidad) > 1 ? Math.max(Number(r.semana) || 1, Number(r.periodicidad)) : 0)));
     const filas = [];
     for (let s = 1; s <= maxSem; s++) filas.push(['s' + s, `Sem. ${s}`]);
-    if (rutas.some(r => claveFila(r) === 'w')) filas.push(['w', 'Semanal']);
-    const usaSabado = rutas.some(r => dias(r).includes('7'));
+    if (rutas.some(r => claveSem(r) === 'w')) filas.push(['w', 'Semanal']);
+    const usaSabado = rutas.some(r => diasDe(r).includes('7'));
     const columnas = DIAS_SEMANA.filter(([c]) => c !== '7' || usaSabado);
 
-    const grid = el('div', 'rgrid'); grid.style.gridTemplateColumns = `56px repeat(${columnas.length}, minmax(0, 1fr))`;
+    // Compu: grilla de días × semanas
+    const grid = el('div', 'rgrid rg-compu'); grid.style.gridTemplateColumns = `56px repeat(${columnas.length}, minmax(0, 1fr))`;
     grid.append(el('span'));
-    const hoyCod = String(new Date().getDay() + 1);
     for (const [dc, d] of columnas) grid.append(el('span', 'rg-dia' + (dc === hoyCod ? ' hoy' : ''), d));
     for (const [fk, fn] of filas) {
       grid.append(el('span', 'rg-fila', fn));
       for (const [dc] of columnas) {
         const celda = el('div', 'rg-celda');
-        for (const r of rutas.filter(x => claveFila(x) === fk && dias(x).includes(dc))) celda.append(botonRuta(r, `${NOM_DIA_C[dc]} · ${fk === 'w' ? 'Semanal' : 'Sem. ' + fk.slice(1)}`));
+        for (const r of rutas.filter(x => claveSem(x) === fk && diasDe(x).includes(dc))) celda.append(botonRuta(r, etiquetaRuta(r, dc), opc));
         grid.append(celda);
       }
     }
     cuerpo.append(grid);
-    const sinDia = rutas.filter(r => !dias(r).some(d => columnas.some(([c]) => c === d)));
-    if (sinDia.length) { const f = el('div', 'rg-sin'); f.append(el('small', null, 'Sin día de visita asignado:')); sinDia.forEach(r => f.append(botonRuta(r, 'Sin día asignado'))); cuerpo.append(f); }
+    // Celular: una lista por día, con filas grandes y fáciles de tocar
+    const lista = el('div', 'rg-lista');
+    for (const [dc] of columnas) {
+      const delDia = rutas.filter(r => diasDe(r).includes(dc)).sort((x, y) => (Number(x.semana) || 0) - (Number(y.semana) || 0) || x.id_ruta - y.id_ruta);
+      if (!delDia.length) continue;
+      const blq = el('div', 'rg-bloque' + (dc === hoyCod ? ' hoy' : ''));
+      blq.append(el('h4', null, NOM_DIA_C[dc] + (dc === hoyCod ? ' · hoy' : '')));
+      for (const r of delDia) blq.append(filaRuta(r, etiquetaRuta(r, dc), opc));
+      lista.append(blq);
+    }
+    cuerpo.append(lista);
+    const sinDia = rutas.filter(r => !diasDe(r).some(d => columnas.some(([c]) => c === d)));
+    if (sinDia.length) { const f = el('div', 'rg-sin'); f.append(el('small', null, 'Sin día de visita asignado:')); sinDia.forEach(r => f.append(botonRuta(r, etiquetaRuta(r, ''), opc))); cuerpo.append(f); }
     cont.append(tarjeta);
   }
 }
 
+const claseCob = (c, cob) => (!c ? 'vacia' : cob >= 65 ? 'alta' : cob >= 45 ? 'media' : 'baja');
+// Fila de ruta para el celular
+function filaRuta(r, tituloDia, opc) {
+  const c = Number(r.clientes), k = Number(r.compraron), cob = c ? k / c * 100 : 0;
+  const b = el('button', 'rg-fr'); b.type = 'button';
+  const t = el('div'); t.append(el('b', null, 'Ruta ' + r.id_ruta + (Number(r.periodicidad) > 1 ? ' · Sem. ' + (Number(r.semana) || 1) : '')), el('small', null, `${nClientes(c)} · compraron ${nf0.format(k)}`));
+  b.append(t, el('span', 'rg-fr-pct ' + claseCob(c, cob), c ? `${nf0.format(cob)}%` : '—'));
+  b.addEventListener('click', () => abrirCarpeta(r, tituloDia, opc));
+  return b;
+}
+
 // Casillero de una ruta: color según cobertura (más oscuro = más clientes que compraron)
-function botonRuta(r, tituloDia) {
+function botonRuta(r, tituloDia, opc) {
   const c = Number(r.clientes), k = Number(r.compraron), cob = c ? k / c * 100 : 0;
   const b = el('button', 'rg-ruta ' + (!c ? 'vacia' : cob >= 65 ? 'alta' : cob >= 45 ? 'media' : 'baja')); b.type = 'button';
   b.title = `Ruta ${r.id_ruta} · ${nClientes(c)} · compraron ${k} · cobertura ${nf0.format(cob)}%`;
   b.append(el('small', null, 'Ruta ' + r.id_ruta), el('b', null, c ? `${nf0.format(cob)}%` : '—'));
-  b.addEventListener('click', () => abrirCarpeta(r, tituloDia));
+  b.addEventListener('click', () => abrirCarpeta(r, tituloDia, opc));
   return b;
 }
 
@@ -204,7 +274,7 @@ async function detalleRuta(r, c, k, cob) {
 
 $('#rutAnt').addEventListener('click', () => { mesRut = new Date(mesRut.getFullYear(), mesRut.getMonth() - 1, 1); cargarRutas(); });
 $('#rutSig').addEventListener('click', () => { mesRut = new Date(mesRut.getFullYear(), mesRut.getMonth() + 1, 1); cargarRutas(); });
-document.querySelectorAll('[data-sub="rut"]').forEach(b => b.addEventListener('click', cargarRutas));
+document.querySelectorAll('[data-sub="rut"]').forEach(b => b.addEventListener('click', () => cargarRutas(true)));
 
 /* ---------- Cuentas corrientes (Excel de gestión de cobranzas más reciente) ---------- */
 const plata = n => `$ ${nf0.format(Math.round(n))}`;

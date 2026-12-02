@@ -28,6 +28,23 @@ end $$;
 revoke execute on function reemplazar_potenciales(jsonb) from public, anon;
 grant  execute on function reemplazar_potenciales(jsonb) to authenticated, service_role;
 
+-- Carga automática desde Drive (Apps Script potenciales-drive.gs): se valida con el mismo secreto que las cuentas corrientes.
+create or replace function cargar_potenciales_ext(token text, filas jsonb) returns integer
+language plpgsql security definer set search_path = public as $$
+declare n integer;
+begin
+  if not exists (select 1 from secretos where clave in ('token_cuentas', 'token_objetivos') and valor = token) then raise exception 'No autorizado'; end if;
+  delete from potenciales where true;
+  insert into potenciales (id, lat, lng, razon, fantasia, cuit, domicilio, localidad, canal, subcanal, propension)
+  select id, lat, lng, razon, fantasia, cuit, domicilio, localidad, canal, subcanal, propension
+  from jsonb_to_recordset(filas) as x(id int, lat float8, lng float8, razon text, fantasia text, cuit text, domicilio text, localidad text, canal text, subcanal text, propension text)
+  on conflict (id) do nothing;
+  get diagnostics n = row_count;
+  return n;
+end $$;
+revoke execute on function cargar_potenciales_ext(text, jsonb) from public;
+grant  execute on function cargar_potenciales_ext(text, jsonb) to anon, authenticated;
+
 create or replace function cerca_de(p_lat float8, p_lng float8, p_radio int default 300) returns jsonb
 language plpgsql stable security definer set search_path = public as $$
 declare

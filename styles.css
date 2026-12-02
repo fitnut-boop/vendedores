@@ -998,3 +998,20 @@ details.ayuda summary{font-weight:700}
 .cc-monto b{white-space:nowrap;font-size:clamp(14px,4.4vw,19px)}
 @media (max-width:640px){.cc-cliente{gap:8px 12px}.cc-monto{min-width:0}.cc-monto b{font-size:clamp(13px,4.2vw,18px);letter-spacing:-.02em}}
 .cc-cliente.cc-simple{padding-bottom:14px}
+
+/* ===== Celular: menos relleno antes de llegar a los clientes ===== */
+@media (max-width:640px){
+  .carp-cab{padding:10px 14px;gap:10px}.carp-cab .avatar-sm{width:38px;height:38px}
+  .carp-tit small,.carp-tit span{display:none}.carp-tit h2{font-size:17px;margin:0}
+  .carp-cambiar{padding:8px 14px;gap:8px}.carp-cambiar label{display:none}.carp-cambiar select{min-height:40px}
+  .carp-cuerpo{padding:10px 12px 18px}
+  .carp-kpis{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scroll-snap-type:x proximity}
+  .carp-k{flex:0 0 auto;min-width:104px;padding:8px 10px;border-top-width:3px;scroll-snap-align:start}
+  .carp-k small{font-size:10px;letter-spacing:.04em}.carp-k b{font-size:21px}.carp-k span{display:none}
+  .carp-top,.carp-ley{display:none}
+  .carp-filtros{margin-top:10px;gap:6px}
+  .carp-geo{margin-top:8px;gap:6px}.carp-geo-b{flex:1 1 130px;min-height:42px;font-size:13px;padding:0 8px}
+  .carp-mapa{height:260px}
+  #sub-rut .hint,.rg-ley{display:none}
+  .rut-hoy{padding:12px;margin-bottom:10px}.rut-hoy-btn{padding:10px 12px}.rut-hoy-btn b{font-size:17px}
+}

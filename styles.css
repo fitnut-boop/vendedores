@@ -831,3 +831,25 @@ a.ext:hover{background:var(--hl)}
 details.ayuda{margin-top:14px;background:var(--hl);border-radius:12px;padding:6px 14px}
 details.ayuda summary{font-weight:700}
 @media (max-width:520px){.mes{display:flex;width:100%;justify-content:space-between}.mes b{min-width:0;flex:1}.cal-wrap iframe{height:62vh;min-height:420px}}
+
+/* ===== Encabezado y solapas: repaso visual ===== */
+.top{background:radial-gradient(120% 160% at 85% -40%,rgba(80,140,255,.28),transparent 55%),linear-gradient(135deg,#071433 0%,#0c2257 55%,#10306f 100%);border-radius:0 0 22px 22px;box-shadow:0 8px 24px rgba(7,20,51,.28)}
+.pill,.salir{transition:transform .12s ease,box-shadow .12s ease}
+.pill:hover{transform:translateY(-1px);box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.salir:hover{background:rgba(255,255,255,.12)}
+/* barra de abajo en el celular */
+.tabs{border-radius:22px 22px 0 0;border-top:0;box-shadow:0 -8px 28px rgba(10,26,63,.16);padding-inline:6px}
+.tabs button{border-top:0;gap:2px;font-weight:600;transition:color .12s ease}
+.tabs svg:not(.lock){box-sizing:content-box;width:24px;height:24px;padding:4px 16px;border-radius:999px;transition:background .15s ease}
+.tabs button.on svg:not(.lock){background:var(--hl)}
+.tabs button.on{border-top-color:transparent;color:var(--brand)}
+.tabs .lock{top:4px;left:calc(50% + 10px)}
+/* barra de arriba en la compu */
+@media (min-width:760px){
+  .tabs{border-radius:0;box-shadow:0 1px 0 var(--line);gap:6px;padding-inline:0}
+  .tabs button{border-bottom:0;border-radius:999px;margin:7px 0;min-height:42px;padding:0 20px;font-weight:600}
+  .tabs svg:not(.lock){padding:0;border-radius:0;background:none!important}
+  .tabs button:hover{background:var(--hl)}
+  .tabs button.on{background:var(--hl);color:var(--brand);border-bottom-color:transparent}
+  .tabs .lock{top:8px;left:auto;right:6px}
+}

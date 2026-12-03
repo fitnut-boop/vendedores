@@ -2,40 +2,29 @@
 
 /* ===== Gestor de puntos de venta (supervisor y jefes, dentro de Vendedores) ===== */
 
-const PDV_CATS = ['Kiosco', 'Almacén', 'Autoservicio', 'Supermercado', 'Bar / Restaurante', 'Panadería', 'Carnicería', 'Farmacia', 'Petit distribuidor', 'Otros'];
+const PDV_CATS = ['Kiosco', 'Almacén', 'Autoservicio'];
 
-// Productos cuyo precio se relevó en cada categoría (la competencia y los nuestros). Se completa con la lista que pase el equipo comercial.
+// Productos cuyo precio se relevó en cada categoría. Texto = producto de la competencia (se anota el precio).
+// Objeto { n: 'nombre', cod: 'código de la lista de Nestlé' } = producto propio: se compara con la lista y avisa si está barato, en precio o caro.
+// Se completa con la lista que pase el equipo comercial.
 const PDV_PRECIOS = {
   'Kiosco': [],
   'Almacén': [],
-  'Autoservicio': [],
-  'Supermercado': [],
-  'Bar / Restaurante': [],
-  'Panadería': [],
-  'Carnicería': [],
-  'Farmacia': [],
-  'Petit distribuidor': [],
-  'Otros': []
+  'Autoservicio': []
 };
+// Precio de referencia de un producto propio = precio unitario de la lista general c/IVA x (1 + margen). Tolerancia = lo que se considera "en precio".
+const PDV_MARGEN = 0.30, PDV_TOLERANCIA = 0.05;
 
-// Color de cada categoría (para que se note de un vistazo)
-const PDV_COLOR = { 'Kiosco': '#d97706', 'Almacén': '#15803d', 'Autoservicio': '#1d4ed8', 'Supermercado': '#7e22ce', 'Bar / Restaurante': '#be185d', 'Panadería': '#92400e', 'Carnicería': '#b91c1c', 'Farmacia': '#0e7490', 'Petit distribuidor': '#334155', 'Otros': '#52525b' };
+const PDV_COLOR = { 'Kiosco': '#d97706', 'Almacén': '#15803d', 'Autoservicio': '#1d4ed8' };
 const PDV_MAX_MB = 50;
 
 const pdv = { cats: null, cliente: null, pos: null, manual: new Map(), foto: null, media: [] };
 
 function pdvCatDeChess(sub, canal) {
   const t = `${sub || ''} ${canal || ''}`.toUpperCase();
-  if (/KIOSC/.test(t)) return t.includes('PETIT') ? 'Petit distribuidor' : 'Kiosco';
-  if (/PETIT/.test(t)) return 'Petit distribuidor';
-  if (/AUTOSERV|SELF/.test(t)) return 'Autoservicio';
-  if (/SUPER/.test(t)) return 'Supermercado';
-  if (/ALMAC/.test(t)) return 'Almacén';
-  if (/FARM/.test(t)) return 'Farmacia';
-  if (/PANAD/.test(t)) return 'Panadería';
-  if (/CARNIC|POLLER/.test(t)) return 'Carnicería';
-  if (/BAR|REST|ROTIS/.test(t)) return 'Bar / Restaurante';
-  return 'Otros';
+  if (/KIOSC/.test(t)) return 'Kiosco';
+  if (/AUTOSERV|SELF|SUPER/.test(t)) return 'Autoservicio';
+  return 'Almacén';
 }
 
 async function pdvCargarBase() {
@@ -44,7 +33,7 @@ async function pdvCargarBase() {
   pdv.cats = new Map(cat.map(c => [c.n, c]));
   pdv.manual = new Map(man.map(m => [m.n, m.categoria]));
 }
-const pdvCategoria = n => pdv.manual.get(n) || pdvCatDeChess(pdv.cats.get(n)?.subcanal, pdv.cats.get(n)?.canal);
+const pdvCategoria = n => (PDV_CATS.includes(pdv.manual.get(n)) ? pdv.manual.get(n) : '') || pdvCatDeChess(pdv.cats.get(n)?.subcanal, pdv.cats.get(n)?.canal);
 
 /* ---------- buscador ---------- */
 function pdvBuscar() {
@@ -79,7 +68,7 @@ function pdvSiNo(nombre, valor, alCambiar) {
 
 function pdvAbrir(c) {
   pdv.cliente = c; pdv.foto = null; pdv.media = [];
-  pdv.estado = { categoria: pdvCategoria(c.n), situacion: '', pop: null, secundaria: null, primaria_ok: null, comentario: '', precios: {} };
+  pdv.estado = { categoria: pdvCategoria(c.n), situacion: '', afiche: null, liviano: null, pesado: null, secundaria: null, primaria_ok: null, comentario: '', precios: {} };
   $('#pdvBuscador').hidden = true; $('#pdvFicha').hidden = false;
   pdvPintar();
 }
@@ -115,6 +104,7 @@ function pdvPintar() {
   const sit = el('div', 'pdv-blq'); sit.id = 'pdvSit'; f.append(sit);
 
   // POP
+  const afi = el('div', 'pdv-blq'); afi.id = 'pdvAfiche'; f.append(afi);
   const pop = el('div', 'pdv-blq'); pop.id = 'pdvPop'; f.append(pop);
   // precios
   const pre = el('div', 'pdv-blq'); pre.id = 'pdvPrecios'; f.append(pre);
@@ -129,7 +119,7 @@ function pdvPintar() {
   const msg = el('p', 'msg', ''); msg.id = 'pdvMsg'; msg.setAttribute('role', 'status');
   guardar.addEventListener('click', pdvGuardar);
   f.append(guardar, msg, el('div', null)); const hist = el('div', 'pdv-hist'); hist.id = 'pdvHist'; f.append(hist);
-  pdvSituacion(); pdvPop(); pdvPrecios(); pdvAuto(); pdvHistorial();
+  pdvSituacion(); pdvAfiche(); pdvPop(); pdvPrecios(); pdvAuto(); pdvHistorial();
 }
 
 /* Situación actual: fotos y videos (cámara o galería) + nota opcional */
@@ -170,14 +160,22 @@ async function pdvAgregarMedia(archivos) {
   pdvSituacion();
 }
 
+function pdvAfiche() {
+  const e = pdv.estado, b = $('#pdvAfiche'); b.replaceChildren(el('h4', null, '¿Tiene afiche en la puerta?'));
+  b.append(pdvSiNo('Afiche en puerta', e.afiche, v => { e.afiche = v; pdvAfiche(); }));
+}
+
 function pdvPop() {
-  const e = pdv.estado, b = $('#pdvPop'); b.replaceChildren(el('h4', null, '¿Tiene material POP?'));
-  b.append(pdvSiNo('POP', e.pop, v => { e.pop = v; if (!v) pdv.foto = null; pdvPop(); }));
-  if (e.pop) {
+  const e = pdv.estado, b = $('#pdvPop'); b.replaceChildren(el('h4', null, 'Material POP'));
+  b.append(el('small', 'pdv-nota', '¿Tiene POP liviano? (afiches, stickers, colgantes, cartelería chica)'));
+  b.append(pdvSiNo('POP liviano', e.liviano, v => { e.liviano = v; if (!e.liviano && !e.pesado) pdv.foto = null; pdvPop(); }));
+  b.append(el('small', 'pdv-nota', '¿Tiene POP pesado? (exhibidores, heladera, muebles, cartel luminoso)'));
+  b.append(pdvSiNo('POP pesado', e.pesado, v => { e.pesado = v; if (!e.liviano && !e.pesado) pdv.foto = null; pdvPop(); }));
+  if (e.liviano || e.pesado) {
     const lab = el('label', 'pdv-foto');
     const inp = el('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.setAttribute('capture', 'environment');
     inp.addEventListener('change', async () => { if (inp.files[0]) { pdv.foto = await pdvComprimir(inp.files[0]); pdvPop(); } });
-    lab.append(el('span', null, pdv.foto ? '📷 Cambiar foto' : '📷 Sacar o elegir foto'), inp); b.append(lab);
+    lab.append(el('span', null, pdv.foto ? '📷 Cambiar foto del POP' : '📷 Sacar o elegir foto del POP *'), inp); b.append(lab);
     if (pdv.foto) { const im = el('img', 'pdv-img'); im.src = URL.createObjectURL(pdv.foto); b.append(im); }
   }
 }
@@ -199,15 +197,42 @@ function pdvComprimir(file) {
   });
 }
 
+// Precio unitario de la lista general (c/IVA) de un artículo de Nestlé, o null si no está
+function pdvPrecioLista(cod) {
+  for (const l of Object.values(datos.listas || {})) {
+    for (const it of l.items) {
+      if (String(it[0]) !== String(cod)) continue;
+      const bulto = Number(it[2]), u = Number(datos.unidades?.[it[0]]);
+      if (bulto > 0 && u > 0) return bulto * (1 + IVA) / u;
+    }
+  }
+  return null;
+}
+const pdvNum = v => { const n = Number(String(v).replace(/\./g, '').replace(',', '.')); return isNaN(n) ? null : n; };
+// Compara el precio relevado con el de referencia: 'barato' | 'en precio' | 'caro'
+function pdvVeredicto(precio, ref) {
+  if (!(precio > 0) || !(ref > 0)) return null;
+  const r = ref * (1 + PDV_MARGEN);
+  return precio < r * (1 - PDV_TOLERANCIA) ? 'barato' : precio > r * (1 + PDV_TOLERANCIA) ? 'caro' : 'en precio';
+}
+
 function pdvPrecios() {
-  const e = pdv.estado, b = $('#pdvPrecios'); b.replaceChildren(el('h4', null, 'Precios de la competencia'));
+  const e = pdv.estado, b = $('#pdvPrecios'); b.replaceChildren(el('h4', null, 'Relevamiento de precios'));
   const items = PDV_PRECIOS[e.categoria] || [];
   if (!items.length) { b.append(el('small', 'pdv-nota', 'Todavía no se cargó la lista de productos a relevar para esta categoría.')); return; }
-  b.append(el('small', 'pdv-nota', 'Completá los precios que puedas; los que no relevaste dejalos vacíos.'));
+  b.append(el('small', 'pdv-nota', 'Completá los precios que puedas; los que no relevaste dejalos vacíos. En los productos nuestros, la app te dice si está barato, en precio o caro.'));
   for (const it of items) {
-    const fila = el('label', 'pdv-pr'); fila.append(el('span', null, it));
-    const i = el('input'); i.type = 'text'; i.inputMode = 'decimal'; i.placeholder = '$'; i.value = e.precios[it] || '';
-    i.addEventListener('input', () => { e.precios[it] = i.value; }); fila.append(i); b.append(fila);
+    const nombre = typeof it === 'string' ? it : it.n, ref = typeof it === 'string' ? null : pdvPrecioLista(it.cod);
+    const fila = el('label', 'pdv-pr'); fila.append(el('span', null, nombre + (typeof it === 'string' ? '' : ' (nuestro)')));
+    const i = el('input'); i.type = 'text'; i.inputMode = 'decimal'; i.placeholder = '$'; i.value = e.precios[nombre] || '';
+    const tag = el('em', 'pdv-ver');
+    const pintar = () => {
+      const v = ref ? pdvVeredicto(pdvNum(i.value), ref) : null;
+      tag.textContent = v ? (v === 'barato' ? '⬇ Barato' : v === 'caro' ? '⬆ Caro' : '✅ En precio') : ''; tag.className = 'pdv-ver ' + (v ? v.replace(' ', '-') : '');
+    };
+    i.addEventListener('input', () => { e.precios[nombre] = i.value; pintar(); });
+    fila.append(i, tag); b.append(fila); pintar();
+    if (typeof it !== 'string') b.append(el('small', 'pdv-nota', ref ? `Referencia: lista Nestlé $${Math.round(ref * (1 + PDV_MARGEN)).toLocaleString('es-AR')} por unidad (con IVA y margen de ${Math.round(PDV_MARGEN * 100)}%).` : 'Este producto no está en la lista de precios cargada: no se puede comparar.'));
   }
 }
 
@@ -224,11 +249,11 @@ function pdvAuto() {
 async function pdvGuardar() {
   const e = pdv.estado, c = pdv.cliente, msg = $('#pdvMsg'), btn = $('#pdvGuardar');
   if (e.categoria === 'Autoservicio' && (e.secundaria == null || e.primaria_ok == null)) { msg.className = 'msg err'; msg.textContent = e.secundaria == null ? 'Falta responder si tiene secundaria.' : 'Falta verificar si estamos en la góndola primaria.'; return; }
-  if (e.pop === true && !pdv.foto) { msg.className = 'msg err'; msg.textContent = 'Tiene POP: falta la foto.'; return; }
+  if ((e.liviano || e.pesado) && !pdv.foto) { msg.className = 'msg err'; msg.textContent = 'Tiene POP: falta la foto.'; return; }
   btn.disabled = true; msg.className = 'msg'; msg.textContent = 'Guardando…';
   try {
     let ruta = null;
-    if (e.pop && pdv.foto) {
+    if ((e.liviano || e.pesado) && pdv.foto) {
       const b64 = await pdvBase64(pdv.foto);
       const r = await sb.from('pdv_fotos').insert({ n: c.n, foto: b64 }).select('id').single();
       if (r.error) throw new Error('No se pudo guardar la foto: ' + r.error.message);
@@ -244,12 +269,17 @@ async function pdvGuardar() {
       subidos.push({ gestion_id: gid, n: c.n, tipo: m.tipo, ruta: path, orden: k + 1 });
     }
     msg.textContent = 'Guardando…';
-    const precios = { fijos: Object.entries(e.precios).filter(([, v]) => String(v).trim()).map(([producto, precio]) => ({ producto, precio })), otros: [] };
-    const { error } = await sb.from('pdv_gestiones').insert({ id: gid, n: c.n, categoria: e.categoria, situacion: e.situacion || null, pop: e.pop, pop_foto: ruta, precios, secundaria: e.secundaria, primaria_ok: e.primaria_ok, comentario: e.comentario || null });
+    const propios = new Map((PDV_PRECIOS[e.categoria] || []).filter(x => typeof x !== 'string').map(x => [x.n, x]));
+    const precios = { fijos: Object.entries(e.precios).filter(([, v]) => String(v).trim()).map(([producto, precio]) => {
+      const it = propios.get(producto); if (!it) return { producto, precio };
+      const ref = pdvPrecioLista(it.cod), r = ref ? Math.round(ref * (1 + PDV_MARGEN) * 100) / 100 : null;
+      return { producto, precio, propio: true, ref: r, veredicto: pdvVeredicto(pdvNum(precio), ref) };
+    }), otros: [] };
+    const { error } = await sb.from('pdv_gestiones').insert({ id: gid, n: c.n, categoria: e.categoria, situacion: e.situacion || null, pop: (e.liviano == null && e.pesado == null) ? null : !!(e.liviano || e.pesado), pop_liviano: e.liviano, pop_pesado: e.pesado, afiche_puerta: e.afiche, pop_foto: ruta, precios, secundaria: e.secundaria, primaria_ok: e.primaria_ok, comentario: e.comentario || null });
     if (error) throw new Error(error.message);
     if (subidos.length) { const r2 = await sb.from('pdv_media').insert(subidos); if (r2.error) throw new Error(r2.error.message); }
     msg.textContent = '✓ Gestión guardada.';
-    pdv.estado = { categoria: e.categoria, situacion: '', pop: null, secundaria: null, primaria_ok: null, comentario: '', precios: {} }; pdv.foto = null; pdv.media = [];
+    pdv.estado = { categoria: e.categoria, situacion: '', afiche: null, liviano: null, pesado: null, secundaria: null, primaria_ok: null, comentario: '', precios: {} }; pdv.foto = null; pdv.media = [];
     pdvPintar(); $('#pdvMsg').textContent = '✓ Gestión guardada.';
   } catch (err) { msg.className = 'msg err'; msg.textContent = /does not exist|schema cache/i.test(err.message) ? 'Todavía no está creada la tabla en la base. Avisá al administrador.' : err.message; }
   btn.disabled = false;
@@ -275,8 +305,9 @@ async function pdvHistorial() {
     const d = el('div', 'pdv-g');
     d.append(el('b', null, new Date(g.fecha).toLocaleDateString('es-AR') + ' · ' + (g.categoria || '')));
     if (g.situacion) d.append(el('span', null, g.situacion));
-    d.append(el('span', null, 'POP: ' + (g.pop == null ? '—' : g.pop ? 'sí' : 'no')));
-    const pr = [...(g.precios?.fijos || []).map(x => `${x.producto} $${x.precio}`), ...(g.precios?.otros || []).map(x => `${x.prod || ''} ${x.marca || ''} $${x.precio || ''}`.trim())];
+    const sn = v => (v == null ? '—' : v ? 'sí' : 'no');
+    d.append(el('span', null, `Afiche en puerta: ${sn(g.afiche_puerta)} · POP liviano: ${sn(g.pop_liviano)} · POP pesado: ${sn(g.pop_pesado)}`));
+    const pr = [...(g.precios?.fijos || []).map(x => `${x.producto} $${x.precio}${x.veredicto ? ' (' + x.veredicto + ')' : ''}`), ...(g.precios?.otros || []).map(x => `${x.prod || ''} ${x.marca || ''} $${x.precio || ''}`.trim())];
     if (pr.length) d.append(el('span', null, 'Precios: ' + pr.join(' · ')));
     if (g.secundaria != null) d.append(el('span', null, `Secundaria: ${g.secundaria ? 'sí' : 'no'}${g.secundaria ? ' · primaria: ' + (g.primaria_ok ? 'sí' : 'NO') : ''}`));
     if (g.comentario) d.append(el('span', null, g.comentario));

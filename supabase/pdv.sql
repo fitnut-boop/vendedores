@@ -123,3 +123,18 @@ begin
       coalesce((select jsonb_agg(jsonb_build_object('tipo', m.tipo, 'ruta', m.ruta) order by m.orden) from pdv_media m where m.gestion_id = g.id), '[]'::jsonb) as media
     from pdv_gestiones g left join clientes c on c.n = g.n left join cliente_cat cc on cc.n = g.n left join perfiles p on p.id = g.por) x), '[]'::jsonb);
 end $$;
+
+-- Afiche en puerta y POP liviano / pesado
+alter table pdv_gestiones add column if not exists afiche_puerta boolean;
+alter table pdv_gestiones add column if not exists pop_liviano boolean;
+alter table pdv_gestiones add column if not exists pop_pesado boolean;
+
+create or replace function pdv_exportar(token text) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not exists (select 1 from secretos where clave in ('token_cuentas', 'token_objetivos') and valor = token) then raise exception 'No autorizado'; end if;
+  return coalesce((select jsonb_agg(to_jsonb(x) order by x.fecha) from (
+    select g.id, g.fecha, g.n, c.razon, cc.canal, cc.subcanal, cc.calle, cc.localidad, g.categoria, g.situacion, g.afiche_puerta, g.pop_liviano, g.pop_pesado, g.pop, g.pop_foto, g.precios, g.secundaria, g.primaria_ok, g.comentario, p.nombre as supervisor,
+      coalesce((select jsonb_agg(jsonb_build_object('tipo', m.tipo, 'ruta', m.ruta) order by m.orden) from pdv_media m where m.gestion_id = g.id), '[]'::jsonb) as media
+    from pdv_gestiones g left join clientes c on c.n = g.n left join cliente_cat cc on cc.n = g.n left join perfiles p on p.id = g.por) x), '[]'::jsonb);
+end $$;

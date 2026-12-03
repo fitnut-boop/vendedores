@@ -110,6 +110,7 @@ function aplicarRol() {
     $('#chipRol').textContent = etiqueta[perfilActual.rol] || '';
     $('#chipIni').textContent = (perfilActual.nombre || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(s => s[0].toUpperCase()).join('');
   }
+  if (typeof resExtraVis === 'function') resExtraVis();
 }
 
 // PostgREST devuelve máx. 1000 filas por consulta: se pagina.

@@ -4,9 +4,6 @@
 const BRE_ID_VENDEDOR = 5, BRE_OBJ = 70, BRE_MIN_SEG = 5;
 
 function puedeVerBrenda() { return !!perfilActual && (esJefe || perfilActual.idVendedor === BRE_ID_VENDEDOR); }
-function menuBrenda() { const b = $('#menuBre'); if (b) b.hidden = !puedeVerBrenda(); }
-document.addEventListener('tabcambio', e => { if (e.detail === 'vend') menuBrenda(); });
-menuBrenda();
 
 async function cargarBrenda() {
   const cont = $('#breCont'), est = $('#breEstado');
@@ -80,4 +77,4 @@ async function cargarBrenda() {
   detB.append(tabla, el('p', 'hint', 'Verde = califica (5 o más segmentos) · Amarillo = compró pero menos de 5 · Rojo = no compró.')); cont.append(detB);
 }
 
-document.querySelectorAll('[data-sub="bre"]').forEach(b => b.addEventListener('click', cargarBrenda));
+$('#detBre').addEventListener('toggle', e => { if (e.target.open) cargarBrenda(); });

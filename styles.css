@@ -1219,3 +1219,13 @@ video.pdv-th{background:#000}
 
 .esc-demo{background:#fef3c7;border:2px dashed #d97706;color:#78350f;font-weight:700;padding:10px 12px;border-radius:12px;margin-bottom:10px}
 .esc-demo-bt{display:block;margin:12px 0}
+
+.res-extra{margin-top:18px;display:grid;gap:12px}
+.res-det{background:#fff;border-radius:16px;padding:4px 16px 14px;box-shadow:0 1px 6px rgba(15,30,60,.08)}
+.res-det>summary{cursor:pointer;font-weight:700;font-size:17px;padding:12px 0;list-style:none}
+.res-det>summary::-webkit-details-marker{display:none}
+.res-det>summary::after{content:'▾';float:right;opacity:.6}
+.res-det[open]>summary::after{content:'▴'}
+
+.pdv-ver{font-style:normal;font-weight:700;font-size:13px;margin-left:8px;white-space:nowrap}
+.pdv-ver.barato{color:#1d4ed8}.pdv-ver.en-precio{color:#15803d}.pdv-ver.caro{color:#b91c1c}

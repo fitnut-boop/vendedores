@@ -142,4 +142,13 @@ function reducirFoto(file, lado) {
 
 $('#recAnt').addEventListener('click', () => { mesRec = new Date(mesRec.getFullYear(), mesRec.getMonth() - 1, 1); cargarReconocimientos(); });
 $('#recSig').addEventListener('click', () => { const s = new Date(mesRec.getFullYear(), mesRec.getMonth() + 1, 1); if (s <= primerDia(new Date())) { mesRec = s; cargarReconocimientos(); } });
-document.querySelectorAll('[data-sub="rec"]').forEach(b => b.addEventListener('click', cargarReconocimientos));
+$('#detRec').addEventListener('toggle', e => { if (e.target.open) cargarReconocimientos(); });
+
+// Reconocimientos: solo el supervisor y los jefes. Métrica de Brenda: ellos y Brenda. Ambos al final del Resumen.
+function resExtraVis() {
+  const rec = !!perfilActual && esJefe, bre = typeof puedeVerBrenda === 'function' && puedeVerBrenda();
+  $('#detRec').hidden = !rec; $('#detBre').hidden = !bre;
+  $('#resExtra').hidden = !(rec || bre);
+}
+document.addEventListener('tabcambio', e => { if (e.detail === 'res') resExtraVis(); });
+resExtraVis();

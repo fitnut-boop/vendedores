@@ -29,10 +29,10 @@ async function cargarReconocimientos() {
   // Indicadores por vendedor (mismas reglas del Resumen)
   const av = (acum, obj) => (obj > 0 ? acum / obj * 100 : null);   // avance real hasta hoy (real ÷ objetivo), sin proyectar
   const datos = filas.map(x => ({
-    id: x.id_vendedor, nombre: x.nombre, kg: num0(x.kg_total),
-    total: av(num0(x.kg_total), num0(x.obj_kg)),
-    nestle: av(num0(x.kg_nestle), num0(x.obj_kg_nestle)),
-    otros: av(num0(x.kg_otros), num0(x.obj_kg_otros)),
+    id: x.id_vendedor, nombre: x.nombre, kg: Math.max(0, num0(x.kg_total)),
+    total: av(Math.max(0, num0(x.kg_total)), num0(x.obj_kg)),
+    nestle: av(Math.max(0, num0(x.kg_nestle)), num0(x.obj_kg_nestle)),
+    otros: av(Math.max(0, num0(x.kg_otros)), num0(x.obj_kg_otros)),
     ccc: (() => { const o = objetivoClientes(x); return o > 0 ? num0(x.clientes_con_compra) / o * 100 : null; })(),
     altas: num0(x.altas)
   }));

@@ -154,7 +154,9 @@ async function cargarResumen() {
     $('#datosAl').innerHTML = 'Dashboard comercial · datos al <b>' + f.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' }) + '</b> ' + f.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
   }
   if (r.error) { est.textContent = msgErr(r.error); return; }
-  let filas = r.data || [], pend = null;
+  // Una nota de crédito de una venta del mes anterior no debe dejar al vendedor con kilos negativos: el avance mínimo es 0
+  const sinNeg = v => (Number(v) < 0 ? 0 : v);
+  let filas = (r.data || []).map(f => ({ ...f, kg_total: sinNeg(f.kg_total), kg_nestle: sinNeg(f.kg_nestle), kg_otros: sinNeg(f.kg_otros) })), pend = null;
   // Solo supervisor y jefes: sumar lo que está pedido y todavía no se facturó (solo tiene sentido en el mes en curso)
   const caja = $('#modoFact');
   caja.hidden = !esJefe;

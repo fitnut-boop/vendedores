@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0a1a3f">
 <title>App Vendedores</title>
-<link rel="stylesheet" href="styles.css?v=202612030130">
+<link rel="stylesheet" href="styles.css?v=202612030200">
 </head>
 <body>
 <header class="top">
@@ -247,6 +247,7 @@
       <div class="menu">
         <button type="button" class="item t-azul" data-sub="rut"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="2.2"/><circle cx="18" cy="5" r="2.2"/><path d="M8.2 19H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h6.8"/></svg></span><b>Rutas de los vendedores</b><small>Grilla de días y semanas con la cobertura de cada ruta</small><span class="go" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span></button>
         <button type="button" class="item t-celeste" data-sub="esc"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-5.6 7-11a7 7 0 0 0-14 0c0 5.4 7 11 7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg></span><b>¿Es cliente?</b><small>Con tu ubicación: clientes cerca, quién los atiende y potenciales sin alta</small><span class="go" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span></button>
+        <button type="button" class="item t-violeta" data-sub="pdv" id="menuPdv" hidden><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l1.5-5h15L21 9"/><path d="M4 9v11h16V9"/><path d="M9 20v-6h6v6"/></svg></span><b>Gestor de puntos de venta</b><small>Categoría, POP, precios de la competencia y góndola de cada punto de venta</small><span class="go" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span></button>
         <button type="button" class="item t-rojo" data-sub="cc"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18"/><path d="M7 15h4"/></svg></span><b>Cuentas corrientes</b><small>Deuda de los clientes de cada vendedor</small><span class="go" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span></button>
         <button type="button" class="item t-ambar" data-sub="rec"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4"/><path d="M7 4h10v5a5 5 0 0 1-10 0V4Z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg></span><b>Reconocimientos</b><small>Podio del mes y lo mejor de cada vendedor</small><span class="go" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span></button>
         <button type="button" class="item t-verde" data-sub="lp"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.2"/></svg></span><b>Lista de precios, catálogo y acciones</b><small>Lista General o Distribuidora (PDF/Excel), catálogo, acciones y combos</small><span class="go" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span></button>
@@ -316,6 +317,18 @@
       </div>
       <p id="escMsg" class="msg err" role="status"></p>
       <div id="escOut"></div>
+    </section>
+
+    <section class="card sub" id="sub-pdv" hidden>
+      <button type="button" class="link volver">‹ Volver</button>
+      <h2>Gestor de puntos de venta</h2>
+      <p id="pdvEstado" class="hint"></p>
+      <div id="pdvBuscador">
+        <input id="pdvBus" type="search" placeholder="Buscar por nombre o número" autocomplete="off">
+        <button type="button" id="pdvCerca" class="btn ghost pdv-cerca">📍 Cerca mío</button>
+        <div id="pdvRes"></div>
+      </div>
+      <div id="pdvFicha" hidden></div>
     </section>
 
     <section class="card sub" id="sub-cc" hidden>
@@ -449,19 +462,20 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=202612030130"></script>
-<script src="app.js?v=202612030130"></script>
-<script src="gestion.js?v=202612030130"></script>
-<script src="tablero.js?v=202612030130"></script>
-<script src="reconocimientos.js?v=202612030130"></script>
-<script src="concursos.js?v=202612030130"></script>
-<script src="lista.js?v=202612030130"></script>
-<script src="cuenta.js?v=202612030130"></script>
-<script src="brenda.js?v=202612030130"></script>
-<script src="categorias.js?v=202612030130"></script>
-<script src="acciones.js?v=202612030130"></script>
-<script src="recuperar.js?v=202612030130"></script>
-<script src="carpeta.js?v=202612030130"></script>
-<script src="escliente.js?v=202612030130"></script>
+<script src="config.js?v=202612030200"></script>
+<script src="app.js?v=202612030200"></script>
+<script src="gestion.js?v=202612030200"></script>
+<script src="tablero.js?v=202612030200"></script>
+<script src="reconocimientos.js?v=202612030200"></script>
+<script src="concursos.js?v=202612030200"></script>
+<script src="lista.js?v=202612030200"></script>
+<script src="cuenta.js?v=202612030200"></script>
+<script src="brenda.js?v=202612030200"></script>
+<script src="categorias.js?v=202612030200"></script>
+<script src="acciones.js?v=202612030200"></script>
+<script src="recuperar.js?v=202612030200"></script>
+<script src="carpeta.js?v=202612030200"></script>
+<script src="escliente.js?v=202612030200"></script>
+<script src="pdv.js?v=202612030200"></script>
 </body>
 </html>

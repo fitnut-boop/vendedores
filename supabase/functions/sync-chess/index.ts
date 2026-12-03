@@ -155,7 +155,18 @@ async function syncClientes(chess: Chess, db: any) {
     const filasGeo = [...geo.values()].sort((a, b) => a.n - b.n);
     if (filasGeo.length) geoEstado = await guardarSiCambio(db, 'clientes_geo', filasGeo, 'reemplazar_geo', { filas: filasGeo });
   } catch (e) { geoEstado = 'error: ' + (e as Error).message; }
-  return { cantidad: unicos.length, estado, geo: geoEstado };
+  // categoría (canal / subcanal de marketing) y domicilio de cada cliente, para el gestor de puntos de venta
+  let catEstado = 'sin cambios';
+  try {
+    const cat = new Map<number, any>();
+    for (const c of crudos) {
+      const n = num(c.idCliente); if (n == null || cat.has(n)) continue;
+      cat.set(n, { n, canal: txt(c.desCanalMkt), subcanal: txt(c.desSubcanalMkt), calle: [txt(c.calle), num(c.altura) ? String(num(c.altura)) : ''].filter(Boolean).join(' '), localidad: txt(c.desLocalidad), telefono: txt(c.telefonoMovil) || txt(c.telefonoFijo) });
+    }
+    const filasCat = [...cat.values()].sort((x, y) => x.n - y.n);
+    if (filasCat.length) catEstado = await guardarSiCambio(db, 'clientes_cat', filasCat, 'reemplazar_cliente_cat', { filas: filasCat });
+  } catch (e) { catEstado = 'error: ' + (e as Error).message; }
+  return { cantidad: unicos.length, estado, geo: geoEstado, cat: catEstado };
 }
 
 async function syncPrecios(chess: Chess, db: any) {

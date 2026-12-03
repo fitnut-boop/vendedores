@@ -1163,3 +1163,25 @@ details.ayuda summary{font-weight:700}
 
 .esc-mapa{height:340px;border-radius:14px;overflow:hidden;border:1px solid #e2e7f3;margin:8px 0 4px;z-index:0}
 .esc-ley{margin:0 0 6px;font-size:12.5px;color:#5b6784}
+
+/* ===== Gestor de puntos de venta ===== */
+#pdvBus{width:100%;min-height:46px;font-size:16px;border-radius:12px;border:1.5px solid #c3cbe0;padding:0 14px;background:#fff;box-sizing:border-box}
+.pdv-cerca{width:100%;min-height:44px;margin:8px 0}
+.pdv-op{display:flex;flex-direction:column;gap:2px;width:100%;text-align:left;background:#fff;border:1px solid #e2e7f3;border-radius:12px;padding:11px 12px;margin-bottom:6px;font:inherit;cursor:pointer}
+.pdv-op small{color:#5b6784}
+.pdv-top h3{margin:6px 0 2px}
+.pdv-blq{background:#fff;border:1px solid #e2e7f3;border-radius:14px;padding:12px;margin:10px 0}
+.pdv-blq h4{margin:0 0 8px;font-size:14.5px}
+.pdv-blq select,.pdv-blq textarea,.pdv-blq input[type=text],.pdv-ex input,.pdv-pr input{width:100%;box-sizing:border-box;border:1.5px solid #c3cbe0;border-radius:10px;padding:10px;font:inherit;font-size:16px;background:#fff}
+.pdv-nota{display:block;color:#5b6784;margin:6px 0}
+.pdv-sn{display:flex;gap:8px}
+.pdv-sn button{flex:1;min-height:44px;border-radius:12px;border:1.5px solid #c3cbe0;background:#fff;font:inherit;font-weight:700;color:#5b6784}
+.pdv-sn button.on{background:#2a54c0;border-color:#2a54c0;color:#fff}
+.pdv-foto{display:block;margin-top:10px;text-align:center;padding:12px;border:1.5px dashed #9aa7c7;border-radius:12px;color:#2a54c0;font-weight:700;cursor:pointer}
+.pdv-foto input{display:none}
+.pdv-img{width:100%;max-height:260px;object-fit:cover;border-radius:12px;margin-top:8px}
+.pdv-pr{display:grid;grid-template-columns:1fr 110px;gap:8px;align-items:center;margin-bottom:6px}
+.pdv-ex{display:grid;grid-template-columns:1.2fr 1fr 80px auto;gap:6px;margin-bottom:6px;align-items:center}
+.pdv-alerta{margin:8px 0 0;padding:10px 12px;border-radius:12px;background:#fff4e0;color:#8a5a00;font-weight:700}
+.pdv-g{display:flex;flex-direction:column;gap:2px;padding:9px 0;border-bottom:1px solid #e6eaf4;font-size:13.5px}
+#pdvGuardar{width:100%;min-height:48px;margin-top:8px}

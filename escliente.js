@@ -17,6 +17,7 @@ function escCard(titulo, sub, datos, extra) {
 
 function escPintar(res, pos) {
   const out = $('#escOut'); out.replaceChildren();
+  if (res.demo) out.append(el('div', 'esc-demo', '🧪 MODO PRUEBA: datos inventados cerca tuyo. Nada de esto se guarda.'));
   const cli = res.clientes || [], pot = res.potenciales || [];
   const cerca = cli[0];
   const banner = el('div', 'esc-res ' + (cerca && cerca.dist <= 60 ? 'si' : 'no'));
@@ -69,6 +70,11 @@ function escPotencial(p) {
     if (!sel) { msg.className = 'msg err'; msg.textContent = 'Elegí si va a comprar o no.'; return; }
     if (sel === 'no_compra' && !ta.value.trim() && !confirm('Este potencial va a dejar de aparecer. ¿Guardar sin observación?')) return;
     gu.disabled = true; msg.className = 'msg'; msg.textContent = 'Guardando…';
+    if (p.demo) {
+      gu.disabled = false; p.visita = { resultado: sel, obs: ta.value.trim(), fecha: new Date().toISOString(), usuario: 'Vos (prueba)' };
+      if (sel === 'no_compra') esc.demo.potenciales = esc.demo.potenciales.filter(x => x.id !== p.id);
+      msg.textContent = '✓ Visita guardada (prueba).'; setTimeout(() => escPintar(esc.demo, esc.pos), 600); return;
+    }
     const { error } = await sb.rpc('registrar_visita_potencial', { p_id: p.id, p_resultado: sel, p_obs: ta.value, p_lat: esc.pos?.lat ?? null, p_lng: esc.pos?.lng ?? null });
     gu.disabled = false;
     if (error) { msg.className = 'msg err'; msg.textContent = /does not exist|schema cache/i.test(error.message) ? 'Todavía no está cargada esta función en la base. Avisá al administrador.' : error.message; return; }
@@ -112,3 +118,30 @@ async function escConsultar() {
 
 $('#escGo').addEventListener('click', escConsultar);
 $('#escRadio').addEventListener('change', e => { esc.radio = Number(e.target.value); });
+
+/* Ejemplo con datos inventados alrededor de tu ubicación (no toca la base) */
+function escDemoDatos(pos) {
+  const mover = (m, grados) => { const r = grados * Math.PI / 180; return { lat: pos.lat + (m * Math.cos(r)) / 111000, lng: pos.lng + (m * Math.sin(r)) / (111000 * Math.cos(pos.lat * Math.PI / 180)) }; };
+  const pot = (id, razon, fan, m, g, canal, sub, prop, dom) => ({ id, razon, fantasia: fan, domicilio: dom, localidad: 'Tu zona', canal, subcanal: sub, propension: prop, dist: m, demo: true, visita: null, ...mover(m, g) });
+  return {
+    demo: true,
+    clientes: [{ n: 99001, razon: 'KIOSCO EL SOL (PRUEBA)', fantasia: 'Kiosco El Sol', dist: 35, vendedor: 'Vendedor de ejemplo' }],
+    potenciales: [
+      pot(-1, 'PEREZ JUAN CARLOS (PRUEBA)', 'Almacén Don Juan', 60, 40, 'Tradicional', 'Almacén', 'Alta', 'Calle Ejemplo 123'),
+      pot(-2, 'GOMEZ MARIA (PRUEBA)', 'Kiosco La Esquina', 110, 130, 'Tradicional', 'Kiosco', 'Media', 'Av. Prueba 456'),
+      pot(-3, 'SUPER LOS ARCOS SRL (PRUEBA)', 'Autoservicio Los Arcos', 150, 250, 'Moderno', 'Autoservicio', 'Alta', 'Calle Falsa 789'),
+      pot(-4, 'LOPEZ ANA (PRUEBA)', 'Panadería Dulce Hogar', 185, 320, 'Tradicional', 'Panadería', 'Baja', 'Pasaje Test 12')
+    ]
+  };
+}
+
+(function () {
+  const a = el('button', 'link esc-demo-bt', '🧪 Ver un ejemplo con potenciales (modo prueba)'); a.type = 'button';
+  a.addEventListener('click', async () => {
+    a.disabled = true; const t = a.textContent; a.textContent = 'Buscando tu ubicación…';
+    try { const pos = await ubicarVendedor(); esc.pos = pos; esc.demo = escDemoDatos(pos); escPintar(esc.demo, pos); }
+    catch (e) { $('#escMsg').textContent = e.message || String(e); }
+    a.disabled = false; a.textContent = t;
+  });
+  $('#escOut').before(a);
+})();

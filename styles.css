@@ -1216,3 +1216,6 @@ video.pdv-th{background:#000}
 .esc-op.no.on{background:#fee2e2;border-color:#dc2626}
 .esc-vis{margin-top:6px;padding:8px 10px;border-radius:10px;display:grid;gap:2px;font-size:14px}
 .esc-vis.ok{background:#dcfce7}.esc-vis.mid{background:#fef3c7}.esc-vis.no{background:#fee2e2}
+
+.esc-demo{background:#fef3c7;border:2px dashed #d97706;color:#78350f;font-weight:700;padding:10px 12px;border-radius:12px;margin-bottom:10px}
+.esc-demo-bt{display:block;margin:12px 0}

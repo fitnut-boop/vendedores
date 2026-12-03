@@ -1,7 +1,7 @@
 /**
  * Gestor de puntos de venta: copia todas las gestiones a una planilla de Drive (para analizar) y guarda las fotos del POP.
  * Va en el MISMO proyecto de Apps Script que objetivos-drive.gs (usa SUPABASE_URL y las propiedades SUPABASE_ANON_KEY y TOKEN_OBJETIVOS).
- * Planilla "Gestion de puntos de venta" con las hojas "Gestiones" (una fila por visita) y "Precios" (una fila por producto relevado);
+ * Planilla "Gestion de puntos de venta" con las hojas "Gestiones" (una fila por visita, con links a las fotos y videos de la situacion) y "Precios" (una fila por producto relevado);
  * las fotos quedan en la subcarpeta "Fotos POP". Corre cada hora y reescribe las hojas completas.
  */
 const CARPETA_PDV_ID = '18Po034Znw7BKcnHdo5shG5XD0o7zAmtv';
@@ -23,6 +23,8 @@ function sincronizarPdv() {
   // subcarpeta de fotos y fotos ya guardadas
   let cf = carpeta.getFoldersByName('Fotos POP'); const fotos = cf.hasNext() ? cf.next() : carpeta.createFolder('Fotos POP');
   const guardadas = {}; const it = fotos.getFiles(); while (it.hasNext()) { const f = it.next(); guardadas[f.getName()] = f.getUrl(); }
+  let cs = carpeta.getFoldersByName('Situacion PdV (fotos y videos)'); const sitCarpeta = cs.hasNext() ? cs.next() : carpeta.createFolder('Situacion PdV (fotos y videos)');
+  const sitGuardadas = {}; const it2 = sitCarpeta.getFiles(); while (it2.hasNext()) { const f = it2.next(); sitGuardadas[f.getName()] = f.getUrl(); }
   const tz = 'America/Argentina/Buenos_Aires';
   const fmt = f => Utilities.formatDate(new Date(f), tz, 'yyyy-MM-dd HH:mm');
   const num = v => { const n = Number(String(v == null ? '' : v).replace(/\./g, '').replace(',', '.')); return isNaN(n) || v === '' ? String(v == null ? '' : v) : n; };
@@ -38,9 +40,19 @@ function sincronizarPdv() {
       }
       link = guardadas[nombre] || '';
     }
+    const links = [];
+    for (const [k, m] of (g.media || []).entries()) {
+      const ext = (String(m.ruta).split('.').pop() || 'jpg').toLowerCase();
+      const nom = 'PdV ' + g.n + ' - ' + fmt(g.fecha).slice(0, 10) + ' - ' + String(g.id).slice(0, 8) + ' - ' + (k + 1) + (m.tipo === 'video' ? ' video' : ' foto') + '.' + ext;
+      if (!sitGuardadas[nom]) {
+        const r = UrlFetchApp.fetch(SUPABASE_URL + '/storage/v1/object/public/pdv-fotos/' + m.ruta, { muteHttpExceptions: true });
+        if (r.getResponseCode() === 200) sitGuardadas[nom] = sitCarpeta.createFile(r.getBlob().setName(nom)).getUrl();
+      }
+      if (sitGuardadas[nom]) links.push(sitGuardadas[nom]);
+    }
     const si = v => v == null ? '' : (v ? 'Si' : 'No');
     filasG.push([fmt(g.fecha), g.n, g.razon || '', g.canal || '', g.subcanal || '', [g.calle, g.localidad].filter(String).join(', '), g.categoria || '', g.supervisor || '',
-      g.situacion || '', si(g.pop), link, si(g.secundaria), g.secundaria ? si(g.primaria_ok) : '', g.comentario || '', g.id]);
+      g.situacion || '', links.length, links.join(' | '), si(g.pop), link, si(g.secundaria), si(g.primaria_ok), g.comentario || '', g.id]);
     const base = [fmt(g.fecha), g.n, g.razon || '', g.categoria || ''];
     for (const x of ((g.precios || {}).fijos || [])) filasP.push(base.concat([x.producto || '', '', num(x.precio), g.id]));
     for (const x of ((g.precios || {}).otros || [])) filasP.push(base.concat([x.prod || '', x.marca || '', num(x.precio), g.id]));
@@ -56,7 +68,7 @@ function sincronizarPdv() {
     if (filas.length) sh.getRange(2, 1, filas.length, cab.length).setValues(filas);
     sh.setFrozenRows(1); sh.autoResizeColumns(1, Math.min(cab.length, 12));
   };
-  escribir('Gestiones', ['Fecha', 'N PdV', 'Razon social', 'Canal Chess', 'Subcanal Chess', 'Domicilio', 'Categoria', 'Supervisor', 'Situacion actual', 'Tiene POP', 'Foto POP', 'Tiene secundaria', 'Esta en primaria', 'Comentario', 'ID gestion'], filasG);
+  escribir('Gestiones', ['Fecha', 'N PdV', 'Razon social', 'Canal Chess', 'Subcanal Chess', 'Domicilio', 'Categoria', 'Supervisor', 'Situacion actual (nota)', 'Cant. fotos/videos situacion', 'Fotos/videos situacion', 'Tiene POP', 'Foto POP', 'Tiene secundaria', 'Esta en primaria', 'Comentario', 'ID gestion'], filasG);
   escribir('Precios', ['Fecha', 'N PdV', 'Razon social', 'Categoria', 'Producto', 'Marca', 'Precio', 'ID gestion'], filasP);
   const extra = ss.getSheetByName('Hoja 1') || ss.getSheetByName('Sheet1'); if (extra && ss.getSheets().length > 1) ss.deleteSheet(extra);
   Logger.log('Gestiones: ' + filasG.length + ' · precios: ' + filasP.length + ' · ' + ss.getUrl());

@@ -97,3 +97,29 @@ begin
 end $$;
 revoke execute on function pdv_foto_ext(text, uuid) from public;
 grant  execute on function pdv_foto_ext(text, uuid) to anon, authenticated;
+
+-- Fotos y videos de la situación del punto de venta (archivos en el bucket público 'pdv-fotos', nombres con uuid)
+update storage.buckets set public = true, file_size_limit = 52428800 where id = 'pdv-fotos';
+create table if not exists pdv_media (
+  id          uuid primary key default gen_random_uuid(),
+  gestion_id  uuid not null,
+  n           integer not null,
+  tipo        text not null,
+  ruta        text not null,
+  orden       integer,
+  creado      timestamptz not null default now()
+);
+create index if not exists pdv_media_n on pdv_media (n);
+alter table pdv_media enable row level security;
+drop policy if exists pdvmedia_todo on pdv_media;
+create policy pdvmedia_todo on pdv_media for all to authenticated using (es_jefe()) with check (es_jefe());
+
+create or replace function pdv_exportar(token text) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not exists (select 1 from secretos where clave in ('token_cuentas', 'token_objetivos') and valor = token) then raise exception 'No autorizado'; end if;
+  return coalesce((select jsonb_agg(to_jsonb(x) order by x.fecha) from (
+    select g.id, g.fecha, g.n, c.razon, cc.canal, cc.subcanal, cc.calle, cc.localidad, g.categoria, g.situacion, g.pop, g.pop_foto, g.precios, g.secundaria, g.primaria_ok, g.comentario, p.nombre as supervisor,
+      coalesce((select jsonb_agg(jsonb_build_object('tipo', m.tipo, 'ruta', m.ruta) order by m.orden) from pdv_media m where m.gestion_id = g.id), '[]'::jsonb) as media
+    from pdv_gestiones g left join clientes c on c.n = g.n left join cliente_cat cc on cc.n = g.n left join perfiles p on p.id = g.por) x), '[]'::jsonb);
+end $$;

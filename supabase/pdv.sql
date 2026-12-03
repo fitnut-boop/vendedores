@@ -63,3 +63,37 @@ drop policy if exists pdvfotos_subir on storage.objects;
 create policy pdvfotos_subir on storage.objects for insert to authenticated with check (bucket_id = 'pdv-fotos' and es_jefe());
 drop policy if exists pdvfotos_ver on storage.objects;
 create policy pdvfotos_ver on storage.objects for select to authenticated using (bucket_id = 'pdv-fotos' and es_jefe());
+
+-- Fotos del POP guardadas en la base (JPEG en base64) para poder exportarlas a Drive
+create table if not exists pdv_fotos (
+  id      uuid primary key default gen_random_uuid(),
+  n       integer not null,
+  creado  timestamptz not null default now(),
+  por     uuid default auth.uid(),
+  foto    text not null
+);
+create index if not exists pdv_fotos_n on pdv_fotos (n, creado desc);
+alter table pdv_fotos enable row level security;
+drop policy if exists pdvfoto_todo on pdv_fotos;
+create policy pdvfoto_todo on pdv_fotos for all to authenticated using (es_jefe()) with check (es_jefe());
+
+-- Exportación a Drive (Apps Script pdv-drive.gs): se valida con el mismo secreto que las cuentas corrientes
+create or replace function pdv_exportar(token text) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not exists (select 1 from secretos where clave in ('token_cuentas', 'token_objetivos') and valor = token) then raise exception 'No autorizado'; end if;
+  return coalesce((select jsonb_agg(to_jsonb(x) order by x.fecha) from (
+    select g.id, g.fecha, g.n, c.razon, cc.canal, cc.subcanal, cc.calle, cc.localidad, g.categoria, g.situacion, g.pop, g.pop_foto, g.precios, g.secundaria, g.primaria_ok, g.comentario, p.nombre as supervisor
+    from pdv_gestiones g left join clientes c on c.n = g.n left join cliente_cat cc on cc.n = g.n left join perfiles p on p.id = g.por) x), '[]'::jsonb);
+end $$;
+revoke execute on function pdv_exportar(text) from public;
+grant  execute on function pdv_exportar(text) to anon, authenticated;
+
+create or replace function pdv_foto_ext(token text, p_id uuid) returns text
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not exists (select 1 from secretos where clave in ('token_cuentas', 'token_objetivos') and valor = token) then raise exception 'No autorizado'; end if;
+  return (select foto from pdv_fotos where id = p_id);
+end $$;
+revoke execute on function pdv_foto_ext(text, uuid) from public;
+grant  execute on function pdv_foto_ext(text, uuid) to anon, authenticated;

@@ -140,14 +140,18 @@ function pdvPop() {
   }
 }
 
+function pdvBase64(blob) {
+  return new Promise((ok, mal) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = () => mal(new Error('No se pudo leer la foto')); r.readAsDataURL(blob); });
+}
+
 function pdvComprimir(file) {
   return new Promise(ok => {
     const img = new Image(), url = URL.createObjectURL(file);
     img.onload = () => {
-      const k = Math.min(1, 1280 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+      const k = Math.min(1, 1100 / Math.max(img.width, img.height)), c = document.createElement('canvas');
       c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
       c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-      URL.revokeObjectURL(url); c.toBlob(b => ok(b || file), 'image/jpeg', 0.72);
+      URL.revokeObjectURL(url); c.toBlob(b => ok(b || file), 'image/jpeg', 0.68);
     };
     img.onerror = () => ok(file); img.src = url;
   });
@@ -197,9 +201,10 @@ async function pdvGuardar() {
   try {
     let ruta = null;
     if (e.pop && pdv.foto) {
-      ruta = `${c.n}/${Date.now()}.jpg`;
-      const { error } = await sb.storage.from('pdv-fotos').upload(ruta, pdv.foto, { contentType: 'image/jpeg' });
-      if (error) throw new Error('No se pudo subir la foto: ' + error.message);
+      const b64 = await pdvBase64(pdv.foto);
+      const r = await sb.from('pdv_fotos').insert({ n: c.n, foto: b64 }).select('id').single();
+      if (r.error) throw new Error('No se pudo guardar la foto: ' + r.error.message);
+      ruta = r.data.id;
     }
     const precios = { fijos: Object.entries(e.precios).filter(([, v]) => String(v).trim()).map(([producto, precio]) => ({ producto, precio })), otros: pdv.extra.filter(x => x.prod || x.precio) };
     const { error } = await sb.from('pdv_gestiones').insert({ n: c.n, categoria: e.categoria, situacion: e.situacion || null, pop: e.pop, pop_foto: ruta, precios, secundaria: e.secundaria, primaria_ok: e.primaria_ok, comentario: e.comentario || null });
@@ -211,12 +216,23 @@ async function pdvGuardar() {
   btn.disabled = false;
 }
 
+function pdvVerFoto(src) {
+  const o = el('div', 'pdv-visor'); const im = el('img'); im.src = src; o.append(im, el('span', null, '✕'));
+  o.addEventListener('click', () => { o.hidden = true; o.style.display = 'none'; }); document.body.append(o);
+}
+
 async function pdvHistorial() {
   const h = $('#pdvHist'); if (!h) return;
-  const { data, error } = await sb.from('pdv_gestiones').select('*').eq('n', pdv.cliente.n).order('fecha', { ascending: false }).limit(5);
+  const { data, error } = await sb.from('pdv_gestiones').select('*').eq('n', pdv.cliente.n).order('fecha', { ascending: false }).limit(30);
   if (error || !data?.length) return;
+  const ids = data.map(g => g.pop_foto).filter(Boolean);
+  let fotos = new Map();
+  if (ids.length) {
+    const f = await sb.from('pdv_fotos').select('id,foto').in('id', ids.slice(0, 12));
+    fotos = new Map((f.data || []).map(x => [x.id, 'data:image/jpeg;base64,' + x.foto]));
+  }
   h.append(el('h4', null, 'Gestiones anteriores'));
-  for (const g of data) {
+  for (const g of data.slice(0, 8)) {
     const d = el('div', 'pdv-g');
     d.append(el('b', null, new Date(g.fecha).toLocaleDateString('es-AR') + ' · ' + (g.categoria || '')));
     if (g.situacion) d.append(el('span', null, g.situacion));
@@ -225,8 +241,18 @@ async function pdvHistorial() {
     if (pr.length) d.append(el('span', null, 'Precios: ' + pr.join(' · ')));
     if (g.secundaria != null) d.append(el('span', null, `Secundaria: ${g.secundaria ? 'sí' : 'no'}${g.secundaria ? ' · primaria: ' + (g.primaria_ok ? 'sí' : 'NO') : ''}`));
     if (g.comentario) d.append(el('span', null, g.comentario));
-    if (g.pop_foto) { const ver = el('button', 'link', 'Ver foto POP'); ver.type = 'button'; ver.addEventListener('click', async () => { const u = await sb.storage.from('pdv-fotos').createSignedUrl(g.pop_foto, 300); if (u.data?.signedUrl) window.open(u.data.signedUrl, '_blank', 'noopener'); }); d.append(ver); }
     h.append(d);
+  }
+  const conFoto = data.filter(g => fotos.has(g.pop_foto));
+  if (conFoto.length) {
+    const gal = el('div', 'pdv-blq'); gal.append(el('h4', null, 'Fotos del punto de venta en visitas anteriores'));
+    const fila = el('div', 'pdv-gal');
+    for (const g of conFoto) {
+      const src = fotos.get(g.pop_foto), w = el('figure'), im = el('img', 'pdv-th');
+      im.src = src; im.alt = 'Foto POP'; im.addEventListener('click', () => pdvVerFoto(src));
+      w.append(im, el('figcaption', null, new Date(g.fecha).toLocaleDateString('es-AR'))); fila.append(w);
+    }
+    gal.append(fila); h.append(gal);
   }
 }
 

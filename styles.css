@@ -1206,3 +1206,13 @@ details.ayuda summary{font-weight:700}
 .pdv-x{position:absolute;top:4px;right:4px;width:26px;height:26px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-size:14px;line-height:1;cursor:pointer}
 video.pdv-th{background:#000}
 .pdv-cat select{color:#111;background:#fff}
+
+.esc-acc{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.esc-form{margin-top:10px;padding-top:10px;border-top:1px dashed #cbd5e1;display:grid;gap:8px}
+.esc-ops{display:grid;gap:6px}
+.esc-op{padding:11px;border-radius:10px;border:2px solid #cbd5e1;background:#fff;font-weight:600;font-size:15px;cursor:pointer;text-align:left}
+.esc-op.ok.on{background:#dcfce7;border-color:#16a34a}
+.esc-op.mid.on{background:#fef3c7;border-color:#d97706}
+.esc-op.no.on{background:#fee2e2;border-color:#dc2626}
+.esc-vis{margin-top:6px;padding:8px 10px;border-radius:10px;display:grid;gap:2px;font-size:14px}
+.esc-vis.ok{background:#dcfce7}.esc-vis.mid{background:#fef3c7}.esc-vis.no{background:#fee2e2}

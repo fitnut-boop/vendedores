@@ -4,13 +4,40 @@
 
 const PDV_CATS = ['Kiosco', 'Almacén', 'Autoservicio'];
 
-// Productos cuyo precio se relevó en cada categoría. Texto = producto de la competencia (se anota el precio).
-// Objeto { n: 'nombre', cod: 'código SAP o EAN de la lista de Nestlé' } = producto propio: se compara con el precio sugerido de la lista y avisa si está barato, en precio o caro.
-// Se completa con la lista que pase el equipo comercial.
+// Productos cuyo precio se relevó en cada categoría (catálogo FitNut Nov 2026 + lista de Nestlé). Tipos de renglón:
+//  { n, cod, f }              producto nuestro: cod = código SAP de la lista de Nestlé (compara con el precio sugerido), f = foto del catálogo (código Chess)
+//  { n, opciones: [{n, cod, f}] }  producto nuestro con variantes: el supervisor elige cuál relevó
+//  { n }                      competencia con producto fijo
+//  { n, libre: 'texto' }      competencia: el supervisor escribe cuál relevó (marca / variedad)
+const DG = [['Café au lait', '12574622', 490], ['Espresso', '12574631', 489], ['Americano', '12614098', 698], ['Espresso intenso', '12614285', 703], ['Café au lait skinny', '12614273', 696], ['Cappuccino', '12614215', 697], ['Cappuccino dulce de leche', '12614274', 713], ['Cortado', '12614288', 693], ['Lungo', '12614287', 694], ['Latte macchiato', '12614310', 695], ['Frappé', '12600119', 659], ['Espresso Milano', '13769105', 859], ['Chococino Galak', '12600159', 658], ['Chococino Kit Kat', '12595493', 677], ['Chococino Alpino', '12600175', 657], ['Chococino Frutilla', '12618526', 745], ['Chococino Nestlé', '13306198', 780]];
+const P_NESQUIK = { n: 'Nesquik polvo 180g', cod: '12578443', f: 441 };
+const P_KITKAT = { n: 'KitKat Milk', cod: '12342686', f: 461 };
+const P_PURE = { n: 'Puré Maggi 125g', cod: '12571646', f: 204 };
+const P_LECHERA = { n: 'La Lechera 400g', cod: '12554849', f: 146 };
 const PDV_PRECIOS = {
-  'Kiosco': [],
-  'Almacén': [],
-  'Autoservicio': []
+  'Almacén': [
+    P_NESQUIK,
+    { n: 'Dolca frasco 100g', opciones: [{ n: 'Suave', cod: '12589756', f: 560 }, { n: 'Equilibrado', cod: '12589762', f: 564 }] },
+    P_KITKAT, P_PURE, P_LECHERA,
+    { n: 'La Serenísima 400g' },
+    { n: 'Café Cabral', libre: '¿Qué café relevaste?' },
+    { n: 'Café La Virginia', libre: '¿Qué café relevaste?' }
+  ],
+  'Kiosco': [
+    { n: 'Tableta impulsiva 45g', opciones: [{ n: 'Nestlé chocolate con leche 45g', cod: '12603976', f: 741 }, { n: 'Crunch 45g', cod: '14022528', f: 845 }] },
+    { n: 'Bananita Dolca 14g', cod: '12553686', f: 473 },
+    P_KITKAT,
+    { n: 'Nesquik RTD', opciones: [{ n: 'Regular 200ml', cod: '12594513', f: 567 }, { n: 'Menos azúcar 200ml', cod: '12595504', f: 803 }] },
+    { n: 'Tableta impulsiva (competencia)', libre: '¿Cuál relevaste? (marca y variedad)' },
+    { n: 'Leche chocolatada (competencia)', libre: '¿Cuál relevaste? (marca y variedad)' }
+  ],
+  'Autoservicio': [
+    { n: 'Cápsulas Dolce Gusto', opciones: DG.map(x => ({ n: x[0], cod: x[1], f: x[2] })) },
+    { n: 'Dolca doypack', opciones: [{ n: 'Suave 8x100g', cod: '12589613', f: 550 }, { n: 'Suave 12x160g', cod: '14510356', f: 851 }, { n: 'Equilibrado 12x160g', cod: '14510355', f: 850 }] },
+    P_NESQUIK, P_KITKAT,
+    { n: 'Garoto bombones 250g', cod: '12577174', f: 444 },
+    P_PURE, P_LECHERA
+  ]
 };
 // Un precio está "en precio" si queda entre el de oferta y el sugerido de la lista de Nestlé, con esta tolerancia.
 const PDV_TOLERANCIA = 0.05;
@@ -69,7 +96,7 @@ function pdvSiNo(nombre, valor, alCambiar) {
 
 function pdvAbrir(c) {
   pdv.cliente = c; pdv.foto = null; pdv.media = [];
-  pdv.estado = { categoria: pdvCategoria(c.n), situacion: '', afiche: null, liviano: null, pesado: null, secundaria: null, primaria_ok: null, comentario: '', precios: {} };
+  pdv.estado = { categoria: pdvCategoria(c.n), situacion: '', afiche: null, liviano: null, pesado: null, secundaria: null, primaria_ok: null, comentario: '', precios: {}, extra: {} };
   $('#pdvBuscador').hidden = true; $('#pdvFicha').hidden = false;
   pdvPintar();
 }
@@ -218,17 +245,35 @@ function pdvPrecios() {
   if (!items.length) { b.append(el('small', 'pdv-nota', 'Todavía no se cargó la lista de productos a relevar para esta categoría.')); return; }
   b.append(el('small', 'pdv-nota', 'Completá los precios que puedas; los que no relevaste dejalos vacíos. En los productos nuestros, la app te dice si está barato, en precio o caro.'));
   for (const it of items) {
-    const nombre = typeof it === 'string' ? it : it.n, ref = typeof it === 'string' ? null : pdvPrecioLista(it.cod);
-    const fila = el('label', 'pdv-pr'); fila.append(el('span', null, nombre + (typeof it === 'string' ? '' : ' (nuestro)')));
-    const i = el('input'); i.type = 'text'; i.inputMode = 'decimal'; i.placeholder = '$'; i.value = e.precios[nombre] || '';
-    const tag = el('em', 'pdv-ver');
+    const propio = !!(it.cod || it.opciones), libre = !!it.libre;
+    const fila = el('div', 'pdv-it' + (propio ? ' propio' : ''));
+    const foto = el('img', 'pdv-pf'); foto.alt = ''; foto.hidden = true; foto.loading = 'lazy'; fila.append(foto);
+    const cuerpo = el('div', 'pdv-ic');
+    cuerpo.append(el('b', null, it.n + (propio ? ' (nuestro)' : ' (competencia)')));
+    const ex = (e.extra[it.n] ??= { sel: '', det: '' });
+    const nota = el('small', 'pdv-nota'), tag = el('em', 'pdv-ver');
+    const inp = el('input'); inp.type = 'text'; inp.inputMode = 'decimal'; inp.placeholder = '$ precio'; inp.value = e.precios[it.n] || '';
+    const actual = () => (it.opciones ? it.opciones[Number(ex.sel)] : it);
     const pintar = () => {
-      const v = ref ? pdvVeredicto(pdvNum(i.value), ref) : null;
+      const o = actual(), ref = o && o.cod ? pdvPrecioLista(o.cod) : null;
+      if (o && o.f) { foto.src = 'fotos-pdv/' + o.f + '.jpg'; foto.hidden = false; } else foto.hidden = true;
+      const v = ref ? pdvVeredicto(pdvNum(inp.value), ref) : null;
       tag.textContent = v ? (v === 'barato' ? '⬇ Barato' : v === 'caro' ? '⬆ Caro' : '✅ En precio') : ''; tag.className = 'pdv-ver ' + (v ? v.replace(' ', '-') : '');
+      nota.textContent = !o ? '' : !o.cod ? '' : ref ? `Lista Nestlé: sugerido ${pdvPlata(ref.sug)}${ref.ofe ? ' · oferta ' + pdvPlata(ref.ofe) : ''} por unidad.` : 'Este producto no está en la lista de Nestlé cargada: no se puede comparar.';
     };
-    i.addEventListener('input', () => { e.precios[nombre] = i.value; pintar(); });
-    fila.append(i, tag); b.append(fila); pintar();
-    if (typeof it !== 'string') b.append(el('small', 'pdv-nota', ref ? `Lista Nestlé: sugerido ${pdvPlata(ref.sug)}${ref.ofe ? ' · oferta ' + pdvPlata(ref.ofe) : ''} por unidad.` : 'Este producto no está en la lista de Nestlé cargada: no se puede comparar.'));
+    if (it.opciones) {
+      const sel = el('select'); const o0 = el('option', null, '¿Cuál relevaste?'); o0.value = ''; sel.append(o0);
+      it.opciones.forEach((o, k) => { const op = el('option', null, o.n); op.value = String(k); if (String(k) === ex.sel) op.selected = true; sel.append(op); });
+      sel.addEventListener('change', () => { ex.sel = sel.value; inp.disabled = ex.sel === ''; pintar(); });
+      cuerpo.append(sel); inp.disabled = ex.sel === '';
+      if (ex.sel === '') { foto.src = 'fotos-pdv/' + it.opciones[0].f + '.jpg'; foto.hidden = false; }
+    }
+    if (libre) {
+      const t = el('input'); t.type = 'text'; t.placeholder = it.libre; t.value = ex.det; t.addEventListener('input', () => { ex.det = t.value; }); cuerpo.append(t);
+    }
+    inp.addEventListener('input', () => { e.precios[it.n] = inp.value; pintar(); });
+    const pr = el('div', 'pdv-pp'); pr.append(inp, tag); cuerpo.append(pr, nota); fila.append(cuerpo); b.append(fila);
+    if (!it.opciones) pintar(); else if (ex.sel !== '') pintar();
   }
 }
 
@@ -265,17 +310,21 @@ async function pdvGuardar() {
       subidos.push({ gestion_id: gid, n: c.n, tipo: m.tipo, ruta: path, orden: k + 1 });
     }
     msg.textContent = 'Guardando…';
-    const propios = new Map((PDV_PRECIOS[e.categoria] || []).filter(x => typeof x !== 'string').map(x => [x.n, x]));
-    const precios = { fijos: Object.entries(e.precios).filter(([, v]) => String(v).trim()).map(([producto, precio]) => {
-      const it = propios.get(producto); if (!it) return { producto, precio };
-      const ref = pdvPrecioLista(it.cod);
-      return { producto, precio, propio: true, ref: ref ? ref.sug : null, ref_oferta: ref ? ref.ofe : null, veredicto: pdvVeredicto(pdvNum(precio), ref) };
-    }), otros: [] };
+    const precios = { fijos: [], otros: [] };
+    for (const it of PDV_PRECIOS[e.categoria] || []) {
+      const precio = e.precios[it.n]; if (!String(precio || '').trim()) continue;
+      const ex = e.extra[it.n] || {}, o = it.opciones ? it.opciones[Number(ex.sel)] : it;
+      if (it.opciones && !o) continue;
+      const fila = { producto: it.opciones ? `${it.n} · ${o.n}` : it.n, precio };
+      if (it.libre) fila.detalle = ex.det || '';
+      if (o && o.cod) { const ref = pdvPrecioLista(o.cod); Object.assign(fila, { propio: true, ref: ref ? ref.sug : null, ref_oferta: ref ? ref.ofe : null, veredicto: pdvVeredicto(pdvNum(precio), ref) }); }
+      precios.fijos.push(fila);
+    }
     const { error } = await sb.from('pdv_gestiones').insert({ id: gid, n: c.n, categoria: e.categoria, situacion: e.situacion || null, pop: (e.liviano == null && e.pesado == null) ? null : !!(e.liviano || e.pesado), pop_liviano: e.liviano, pop_pesado: e.pesado, afiche_puerta: e.afiche, pop_foto: ruta, precios, secundaria: e.secundaria, primaria_ok: e.primaria_ok, comentario: e.comentario || null });
     if (error) throw new Error(error.message);
     if (subidos.length) { const r2 = await sb.from('pdv_media').insert(subidos); if (r2.error) throw new Error(r2.error.message); }
     msg.textContent = '✓ Gestión guardada.';
-    pdv.estado = { categoria: e.categoria, situacion: '', afiche: null, liviano: null, pesado: null, secundaria: null, primaria_ok: null, comentario: '', precios: {} }; pdv.foto = null; pdv.media = [];
+    pdv.estado = { categoria: e.categoria, situacion: '', afiche: null, liviano: null, pesado: null, secundaria: null, primaria_ok: null, comentario: '', precios: {}, extra: {} }; pdv.foto = null; pdv.media = [];
     pdvPintar(); $('#pdvMsg').textContent = '✓ Gestión guardada.';
   } catch (err) { msg.className = 'msg err'; msg.textContent = /does not exist|schema cache/i.test(err.message) ? 'Todavía no está creada la tabla en la base. Avisá al administrador.' : err.message; }
   btn.disabled = false;
@@ -303,7 +352,7 @@ async function pdvHistorial() {
     if (g.situacion) d.append(el('span', null, g.situacion));
     const sn = v => (v == null ? '—' : v ? 'sí' : 'no');
     d.append(el('span', null, `Afiche en puerta: ${sn(g.afiche_puerta)} · POP liviano: ${sn(g.pop_liviano)} · POP pesado: ${sn(g.pop_pesado)}`));
-    const pr = [...(g.precios?.fijos || []).map(x => `${x.producto} $${x.precio}${x.veredicto ? ' (' + x.veredicto + ')' : ''}`), ...(g.precios?.otros || []).map(x => `${x.prod || ''} ${x.marca || ''} $${x.precio || ''}`.trim())];
+    const pr = [...(g.precios?.fijos || []).map(x => `${x.producto}${x.detalle ? ' (' + x.detalle + ')' : ''} $${x.precio}${x.veredicto ? ' (' + x.veredicto + ')' : ''}`), ...(g.precios?.otros || []).map(x => `${x.prod || ''} ${x.marca || ''} $${x.precio || ''}`.trim())];
     if (pr.length) d.append(el('span', null, 'Precios: ' + pr.join(' · ')));
     if (g.secundaria != null) d.append(el('span', null, `Secundaria: ${g.secundaria ? 'sí' : 'no'}${g.secundaria ? ' · primaria: ' + (g.primaria_ok ? 'sí' : 'NO') : ''}`));
     if (g.comentario) d.append(el('span', null, g.comentario));

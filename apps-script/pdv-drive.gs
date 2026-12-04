@@ -54,7 +54,7 @@ function sincronizarPdv() {
     filasG.push([fmt(g.fecha), g.n, g.razon || '', g.canal || '', g.subcanal || '', [g.calle, g.localidad].filter(String).join(', '), g.categoria || '', g.supervisor || '',
       g.situacion || '', links.length, links.join(' | '), si(g.afiche_puerta), si(g.pop_liviano), si(g.pop_pesado), link, si(g.secundaria), si(g.primaria_ok), g.comentario || '', g.id]);
     const base = [fmt(g.fecha), g.n, g.razon || '', g.categoria || ''];
-    for (const x of ((g.precios || {}).fijos || [])) filasP.push(base.concat([x.producto || '', '', num(x.precio), g.id, x.propio ? 'Propio' : 'Competencia', x.ref == null ? '' : x.ref, x.veredicto || '']));
+    for (const x of ((g.precios || {}).fijos || [])) filasP.push(base.concat([x.producto || '', x.detalle || '', num(x.precio), g.id, x.propio ? 'Propio' : 'Competencia', x.ref == null ? '' : x.ref, x.veredicto || '']));
     for (const x of ((g.precios || {}).otros || [])) filasP.push(base.concat([x.prod || '', x.marca || '', num(x.precio), g.id, 'Competencia', '', '']));
   }
 
@@ -69,7 +69,7 @@ function sincronizarPdv() {
     sh.setFrozenRows(1); sh.autoResizeColumns(1, Math.min(cab.length, 12));
   };
   escribir('Gestiones', ['Fecha', 'N PdV', 'Razon social', 'Canal Chess', 'Subcanal Chess', 'Domicilio', 'Categoria', 'Supervisor', 'Situacion actual (nota)', 'Cant. fotos/videos situacion', 'Fotos/videos situacion', 'Afiche en puerta', 'POP liviano', 'POP pesado', 'Foto POP', 'Tiene secundaria', 'Esta en primaria', 'Comentario', 'ID gestion'], filasG);
-  escribir('Precios', ['Fecha', 'N PdV', 'Razon social', 'Categoria', 'Producto', 'Marca', 'Precio', 'ID gestion', 'Tipo', 'Precio sugerido (lista Nestle)', 'Veredicto'], filasP);
+  escribir('Precios', ['Fecha', 'N PdV', 'Razon social', 'Categoria', 'Producto', 'Marca / detalle', 'Precio', 'ID gestion', 'Tipo', 'Precio sugerido (lista Nestle)', 'Veredicto'], filasP);
   const extra = ss.getSheetByName('Hoja 1') || ss.getSheetByName('Sheet1'); if (extra && ss.getSheets().length > 1) ss.deleteSheet(extra);
   Logger.log('Gestiones: ' + filasG.length + ' · precios: ' + filasP.length + ' · ' + ss.getUrl());
 }

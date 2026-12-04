@@ -1229,3 +1229,12 @@ video.pdv-th{background:#000}
 
 .pdv-ver{font-style:normal;font-weight:700;font-size:13px;margin-left:8px;white-space:nowrap}
 .pdv-ver.barato{color:#1d4ed8}.pdv-ver.en-precio{color:#15803d}.pdv-ver.caro{color:#b91c1c}
+
+.pdv-it{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid #e2e8f0}
+.pdv-it:last-child{border-bottom:0}
+.pdv-pf{width:76px;height:76px;object-fit:contain;border-radius:10px;background:#f8fafc;flex:none}
+.pdv-ic{flex:1;display:grid;gap:6px;min-width:0}
+.pdv-ic select,.pdv-ic input{width:100%}
+.pdv-pp{display:flex;align-items:center;gap:8px}
+.pdv-pp input{max-width:150px}
+.pdv-it.propio .pdv-ic>b{color:#14306f}

@@ -98,7 +98,7 @@ const ACCESO_GENERAL = true;
 // Sin ingresar se ven el Resumen y el Cotizador. El detalle (con candado) pide usuario. "Datos" es solo del administrador.
 function aplicarRol() {
   const detalle = logueado && (ACCESO_GENERAL || esJefe);
-  for (const t of ['vend', 'obj', 'cal']) $(`[data-tab="${t}"]`).classList.toggle('bloqueada', !detalle);
+  for (const t of ['vend', 'mat', 'obj', 'cal']) $(`[data-tab="${t}"]`).classList.toggle('bloqueada', !detalle);
   $('[data-tab="datos"]').hidden = !esAdmin;
   document.body.classList.toggle('anon', !logueado);
   $('#btnIngresar').hidden = !!perfilActual;

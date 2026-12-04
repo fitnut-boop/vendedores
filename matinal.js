@@ -238,7 +238,7 @@ function matCuerpo(card, t, e, d, ayer) {
     else {
       card.append(el('p', 'hint', `${d.ruta.length} clientes para visitar · primero los que hace más que no compran`));
       const orden = [...d.ruta].sort((a, b) => (b.dias_sin_comprar ?? 9999) - (a.dias_sin_comprar ?? 9999));
-      card.append(matTabla(['Cliente', 'Ruta', 'Última compra', 'Días sin comprar'], orden.map(x => [x.cliente || x.id_cliente, x.descripcion || '', x.ultima_compra || 'sin compras', x.dias_sin_comprar ?? ''])));
+      card.append(matTabla(['Cliente', 'Ruta', 'Última compra', 'Días sin comprar'], orden.map(x => [x.cliente || x.id_cliente, x.descripcion || '', x.ultima_compra || 'sin compras (últimos 2 meses)', x.dias_sin_comprar ?? ''])));
     }
   } else if (t.k === 'altas' && d) {
     const a = d.altas;

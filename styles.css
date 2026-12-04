@@ -1272,3 +1272,4 @@ video.pdv-th{background:#000}
 a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .btn.sec{background:#e2e8f0;color:#1f2937;border-color:#e2e8f0}
 @media(min-width:900px){#matCont{max-width:900px;margin:0 auto}}
+.mat-det[hidden]{display:none}

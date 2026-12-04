@@ -69,7 +69,7 @@ function sincronizarPdv() {
     sh.setFrozenRows(1); sh.autoResizeColumns(1, Math.min(cab.length, 12));
   };
   escribir('Gestiones', ['Fecha', 'N PdV', 'Razon social', 'Canal Chess', 'Subcanal Chess', 'Domicilio', 'Categoria', 'Supervisor', 'Situacion actual (nota)', 'Cant. fotos/videos situacion', 'Fotos/videos situacion', 'Afiche en puerta', 'POP liviano', 'POP pesado', 'Foto POP', 'Tiene secundaria', 'Esta en primaria', 'Comentario', 'ID gestion'], filasG);
-  escribir('Precios', ['Fecha', 'N PdV', 'Razon social', 'Categoria', 'Producto', 'Marca', 'Precio', 'ID gestion', 'Tipo', 'Precio de referencia (lista Nestle)', 'Veredicto'], filasP);
+  escribir('Precios', ['Fecha', 'N PdV', 'Razon social', 'Categoria', 'Producto', 'Marca', 'Precio', 'ID gestion', 'Tipo', 'Precio sugerido (lista Nestle)', 'Veredicto'], filasP);
   const extra = ss.getSheetByName('Hoja 1') || ss.getSheetByName('Sheet1'); if (extra && ss.getSheets().length > 1) ss.deleteSheet(extra);
   Logger.log('Gestiones: ' + filasG.length + ' · precios: ' + filasP.length + ' · ' + ss.getUrl());
 }

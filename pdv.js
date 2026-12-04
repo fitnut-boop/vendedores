@@ -5,20 +5,20 @@
 const PDV_CATS = ['Kiosco', 'Almacén', 'Autoservicio'];
 
 // Productos cuyo precio se relevó en cada categoría. Texto = producto de la competencia (se anota el precio).
-// Objeto { n: 'nombre', cod: 'código de la lista de Nestlé' } = producto propio: se compara con la lista y avisa si está barato, en precio o caro.
+// Objeto { n: 'nombre', cod: 'código SAP o EAN de la lista de Nestlé' } = producto propio: se compara con el precio sugerido de la lista y avisa si está barato, en precio o caro.
 // Se completa con la lista que pase el equipo comercial.
 const PDV_PRECIOS = {
   'Kiosco': [],
   'Almacén': [],
   'Autoservicio': []
 };
-// Precio de referencia de un producto propio = precio unitario de la lista general c/IVA x (1 + margen). Tolerancia = lo que se considera "en precio".
-const PDV_MARGEN = 0.30, PDV_TOLERANCIA = 0.05;
+// Un precio está "en precio" si queda entre el de oferta y el sugerido de la lista de Nestlé, con esta tolerancia.
+const PDV_TOLERANCIA = 0.05;
 
 const PDV_COLOR = { 'Kiosco': '#d97706', 'Almacén': '#15803d', 'Autoservicio': '#1d4ed8' };
 const PDV_MAX_MB = 50;
 
-const pdv = { cats: null, cliente: null, pos: null, manual: new Map(), foto: null, media: [] };
+const pdv = { pvp: new Map(), cats: null, cliente: null, pos: null, manual: new Map(), foto: null, media: [] };
 
 function pdvCatDeChess(sub, canal) {
   const t = `${sub || ''} ${canal || ''}`.toUpperCase();
@@ -29,7 +29,8 @@ function pdvCatDeChess(sub, canal) {
 
 async function pdvCargarBase() {
   if (pdv.cats) return;
-  const [cat, man] = await Promise.all([fetchAll('cliente_cat', 'n,canal,subcanal,calle,localidad,telefono', ['n']), fetchAll('pdv_categoria', 'n,categoria', ['n'])]);
+  const [cat, man, pv] = await Promise.all([fetchAll('cliente_cat', 'n,canal,subcanal,calle,localidad,telefono', ['n']), fetchAll('pdv_categoria', 'n,categoria', ['n']), fetchAll('pvp_sugerido', 'codigo,ean,descripcion,sugerido,oferta', ['codigo']).catch(() => [])]);
+  pdv.pvp = new Map(); for (const x of pv) { pdv.pvp.set(String(x.codigo), x); if (x.ean) pdv.pvp.set(String(x.ean), x); }
   pdv.cats = new Map(cat.map(c => [c.n, c]));
   pdv.manual = new Map(man.map(m => [m.n, m.categoria]));
 }
@@ -197,23 +198,18 @@ function pdvComprimir(file) {
   });
 }
 
-// Precio unitario de la lista general (c/IVA) de un artículo de Nestlé, o null si no está
+// Precio sugerido (y de oferta) por unidad de un artículo de la lista de Nestlé, o null si no está cargado
 function pdvPrecioLista(cod) {
-  for (const l of Object.values(datos.listas || {})) {
-    for (const it of l.items) {
-      if (String(it[0]) !== String(cod)) continue;
-      const bulto = Number(it[2]), u = Number(datos.unidades?.[it[0]]);
-      if (bulto > 0 && u > 0) return bulto * (1 + IVA) / u;
-    }
-  }
-  return null;
+  const x = pdv.pvp.get(String(cod)); if (!x || !(Number(x.sugerido) > 0)) return null;
+  return { sug: Number(x.sugerido), ofe: Number(x.oferta) > 0 ? Number(x.oferta) : null };
 }
 const pdvNum = v => { const n = Number(String(v).replace(/\./g, '').replace(',', '.')); return isNaN(n) ? null : n; };
-// Compara el precio relevado con el de referencia: 'barato' | 'en precio' | 'caro'
+const pdvPlata = n => '$' + Math.round(n).toLocaleString('es-AR');
+// Compara el precio relevado con el de la lista: 'barato' | 'en precio' | 'caro'
 function pdvVeredicto(precio, ref) {
-  if (!(precio > 0) || !(ref > 0)) return null;
-  const r = ref * (1 + PDV_MARGEN);
-  return precio < r * (1 - PDV_TOLERANCIA) ? 'barato' : precio > r * (1 + PDV_TOLERANCIA) ? 'caro' : 'en precio';
+  if (!(precio > 0) || !ref) return null;
+  const piso = Math.min(ref.sug, ref.ofe || ref.sug);
+  return precio < piso * (1 - PDV_TOLERANCIA) ? 'barato' : precio > ref.sug * (1 + PDV_TOLERANCIA) ? 'caro' : 'en precio';
 }
 
 function pdvPrecios() {
@@ -232,7 +228,7 @@ function pdvPrecios() {
     };
     i.addEventListener('input', () => { e.precios[nombre] = i.value; pintar(); });
     fila.append(i, tag); b.append(fila); pintar();
-    if (typeof it !== 'string') b.append(el('small', 'pdv-nota', ref ? `Referencia: lista Nestlé $${Math.round(ref * (1 + PDV_MARGEN)).toLocaleString('es-AR')} por unidad (con IVA y margen de ${Math.round(PDV_MARGEN * 100)}%).` : 'Este producto no está en la lista de precios cargada: no se puede comparar.'));
+    if (typeof it !== 'string') b.append(el('small', 'pdv-nota', ref ? `Lista Nestlé: sugerido ${pdvPlata(ref.sug)}${ref.ofe ? ' · oferta ' + pdvPlata(ref.ofe) : ''} por unidad.` : 'Este producto no está en la lista de Nestlé cargada: no se puede comparar.'));
   }
 }
 
@@ -272,8 +268,8 @@ async function pdvGuardar() {
     const propios = new Map((PDV_PRECIOS[e.categoria] || []).filter(x => typeof x !== 'string').map(x => [x.n, x]));
     const precios = { fijos: Object.entries(e.precios).filter(([, v]) => String(v).trim()).map(([producto, precio]) => {
       const it = propios.get(producto); if (!it) return { producto, precio };
-      const ref = pdvPrecioLista(it.cod), r = ref ? Math.round(ref * (1 + PDV_MARGEN) * 100) / 100 : null;
-      return { producto, precio, propio: true, ref: r, veredicto: pdvVeredicto(pdvNum(precio), ref) };
+      const ref = pdvPrecioLista(it.cod);
+      return { producto, precio, propio: true, ref: ref ? ref.sug : null, ref_oferta: ref ? ref.ofe : null, veredicto: pdvVeredicto(pdvNum(precio), ref) };
     }), otros: [] };
     const { error } = await sb.from('pdv_gestiones').insert({ id: gid, n: c.n, categoria: e.categoria, situacion: e.situacion || null, pop: (e.liviano == null && e.pesado == null) ? null : !!(e.liviano || e.pesado), pop_liviano: e.liviano, pop_pesado: e.pesado, afiche_puerta: e.afiche, pop_foto: ruta, precios, secundaria: e.secundaria, primaria_ok: e.primaria_ok, comentario: e.comentario || null });
     if (error) throw new Error(error.message);

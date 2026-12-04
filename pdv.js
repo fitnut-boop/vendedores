@@ -239,6 +239,13 @@ function pdvVeredicto(precio, ref) {
   return precio < piso * (1 - PDV_TOLERANCIA) ? 'barato' : precio > ref.sug * (1 + PDV_TOLERANCIA) ? 'caro' : 'en precio';
 }
 
+function pdvAmpliar(src) {
+  const f = el('div', 'pdv-zoom'), im = el('img'); im.src = src; im.alt = '';
+  f.append(im, el('span', null, '✕'));
+  f.addEventListener('click', () => f.remove());
+  document.body.append(f);
+}
+
 function pdvPrecios() {
   const e = pdv.estado, b = $('#pdvPrecios'); b.replaceChildren(el('h4', null, 'Relevamiento de precios'));
   const items = PDV_PRECIOS[e.categoria] || [];
@@ -247,7 +254,7 @@ function pdvPrecios() {
   for (const it of items) {
     const propio = !!(it.cod || it.opciones), libre = !!it.libre;
     const fila = el('div', 'pdv-it' + (propio ? ' propio' : ''));
-    const foto = el('img', 'pdv-pf'); foto.alt = ''; foto.hidden = true; foto.loading = 'lazy'; fila.append(foto);
+    const foto = el('img', 'pdv-pf'); foto.alt = ''; foto.hidden = true; foto.loading = 'lazy'; foto.addEventListener('click', () => pdvAmpliar(foto.src)); fila.append(foto);
     const cuerpo = el('div', 'pdv-ic');
     cuerpo.append(el('b', null, it.n));
     const ex = (e.extra[it.n] ??= { sel: '', det: '' });

@@ -1238,3 +1238,7 @@ video.pdv-th{background:#000}
 .pdv-pp{display:flex;align-items:center;gap:8px}
 .pdv-pp input{max-width:150px}
 .pdv-it.propio .pdv-ic>b{color:#14306f}
+.pdv-pf{cursor:zoom-in}
+.pdv-zoom{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;padding:16px;cursor:zoom-out}
+.pdv-zoom img{max-width:100%;max-height:100%;object-fit:contain;background:#fff;border-radius:12px}
+.pdv-zoom span{position:absolute;top:14px;right:18px;color:#fff;font-size:28px}

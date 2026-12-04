@@ -28,8 +28,8 @@ const PDV_PRECIOS = {
     { n: 'Bananita Dolca 14g', cod: '12553686', f: 473 },
     P_KITKAT,
     { n: 'Nesquik RTD', opciones: [{ n: 'Regular 200ml', cod: '12594513', f: 567 }, { n: 'Menos azúcar 200ml', cod: '12595504', f: 803 }] },
-    { n: 'Tableta impulsiva (competencia)', libre: '¿Cuál relevaste? (marca y variedad)' },
-    { n: 'Leche chocolatada (competencia)', libre: '¿Cuál relevaste? (marca y variedad)' }
+    { n: 'Tableta impulsiva', libre: '¿Cuál relevaste? (marca y variedad)' },
+    { n: 'Leche chocolatada', libre: '¿Cuál relevaste? (marca y variedad)' }
   ],
   'Autoservicio': [
     { n: 'Cápsulas Dolce Gusto', opciones: DG.map(x => ({ n: x[0], cod: x[1], f: x[2] })) },
@@ -249,7 +249,7 @@ function pdvPrecios() {
     const fila = el('div', 'pdv-it' + (propio ? ' propio' : ''));
     const foto = el('img', 'pdv-pf'); foto.alt = ''; foto.hidden = true; foto.loading = 'lazy'; fila.append(foto);
     const cuerpo = el('div', 'pdv-ic');
-    cuerpo.append(el('b', null, it.n + (propio ? ' (nuestro)' : ' (competencia)')));
+    cuerpo.append(el('b', null, it.n));
     const ex = (e.extra[it.n] ??= { sel: '', det: '' });
     const nota = el('small', 'pdv-nota'), tag = el('em', 'pdv-ver');
     const inp = el('input'); inp.type = 'text'; inp.inputMode = 'decimal'; inp.placeholder = '$ precio'; inp.value = e.precios[it.n] || '';

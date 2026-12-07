@@ -376,6 +376,7 @@ function matCuerpo(body, t, e, datos, per, miId, av, extra) {
         R.cuentas.map(x => [x.cliente || x.id_cliente, matPlata(x.vencido), matPlata(x.saldo), x.antiguedad != null ? x.antiguedad + ' días' : '', x.ultima_gestion || 'sin gestión']));
       c.append(tabs, ...paneles);
     });
+    if (esJefe) matCompromisosJefe(body, mat.actual.fecha); else if (miId != null) matCompromiso(body, mat.actual.fecha, miId);
   } else if (t.k === 'altas') {
     const meses = e.meses || 3;
     body.append(el('p', 'mat-lead', `Altas de los últimos ${meses} meses y cuántas ya compraron`));
@@ -646,4 +647,89 @@ function matReconocimientos(body, av, e) {
   }
   body.append(lista);
   if (e && e.txt) body.append(el('p', 'mat-txt', e.txt));
+}
+
+
+/* ---------- Compromiso de venta del día: al terminar la ruta, cada vendedor se compromete con unos kilos ---------- */
+// Kilos que hay que vender por día para llegar al objetivo del mes: (objetivo − lo vendido hasta ayer) ÷ días hábiles que quedan, contando el día de la reunión.
+async function matRequerido(fecha, idV) {
+  await cargarFeriados();
+  const f = new Date(fecha + 'T12:00:00'), ini = primerDia(f), fin = new Date(f.getFullYear(), f.getMonth() + 1, 0), ayer = new Date(f); ayer.setDate(f.getDate() - 1);
+  const [a, b] = await Promise.all([sb.rpc('tablero_publico', { desde: iso(ini), hasta: iso(fin) }), ayer >= ini ? sb.rpc('tablero_publico', { desde: iso(ini), hasta: iso(ayer) }) : Promise.resolve({ data: [] })]);
+  const fa = (a.data || []).find(x => x.id_vendedor === idV), fb = (b.data || []).find(x => x.id_vendedor === idV);
+  const obj = Math.max(0, Number(fa && fa.obj_kg) || 0), hecho = Math.max(0, Number(fb && fb.kg_total) || 0), rest = Math.max(1, contarHabiles(f, fin));
+  const requerido = Math.max(0, obj - hecho) / rest;
+  return { obj, hecho, rest, requerido, minimo: Math.max(1, Math.ceil(requerido * 0.75)) };
+}
+
+function matCompromiso(body, fecha, idV) {
+  const card = el('section', 'mat-comp'); body.append(card);
+  const sent = el('div', 'mat-comp-fin'); body.append(sent);
+  let datos = null, previo = null, avisado = false;
+  const kgf = n => nf0.format(n) + ' kg';
+  const pintar = () => {
+    card.replaceChildren(el('h4', null, '🎯 Tu compromiso de hoy'));
+    if (!datos) { card.append(el('p', 'hint', 'Calculando lo que hay que vender hoy…')); return; }
+    if (previo != null) {
+      card.append(el('p', 'mat-comp-ok', `Te comprometiste a vender ${kgf(previo)} hoy.`));
+    }
+    card.append(el('p', 'hint', datos.obj > 0
+      ? `Para llegar al objetivo del mes hay que vender ${kgf(datos.requerido)} por día (quedan ${datos.rest} día${datos.rest === 1 ? '' : 's'} hábil${datos.rest === 1 ? '' : 'es'}). Tu compromiso no puede ser menor a ${kgf(datos.minimo)} (el 75%).`
+      : 'No hay objetivo cargado para este mes. Elegí cuántos kilos te comprometés a vender hoy.'));
+    const fila = el('div', 'mat-comp-fila'), inp = el('input'); inp.type = 'number'; inp.min = String(datos.minimo); inp.step = '1'; inp.inputMode = 'numeric'; inp.placeholder = 'Kilos de hoy'; inp.value = previo != null ? String(previo) : '';
+    const btn = el('button', 'btn', previo != null ? 'Actualizar compromiso' : 'Me comprometo'); btn.type = 'button';
+    const msg = el('p', 'mat-comp-msg');
+    btn.addEventListener('click', async () => {
+      const kg = Number(inp.value);
+      if (!kg || kg < datos.minimo) { msg.textContent = `El mínimo es ${kgf(datos.minimo)}.`; return; }
+      btn.disabled = true; msg.textContent = '';
+      const r = await sb.rpc('compromiso_guardar', { p_fecha: fecha, p_vendedor: idV, p_kg: kg, p_requerido: Math.round(datos.requerido * 100) / 100 });
+      btn.disabled = false;
+      if (r.error) { msg.textContent = msgErr(r.error); return; }
+      previo = kg; cerrarModal(); pintar();
+    });
+    fila.append(inp, btn); card.append(fila, msg);
+  };
+  // Ventana que salta al terminar de ver la ruta
+  let modal = null;
+  const cerrarModal = () => { if (modal) { modal.remove(); modal = null; } };
+  const abrirModal = () => {
+    if (modal || previo != null || !datos) return;
+    modal = el('div', 'mat-modal'); const caja = el('div', 'mat-modal-caja'); modal.append(caja);
+    caja.append(el('h3', null, '🎯 ¿Cuántos kilos te comprometés a vender hoy?'));
+    caja.append(el('p', null, datos.obj > 0 ? `Hay que vender ${kgf(datos.requerido)} por día para llegar al objetivo. Tu compromiso no puede ser menor a ${kgf(datos.minimo)}.` : 'Elegí cuántos kilos te comprometés a vender hoy.'));
+    const inp = el('input'); inp.type = 'number'; inp.min = String(datos.minimo); inp.step = '1'; inp.inputMode = 'numeric'; inp.placeholder = `Mínimo ${nf0.format(datos.minimo)} kg`;
+    const msg = el('p', 'mat-comp-msg'), ok = el('button', 'btn', 'Me comprometo'), no = el('button', 'btn sec', 'Después'); ok.type = no.type = 'button';
+    ok.addEventListener('click', async () => {
+      const kg = Number(inp.value); if (!kg || kg < datos.minimo) { msg.textContent = `El mínimo es ${kgf(datos.minimo)}.`; return; }
+      ok.disabled = true; const r = await sb.rpc('compromiso_guardar', { p_fecha: fecha, p_vendedor: idV, p_kg: kg, p_requerido: Math.round(datos.requerido * 100) / 100 });
+      ok.disabled = false; if (r.error) { msg.textContent = msgErr(r.error); return; }
+      previo = kg; cerrarModal(); pintar();
+    });
+    no.addEventListener('click', cerrarModal);
+    const fila = el('div', 'mat-comp-fila'); fila.append(ok, no); caja.append(inp, msg, fila);
+    document.body.append(modal); inp.focus();
+  };
+  pintar();
+  (async () => {
+    try {
+      const [d, q] = await Promise.all([matRequerido(fecha, idV), sb.from('compromisos_dia').select('kg_compromiso').eq('fecha', fecha).eq('id_vendedor', idV).maybeSingle()]);
+      datos = d; previo = q.data ? Number(q.data.kg_compromiso) : null; pintar();
+      if (previo == null && 'IntersectionObserver' in window) {
+        const io = new IntersectionObserver(es => { if (!avisado && es.some(x => x.isIntersecting)) { avisado = true; io.disconnect(); abrirModal(); } }, { threshold: 0.1 });
+        io.observe(sent);
+      }
+    } catch (e) { card.append(el('p', 'hint', 'No se pudo calcular el compromiso de hoy.')); }
+  })();
+}
+
+// Administración: quién se comprometió y con cuántos kilos
+async function matCompromisosJefe(body, fecha) {
+  const caja = el('section', 'mat-comp'); caja.append(el('h4', null, '🎯 Compromisos de hoy')); body.append(caja);
+  const q = await sb.from('compromisos_dia').select('id_vendedor,kg_compromiso,kg_requerido,kg_minimo,actualizado_en').eq('fecha', fecha);
+  if (q.error) { caja.append(el('p', 'hint', msgErr(q.error))); return; }
+  const por = new Map((q.data || []).map(x => [x.id_vendedor, x])), kgf = n => nf0.format(n) + ' kg';
+  const filas = mat.vendedores.map(v => { const c = por.get(v.id); return [v.nombre_mostrar, c ? { t: kgf(c.kg_compromiso), c: 'mat-est2 est-ok' } : { t: 'Todavía no cargó', c: 'mat-est2 est-pend' }, c ? kgf(c.kg_requerido) : '', c ? kgf(c.kg_minimo) : '']; });
+  caja.append(el('small', 'hint', 'Los vendedores cargan su compromiso al terminar de ver su ruta. Queda guardado y se compara con lo que vendieron en el Excel de seguimiento.'));
+  caja.append(matTabla(['Vendedor', 'Compromiso', 'Hay que vender por día', 'Mínimo (75%)'], filas));
 }

@@ -1428,3 +1428,15 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .mat-mejor{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
 .mat-mej{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:2px}
 .mat-mej b{color:#0b2a6b;font-size:16px}.mat-mej span{color:#334155;font-size:13px}.mat-mej small{color:#047857;font-weight:800;font-size:15px}
+
+/* Compromiso del dia */
+.mat-comp{background:#fff;border:1px solid #cfe0ff;border-radius:16px;padding:14px;margin-top:16px}
+.mat-comp h4{margin:0 0 6px;color:#0b2a6b}
+.mat-comp-fila{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+.mat-comp-fila input,.mat-modal-caja input{flex:1;min-width:140px;padding:12px;border:1px solid #cbd5e1;border-radius:12px;font-size:18px}
+.mat-comp-ok{background:#dcfce7;color:#166534;border-radius:10px;padding:8px 12px;font-weight:700}
+.mat-comp-msg{color:#b91c1c;font-weight:700;margin:6px 0 0;min-height:1em}
+.mat-comp-fin{height:2px}
+.mat-modal{position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:100000;display:grid;place-items:center;padding:16px}
+.mat-modal-caja{background:#fff;border-radius:18px;padding:20px;max-width:420px;width:100%;display:flex;flex-direction:column;gap:10px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.mat-modal-caja h3{margin:0;color:#0b2a6b}.mat-modal-caja p{margin:0;color:#334155}

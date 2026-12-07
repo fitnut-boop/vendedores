@@ -15,39 +15,17 @@ const unoPct = (a, o) => (o > 0 ? a / o * 100 : null);
 const unoSig = (n, suf) => (n >= 0 ? '+' : '−') + nf0.format(Math.abs(n)) + (suf || '');
 const uno = { datos: null, prev: null };
 
-/* ---------- Panel: abrir o crear el 1 a 1 de un vendedor ---------- */
-function matUnoPanel() {
-  const caja = el('section', 'card mat-uno-panel');
-  caja.append(el('h3', null, '👥 Reunión 1 a 1'), el('p', 'hint', 'Una por vendedor y por mes. Solo la ves vos: los vendedores no tienen acceso.'));
-  const f = el('div', 'mat-form'), sel = el('select');
-  for (const v of mat.vendedores) { const o = el('option', null, v.nombre_mostrar); o.value = String(v.id); sel.append(o); }
-  const fecha = el('input'); fecha.type = 'date'; fecha.value = iso(new Date());
-  const btn = el('button', 'btn', 'Abrir 1 a 1'); btn.type = 'button';
-  btn.addEventListener('click', async () => {
-    btn.disabled = true;
-    const id = Number(sel.value), mes = fecha.value.slice(0, 7);
-    let m = mat.uno.find(x => x.id_vendedor === id && x.fecha.slice(0, 7) === mes);
-    if (!m) {
-      const q = await sb.from('matinales').insert({ tipo: 'uno_a_uno', fecha: fecha.value, estado: 'activa', temas: [], id_vendedor: id, activada_en: new Date().toISOString() })
-        .select('id,tipo,fecha,estado,temas,creada_por,creada_en,activada_en,snapshot_en,id_vendedor').single();
-      if (q.error) { alert(msgErr(q.error)); btn.disabled = false; return; }
-      m = q.data;
-    }
-    mat.actual = m; mat.editando = false; await cargarMatinal();
-  });
-  const l1 = el('label', null, 'Vendedor'), l2 = el('label', null, 'Fecha');
-  l1.append(sel); l2.append(fecha); f.append(l1, l2, btn); caja.append(f);
-  if (mat.uno.length) {
-    const ul = el('div', 'mat-lista');
-    for (const m of mat.uno) {
-      const b = el('button', 'mat-it' + (mat.actual && mat.actual.id === m.id ? ' on' : '')); b.type = 'button';
-      b.append(el('b', null, matNombreVend(m.id_vendedor) + ' · ' + unoMesNombre(m.fecha)), el('span', 'mat-est ' + m.estado, { borrador: 'Borrador', activa: 'Activa', cerrada: 'Cerrada' }[m.estado]));
-      b.addEventListener('click', () => { mat.actual = m; mat.editando = false; matRender(); });
-      ul.append(b);
-    }
-    caja.append(el('h4', 'mat-sec', '1 a 1 anteriores'), ul);
+/* ---------- Abrir o crear el 1 a 1 de un vendedor (se elige desde "Nueva reunión") ---------- */
+async function matUnoAbrir(id, fecha) {
+  const mes = fecha.slice(0, 7);
+  let m = mat.uno.find(x => x.id_vendedor === id && x.fecha.slice(0, 7) === mes);
+  if (!m) {
+    const q = await sb.from('matinales').insert({ tipo: 'uno_a_uno', fecha, estado: 'activa', temas: [], id_vendedor: id, activada_en: new Date().toISOString() })
+      .select('id,tipo,fecha,estado,temas,creada_por,creada_en,activada_en,snapshot_en,id_vendedor').single();
+    if (q.error) { alert(msgErr(q.error)); return; }
+    m = q.data;
   }
-  return caja;
+  mat.actual = m; mat.editando = false; await cargarMatinal();
 }
 
 /* ---------- Datos ---------- */

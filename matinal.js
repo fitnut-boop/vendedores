@@ -44,7 +44,7 @@ async function cargarMatinal() {
 
 async function matRender() {
   const cont = $('#matCont'); cont.replaceChildren();
-  if (esJefe) { cont.append(matPanelJefe()); if (typeof matUnoPanel === 'function') cont.append(matUnoPanel()); }
+  if (esJefe) cont.append(matPanelJefe());
   if (!mat.actual) { if (!esJefe) cont.append(el('p', 'hint', 'Todavía no hay una matinal activa. Cuando se autorice la vas a ver acá.')); return; }
   if (mat.actual.tipo === 'uno_a_uno') { cont.append(esJefe ? await matUnoReunion() : el('p', 'hint', 'Esta reunión es privada.')); return; }
   if (mat.editando && esJefe) { cont.append(await matEditor()); return; }
@@ -55,13 +55,17 @@ async function matRender() {
 function matPanelJefe() {
   const caja = el('div', 'mat-jefe');
   const izq = el('section', 'card mat-crear');
-  izq.append(el('h3', null, 'Nueva reunión'), el('p', 'hint', 'Elegí si es matinal o vespertina y para qué día. Después elegís los temas.'));
+  izq.append(el('h3', null, 'Nueva reunión'), el('p', 'hint', 'Elegí si es matinal, vespertina o 1 a 1 (solo la ves vos) y para qué día.'));
   const fila = el('div', 'mat-form');
-  const tipo = el('select'); for (const [v, t] of [['matinal', 'Matinal'], ['vespertina', 'Vespertina']]) { const o = el('option', null, t); o.value = v; tipo.append(o); }
+  const tipo = el('select'); for (const [v, t] of [['matinal', 'Matinal'], ['vespertina', 'Vespertina'], ['uno_a_uno', '1 a 1 con un vendedor']]) { const o = el('option', null, t); o.value = v; tipo.append(o); }
   const fecha = el('input'); fecha.type = 'date'; fecha.value = iso(new Date());
   const crear = el('button', 'btn', 'Crear reunión'); crear.type = 'button';
+  const vsel = el('select'); for (const v of mat.vendedores) { const o = el('option', null, v.nombre_mostrar); o.value = String(v.id); vsel.append(o); }
+  const lv = el('label', null, 'Vendedor'); lv.append(vsel); lv.hidden = true;
+  tipo.addEventListener('change', () => { const u = tipo.value === 'uno_a_uno'; lv.hidden = !u; crear.textContent = u ? 'Abrir 1 a 1' : 'Crear reunión'; });
   crear.addEventListener('click', async () => {
     crear.disabled = true;
+    if (tipo.value === 'uno_a_uno') { await matUnoAbrir(Number(vsel.value), fecha.value); crear.disabled = false; return; }
     const primera = !mat.lista.some(x => x.fecha.slice(0, 7) === fecha.value.slice(0, 7) && x.fecha <= fecha.value);
     const temas = MAT_TEMAS.map(t => ({ k: t.k, on: !!t.ob || (t.k === 'reconocimientos' && primera), txt: '', meses: 3 }));
     const { data, error } = await sb.from('matinales').insert({ tipo: tipo.value, fecha: fecha.value, temas }).select('id,tipo,fecha,estado,temas,creada_por,creada_en,activada_en,snapshot_en').single();
@@ -70,14 +74,14 @@ function matPanelJefe() {
     mat.actual = data; mat.editando = true; await cargarMatinal();
   });
   const lt = el('label', null, 'Tipo'), lf = el('label', null, 'Fecha'); lt.append(tipo); lf.append(fecha);
-  fila.append(lt, lf, crear); izq.append(fila); caja.append(izq);
-  if (mat.lista.length) {
+  fila.append(lt, lv, lf, crear); izq.append(fila); caja.append(izq);
+  if (mat.lista.length || mat.uno.length) {
     const der = el('section', 'card mat-hist'); der.append(el('h3', null, 'Reuniones'));
     const ul = el('div', 'mat-lista');
-    for (const m of mat.lista) {
+    for (const m of [...mat.lista, ...mat.uno].sort((x, y) => (y.fecha + y.creada_en).localeCompare(x.fecha + x.creada_en))) {
       const b = el('button', 'mat-it' + (mat.actual && mat.actual.id === m.id ? ' on' : ''));
       b.type = 'button';
-      b.append(el('b', null, (m.tipo === 'matinal' ? 'Matinal ' : 'Vespertina ') + matFecha(m.fecha)), el('span', 'mat-est ' + m.estado, { borrador: 'Borrador', activa: 'Activa', cerrada: 'Cerrada' }[m.estado]));
+      b.append(el('b', null, m.tipo === 'uno_a_uno' ? '1 a 1 · ' + matNombreVend(m.id_vendedor) + ' · ' + matFecha(m.fecha) : (m.tipo === 'matinal' ? 'Matinal ' : 'Vespertina ') + matFecha(m.fecha)), el('span', 'mat-est ' + m.estado, { borrador: 'Borrador', activa: 'Activa', cerrada: 'Cerrada' }[m.estado]));
       b.addEventListener('click', () => { mat.actual = m; mat.editando = m.estado === 'borrador'; matRender(); });
       ul.append(b);
     }

@@ -50,7 +50,7 @@ function sincronizarMatinales() {
       (a.detalle || []).forEach(x => H.alt.push(base.concat([v.nombre, x.cliente, x.alta, x.compro ? 'Si' : 'No'])));
     });
     (m.notas || []).forEach(n => H.not.push(base.concat([n.id_vendedor == null ? 'General' : (nombres[n.id_vendedor] || ('Vendedor ' + n.id_vendedor)), TEMA[n.tema] || n.tema || '', n.texto, n.resuelta ? 'Si' : 'No', n.usuario || '', fh(n.fecha)])));
-    (m.archivos || []).forEach(a => H.arc.push(base.concat([TEMA[a.tema] || a.tema, a.nombre, fh(a.subido)])));
+    (m.archivos || []).forEach(a => H.arc.push(base.concat([TEMA[a.tema] || a.tema, a.nombre, fh(a.subido), a.comentario || ''])));
   }
 
   let carpeta; const cs = DriveApp.getFoldersByName(NOMBRE_CARPETA_MATINALES);
@@ -73,7 +73,7 @@ function sincronizarMatinales() {
   escribir('Altas', B.concat(['Vendedor', 'Cliente', 'Fecha de alta', 'Compro']), H.alt);
   escribir('Stock', B.concat(['Grupo', 'Articulo', 'Bultos', 'Venta diaria (bultos)', 'Dias (de stock, de vencimiento o desde la ultima venta)', 'Vencimiento']), H.stk);
   escribir('Notas', B.concat(['Vendedor', 'Tema', 'Nota', 'Resuelta', 'Quien anoto', 'Cuando']), H.not);
-  escribir('Archivos', B.concat(['Tema', 'Archivo', 'Subido']), H.arc);
+  escribir('Archivos', B.concat(['Tema', 'Archivo', 'Subido', 'Comentario']), H.arc);
   const extra = ss.getSheetByName('Hoja 1') || ss.getSheetByName('Sheet1'); if (extra && ss.getSheets().length > 1) ss.deleteSheet(extra);
   Logger.log('Reuniones: ' + H.reu.length + ' | notas: ' + H.not.length + ' | ' + ss.getUrl());
 }

@@ -10,7 +10,7 @@ const MAT_TEMAS = [
   { k: 'stock', ico: '📦', n: 'Stock', ayuda: 'Productos con muchos días de stock que hay que salir a vender y los de pocos días, para cuidar la venta.', archivos: true, texto: true },
   { k: 'altas', ico: '🆕', n: 'Análisis de altas', ayuda: 'Clientes dados de alta en el plazo elegido y cuántos ya compraron, de cada vendedor.', meses: true },
   { k: 'concursos', ico: '🏆', n: 'Concursos', ayuda: 'La información que va a aparecer en la reunión.', archivos: true, texto: true },
-  { k: 'nuevos', ico: '✨', n: 'Nuevos productos', ayuda: 'Subí las fotos de los productos nuevos y, si querés, un texto con lo que hay que comunicar.', archivos: true, texto: true }
+  { k: 'nuevos', ico: '✨', n: 'Nuevos productos', ayuda: 'Subí la foto de cada producto nuevo y, si querés, un comentario debajo de cada una.', archivos: true }
 ];
 // ¿Es la primera reunión del mes? (la que se hace con el cierre del mes anterior)
 const matEsPrimera = m => !mat.lista.some(x => x.id !== m.id && x.fecha.slice(0, 7) === m.fecha.slice(0, 7) && (x.fecha < m.fecha || (x.fecha === m.fecha && x.creada_en < m.creada_en)));
@@ -141,11 +141,18 @@ function matArchivosBox(tema) {
         await sb.storage.from('matinal').remove([f.ruta]); await sb.from('matinal_archivos').delete().eq('id', f.id);
         mat.archivos = mat.archivos.filter(y => y.id !== f.id); pintar();
       });
-      r.append(el('span', null, f.nombre), b); lista.append(r);
+      r.append(el('span', null, f.nombre), b);
+      if (tema === 'nuevos') {
+        const c = el('input'); c.type = 'text'; c.placeholder = 'Comentario de este producto (opcional)'; c.value = f.comentario || ''; c.className = 'mat-arch-com';
+        c.addEventListener('change', async () => { f.comentario = c.value.trim(); const q = await sb.from('matinal_archivos').update({ comentario: f.comentario || null }).eq('id', f.id); if (q.error) alert(msgErr(q.error)); });
+        r.append(c);
+      }
+      lista.append(r);
     }
   };
   const inp = el('input'); inp.type = 'file'; inp.multiple = true;
   if (tema === 'ejecucion') inp.accept = 'image/*,video/*';
+  if (tema === 'nuevos') inp.accept = 'image/*';
   inp.addEventListener('change', async () => {
     for (const f of inp.files) {
       if (f.size > 50 * 1024 * 1024) { alert(f.name + ' pesa más de 50 MB.'); continue; }
@@ -277,6 +284,18 @@ async function matFirmar() {
   const rutas = mat.archivos.map(a => a.ruta); if (!rutas.length) return;
   const { data } = await sb.storage.from('matinal').createSignedUrls(rutas, 3600);
   for (const d of data || []) if (d.signedUrl) mat.urls[d.path] = d.signedUrl;
+}
+
+// Nuevos productos: una tarjeta por producto, con su foto y su comentario
+function matNuevos(body, fs) {
+  const g = el('div', 'mat-nuevos');
+  for (const a of fs) {
+    const u = mat.urls[a.ruta]; if (!u) continue;
+    const c = el('figure', 'mat-nuevo'), im = el('img'); im.src = u; im.alt = a.comentario || a.nombre; im.loading = 'lazy'; im.addEventListener('click', () => pdvAmpliar(u));
+    c.append(im); if (a.comentario) c.append(el('figcaption', null, a.comentario));
+    g.append(c);
+  }
+  if (g.children.length) body.append(g);
 }
 
 function matArchivosLinks(lista) {
@@ -411,7 +430,8 @@ function matCuerpo(body, t, e, datos, per, miId, av, extra) {
     if (t.k === 'stock' && esJefe) matStock(body, extra && extra.stock);
     if (e.txt) body.append(el('p', 'mat-txt', e.txt));
     const fs = mat.archivos.filter(a => a.tema === t.k);
-    if (fs.length) body.append(matArchivosLinks(fs));
+    if (t.k === 'nuevos') matNuevos(body, fs);
+    else if (fs.length) body.append(matArchivosLinks(fs));
     if (!e.txt && !fs.length && !(t.k === 'stock' && esJefe)) body.append(el('p', 'hint', 'Mati no cargó nada para este tema.'));
   }
 }

@@ -14,7 +14,7 @@ function sincronizarMatinales() {
   const r = UrlFetchApp.fetch(SUPABASE_URL + '/rest/v1/rpc/matinales_exportar', { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
     headers: { apikey: clave, Authorization: 'Bearer ' + clave }, payload: JSON.stringify({ token: token }) });
   if (r.getResponseCode() >= 300) throw new Error('matinales_exportar: ' + r.getContentText());
-  const reuniones = JSON.parse(r.getContentText());
+  const reuniones = JSON.parse(r.getContentText()).filter(m => m.tipo !== 'uno_a_uno'); // los 1 a 1 van a su propia planilla privada
   const tz = 'America/Argentina/Buenos_Aires';
   const fh = f => (f ? Utilities.formatDate(new Date(f), tz, 'yyyy-MM-dd HH:mm') : '');
   const TIPO = { matinal: 'Matinal', vespertina: 'Vespertina' }, EST = { borrador: 'Borrador', activa: 'Activa', cerrada: 'Cerrada' };

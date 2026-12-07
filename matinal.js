@@ -19,7 +19,7 @@ const matFechaAvance = m => (matEsPrimera(m) ? iso(new Date(Number(m.fecha.slice
 // Obligatorio: los fijos y, en la primera reunión del mes, los reconocimientos
 const matOb = (t, m) => !!t.ob || (t.k === 'reconocimientos' && matEsPrimera(m));
 const matTema = k => MAT_TEMAS.find(t => t.k === k);
-const mat = { lista: [], actual: null, archivos: [], notas: [], vendedores: [], vend: null, editando: false, urls: {} };
+const mat = { lista: [], uno: [], actual: null, archivos: [], notas: [], vendedores: [], vend: null, editando: false, urls: {} };
 
 const matFecha = s => new Date(s + 'T12:00:00').toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' });
 const matAyer = f => { const d = new Date(f + 'T12:00:00'); d.setDate(d.getDate() - 1); return iso(d); };
@@ -30,21 +30,23 @@ async function cargarMatinal() {
   const est = $('#matEstado'); est.textContent = '';
   if (!sb || !perfilActual) { est.textContent = 'Ingresá con tu usuario para ver la matinal.'; return; }
   const [m, v] = await Promise.all([
-    sb.from('matinales').select('id,tipo,fecha,estado,temas,creada_por,creada_en,activada_en,snapshot_en').order('fecha', { ascending: false }).order('creada_en', { ascending: false }).limit(20),
+    sb.from('matinales').select('id,tipo,fecha,estado,temas,creada_por,creada_en,activada_en,snapshot_en,id_vendedor').order('fecha', { ascending: false }).order('creada_en', { ascending: false }).limit(80),
     sb.from('vendedores_config').select('id,nombre_mostrar').eq('en_tablero', true).order('orden')
   ]);
   if (m.error) { est.textContent = msgErr(m.error); return; }
-  mat.lista = m.data || []; mat.vendedores = (v.data || []).filter(x => !/supervisor/i.test(x.nombre_mostrar));
+  mat.uno = (m.data || []).filter(x => x.tipo === 'uno_a_uno'); mat.lista = (m.data || []).filter(x => x.tipo !== 'uno_a_uno'); mat.vendedores = (v.data || []).filter(x => !/supervisor/i.test(x.nombre_mostrar));
   if (!mat.vend) mat.vend = esJefe ? (mat.vendedores[0]?.id ?? null) : perfilActual.idVendedor;
-  if (!mat.actual || !mat.lista.find(x => x.id === mat.actual.id)) mat.actual = mat.lista.find(x => x.estado === 'activa') || (esJefe ? null : mat.lista[0]) || null;
-  else mat.actual = mat.lista.find(x => x.id === mat.actual.id);
+  const todas = [...mat.lista, ...mat.uno];
+  if (!mat.actual || !todas.find(x => x.id === mat.actual.id)) mat.actual = mat.lista.find(x => x.estado === 'activa') || (esJefe ? null : mat.lista[0]) || null;
+  else mat.actual = todas.find(x => x.id === mat.actual.id);
   await matRender();
 }
 
 async function matRender() {
   const cont = $('#matCont'); cont.replaceChildren();
-  if (esJefe) cont.append(matPanelJefe());
+  if (esJefe) { cont.append(matPanelJefe()); if (typeof matUnoPanel === 'function') cont.append(matUnoPanel()); }
   if (!mat.actual) { if (!esJefe) cont.append(el('p', 'hint', 'Todavía no hay una matinal activa. Cuando se autorice la vas a ver acá.')); return; }
+  if (mat.actual.tipo === 'uno_a_uno') { cont.append(esJefe ? await matUnoReunion() : el('p', 'hint', 'Esta reunión es privada.')); return; }
   if (mat.editando && esJefe) { cont.append(await matEditor()); return; }
   cont.append(await matReunion());
 }
@@ -274,14 +276,14 @@ async function matReunion() {
 
 // Botón para cerrar la reunión: guarda los datos, registra quién cerró y dispara el mail con los pendientes
 function matBotonCerrar(m, grande) {
-  const c = el('button', grande ? 'btn mat-cerrar' : 'btn sec', 'Cerrar matinal'); c.type = 'button';
+  const c = el('button', grande ? 'btn mat-cerrar' : 'btn sec', m.tipo === 'uno_a_uno' ? 'Cerrar 1 a 1' : 'Cerrar matinal'); c.type = 'button';
   c.addEventListener('click', async () => {
-    if (!confirm('¿Cerrar la ' + (m.tipo === 'matinal' ? 'matinal' : 'vespertina') + '? Se guardan los datos y te llega por mail la lista de pendientes.')) return;
+    if (!confirm('¿Cerrar ' + (m.tipo === 'uno_a_uno' ? 'el 1 a 1' : m.tipo === 'matinal' ? 'la matinal' : 'la vespertina') + '? Se guardan los datos y te llega por mail la lista de pendientes.')) return;
     c.disabled = true; c.textContent = 'Guardando datos…';
-    await matCapturar(m);
+    if (m.tipo === 'uno_a_uno') await unoGuardar(m); else await matCapturar(m);
     const u = (await sb.auth.getUser()).data.user;
     const q = await sb.from('matinales').update({ estado: 'cerrada', cerrada_por: u ? u.id : null, cerrada_en: new Date().toISOString() }).eq('id', m.id);
-    if (q.error) { alert(msgErr(q.error)); c.disabled = false; c.textContent = 'Cerrar matinal'; return; }
+    if (q.error) { alert(msgErr(q.error)); c.disabled = false; c.textContent = m.tipo === 'uno_a_uno' ? 'Cerrar 1 a 1' : 'Cerrar matinal'; return; }
     await cargarMatinal();
   });
   return c;
@@ -507,10 +509,10 @@ function matAvance(body, av) {
 }
 
 /* ---------- Notas de Mati ---------- */
-function matNotaBox(tema, idVend, nombre) {
+function matNotaBox(tema, idVend, nombre, ph) {
   const caja = el('div', 'mat-notas'), lista = el('div');
   for (const n of mat.notas.filter(x => x.tema === tema && x.id_vendedor === idVend)) lista.append(matNotaFila(n, false));
-  const f = el('div', 'mat-fila'), t = el('input'); t.type = 'text'; t.placeholder = idVend == null ? 'Anotar una particularidad que apareció en este apartado' : `Anotar algo de ${nombre} para hablar después`;
+  const f = el('div', 'mat-fila'), t = el('input'); t.type = 'text'; t.placeholder = ph || (idVend == null ? 'Anotar una particularidad que apareció en este apartado' : `Anotar algo de ${nombre} para hablar después`);
   const b = el('button', 'btn sec', '＋ Anotar'); b.type = 'button';
   b.addEventListener('click', async () => {
     if (!t.value.trim()) return;

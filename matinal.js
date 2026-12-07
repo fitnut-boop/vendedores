@@ -22,7 +22,7 @@ async function cargarMatinal() {
   const est = $('#matEstado'); est.textContent = '';
   if (!sb || !perfilActual) { est.textContent = 'Ingresá con tu usuario para ver la matinal.'; return; }
   const [m, v] = await Promise.all([
-    sb.from('matinales').select('*').order('fecha', { ascending: false }).order('creada_en', { ascending: false }).limit(20),
+    sb.from('matinales').select('id,tipo,fecha,estado,temas,creada_por,creada_en,activada_en,snapshot_en').order('fecha', { ascending: false }).order('creada_en', { ascending: false }).limit(20),
     sb.from('vendedores_config').select('id,nombre_mostrar').eq('en_tablero', true).order('orden')
   ]);
   if (m.error) { est.textContent = msgErr(m.error); return; }
@@ -152,6 +152,20 @@ function matArchivosBox(tema) {
 }
 
 /* ---------- La reunión (vendedor y Mati) ---------- */
+/* ---------- Respaldo: foto de los datos de cada reunión ---------- */
+async function matGuardarFoto(m, per, datos, av) {
+  const snap = { generado: new Date().toISOString(), periodo: per, datos, avance: av };
+  const { error } = await sb.from('matinales').update({ snapshot: snap, snapshot_en: snap.generado }).eq('id', m.id);
+  return !error;
+}
+async function matCapturar(m) {
+  const per = matPeriodo(m.fecha);
+  const r = await sb.rpc('matinal_general', { p_desde: per.desde, p_hasta: per.hasta, p_fecha: m.fecha, p_meses: (m.temas.find(t => t.k === 'altas') || {}).meses || 3 });
+  const av = await matAvanceDatos(m.fecha);
+  if (r.error || av.error) return false;
+  return matGuardarFoto(m, per, r.data, av);
+}
+
 // Período de pedidos y facturación: el día anterior; los lunes, desde el viernes (viernes, sábado y domingo).
 function matPeriodo(f) {
   const d = new Date(f + 'T12:00:00'), dow = d.getDay(), h = new Date(d), s = new Date(d);
@@ -164,7 +178,8 @@ function matEtiquetaPeriodo(p) {
 }
 
 async function matReunion() {
-  const m = mat.actual, caja = el('div', 'mat-reu'), per = matPeriodo(m.fecha), miId = perfilActual.idVendedor;
+  const m = mat.actual, caja = el('div', 'mat-reu'), miId = perfilActual.idVendedor; let per = matPeriodo(m.fecha), snap = null;
+  if (m.estado === 'cerrada') { const q = await sb.from('matinales').select('snapshot').eq('id', m.id).single(); snap = q.data && q.data.snapshot; if (snap) per = snap.periodo; }
   const activos = MAT_TEMAS.filter(t => t.ob || (m.temas.find(x => x.k === t.k) || {}).on);
 
   const port = el('section', 'mat-portada');
@@ -173,18 +188,26 @@ async function matReunion() {
     const fila = el('div', 'mat-fila');
     const ed = el('button', 'btn sec', 'Editar temas'); ed.type = 'button'; ed.addEventListener('click', () => { mat.editando = true; matRender(); });
     fila.append(ed);
-    if (m.estado === 'activa') { const c = el('button', 'btn sec', 'Cerrar matinal'); c.type = 'button'; c.addEventListener('click', async () => { await sb.from('matinales').update({ estado: 'cerrada' }).eq('id', m.id); await cargarMatinal(); }); fila.append(c); }
+    if (m.estado === 'activa') { const c = el('button', 'btn sec', 'Cerrar matinal'); c.type = 'button'; c.addEventListener('click', async () => { c.disabled = true; c.textContent = 'Guardando datos…'; await matCapturar(m); await sb.from('matinales').update({ estado: 'cerrada' }).eq('id', m.id); await cargarMatinal(); }); fila.append(c); }
     if (m.estado === 'borrador') port.append(el('p', 'mat-borr', 'Está en borrador: los vendedores todavía no la ven.'));
     port.append(fila);
   }
   caja.append(port);
+  if (m.estado === 'cerrada') caja.append(el('p', 'mat-guard', snap ? `Datos guardados el ${new Date(snap.generado).toLocaleString('es-AR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}, tal como se vieron en la reunión.` : 'Esta reunión se cerró antes de guardar los datos: se muestran los de hoy.'));
 
   const nav = el('nav', 'mat-nav'); caja.append(nav);
   const topNav = () => { let t = 0; for (const q of ['header', '#tabs']) { const x = document.querySelector(q); if (x) { const r = x.getBoundingClientRect(); if (r.top < 60 && r.bottom > t && r.bottom < 300) t = r.bottom; } } nav.style.top = Math.round(t) + 'px'; };
   topNav(); addEventListener('resize', topNav);
 
-  const r = await sb.rpc('matinal_general', { p_desde: per.desde, p_hasta: per.hasta, p_fecha: m.fecha, p_meses: (m.temas.find(t => t.k === 'altas') || {}).meses || 3 });
-  const datos = r.error ? null : r.data, err = r.error ? msgErr(r.error) : '';
+  let datos = null, err = '', av = null;
+  if (snap) { datos = snap.datos; av = snap.avance; }
+  else {
+    const r = await sb.rpc('matinal_general', { p_desde: per.desde, p_hasta: per.hasta, p_fecha: m.fecha, p_meses: (m.temas.find(t => t.k === 'altas') || {}).meses || 3 });
+    datos = r.error ? null : r.data; err = r.error ? msgErr(r.error) : '';
+    av = await matAvanceDatos(m.fecha);
+    // Respaldo automático mientras la reunión está activa (y Mati la mira)
+    if (esJefe && m.estado === 'activa' && datos && !av.error && (!m.snapshot_en || Date.now() - new Date(m.snapshot_en) > 10 * 60 * 1000)) { m.snapshot_en = new Date().toISOString(); matGuardarFoto(m, per, datos, av); }
+  }
   const [arch, nts] = await Promise.all([
     sb.from('matinal_archivos').select('*').eq('matinal_id', m.id).order('subido_en'),
     esJefe ? sb.from('matinal_notas').select('*').eq('matinal_id', m.id).order('creada_en') : Promise.resolve({ data: [] })
@@ -198,7 +221,7 @@ async function matReunion() {
     sec.append(cab);
     const body = el('div', 'mat-slide-body'); sec.append(body);
     if (['pedidos', 'entregas', 'ruta', 'altas'].includes(t.k) && !datos) body.append(el('p', 'hint', err));
-    else matCuerpo(body, t, e, datos, per, miId);
+    else matCuerpo(body, t, e, datos, per, miId, av);
     caja.append(sec);
     const b = el('button', null, t.n.replace(/ del día anterior| del día/, '')); b.type = 'button';
     b.addEventListener('click', () => sec.scrollIntoView({ behavior: 'smooth', block: 'start' })); nav.append(b);
@@ -252,8 +275,8 @@ function matPorVendedor(body, datos, tema, miId, resumen, contenido) {
   body.append(lista);
 }
 
-function matCuerpo(body, t, e, datos, per, miId) {
-  if (t.k === 'avance') { matAvance(body); return; }
+function matCuerpo(body, t, e, datos, per, miId, av) {
+  if (t.k === 'avance') { matAvance(body, av); return; }
   if (t.k === 'pedidos') {
     const todos = datos.flatMap(v => v.pedidos);
     body.append(el('p', 'mat-lead', `Pedidos cargados ${matEtiquetaPeriodo(per)}, todavía sin facturar`));
@@ -302,14 +325,18 @@ function matChips(pares) {
 }
 
 // Avance de objetivos del mes: mismos números que la solapa Resumen, pero acá, dentro de la presentación.
-async function matAvance(body) {
-  body.append(el('p', 'hint', 'Cargando el avance…'));
+async function matAvanceDatos(fecha) {
   await cargarFeriados();
-  const mes = primerDia(new Date(mat.actual.fecha + 'T12:00:00')), info = infoMes(mes), n = v => Math.max(0, Number(v) || 0);
+  const mes = primerDia(new Date(fecha + 'T12:00:00')), info = infoMes(mes);
   const r = await sb.rpc('tablero_publico', { desde: iso(info.ini), hasta: iso(info.fin) });
-  body.replaceChildren();
-  if (r.error) { body.append(el('p', 'hint', msgErr(r.error))); return; }
-  const filas = (r.data || []).map(f => ({ ...f, kg_total: n(f.kg_total), kg_nestle: n(f.kg_nestle), kg_otros: n(f.kg_otros) }));
+  if (r.error) return { error: msgErr(r.error) };
+  return { mes: iso(mes), info: { ...info, ini: iso(info.ini), fin: iso(info.fin) }, filas: r.data || [] };
+}
+
+function matAvance(body, av) {
+  if (!av || av.error) { body.append(el('p', 'hint', av ? av.error : 'Sin datos de avance.')); return; }
+  const mes = new Date(av.mes + 'T12:00:00'), info = { ...av.info, ini: new Date(av.info.ini + 'T12:00:00'), fin: new Date(av.info.fin + 'T12:00:00') }, n = v => Math.max(0, Number(v) || 0);
+  const filas = av.filas.map(f => ({ ...f, kg_total: n(f.kg_total), kg_nestle: n(f.kg_nestle), kg_otros: n(f.kg_otros) }));
   const tot = { kg: 0, nes: 0, otr: 0, ccc: 0, objKg: 0, objNes: 0, objOtr: 0, objCcc: 0 };
   for (const f of filas) {
     tot.kg += f.kg_total; tot.nes += f.kg_nestle; tot.otr += f.kg_otros; tot.ccc += n(f.clientes_con_compra);

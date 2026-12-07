@@ -120,3 +120,20 @@ begin
 end $f$;
 revoke execute on function matinal_general(date, date, date, integer) from public, anon;
 grant execute on function matinal_general(date, date, date, integer) to authenticated;
+alter table matinales add column if not exists snapshot jsonb;
+alter table matinales add column if not exists snapshot_en timestamptz;
+
+create or replace function matinales_exportar(token text) returns jsonb
+language plpgsql stable security definer set search_path = public as $f$
+begin
+  if not exists (select 1 from secretos where clave in ('token_cuentas', 'token_objetivos') and valor = token) then raise exception 'No autorizado'; end if;
+  return coalesce((select jsonb_agg(to_jsonb(x) order by x.fecha, x.creada_en) from (
+    select m.id, m.tipo, m.fecha, m.estado, m.temas, m.creada_en, m.activada_en, m.snapshot_en, m.snapshot,
+      (select coalesce(jsonb_agg(jsonb_build_object('id_vendedor', n.id_vendedor, 'tema', n.tema, 'texto', n.texto, 'resuelta', n.resuelta, 'usuario', p.nombre, 'fecha', n.creada_en) order by n.creada_en), '[]'::jsonb)
+         from matinal_notas n left join perfiles p on p.id = n.creada_por where n.matinal_id = m.id) as notas,
+      (select coalesce(jsonb_agg(jsonb_build_object('tema', a.tema, 'nombre', a.nombre, 'subido', a.subido_en) order by a.subido_en), '[]'::jsonb)
+         from matinal_archivos a where a.matinal_id = m.id) as archivos
+    from matinales m) x), '[]'::jsonb);
+end $f$;
+revoke execute on function matinales_exportar(text) from public;
+grant execute on function matinales_exportar(text) to anon, authenticated;

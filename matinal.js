@@ -90,7 +90,7 @@ async function matEditor() {
   const { data: arch } = await sb.from('matinal_archivos').select('*').eq('matinal_id', m.id).order('subido_en');
   mat.archivos = arch || [];
   caja.append(el('h3', null, (m.tipo === 'matinal' ? 'Matinal ' : 'Vespertina ') + matFecha(m.fecha)));
-  caja.append(el('p', 'hint', 'Los temas obligatorios ya están incluidos. Activá los opcionales que quieras tratar. Los vendedores la ven recién cuando la autorices.'));
+  caja.append(el('p', 'hint', 'Los temas obligatorios ya están incluidos. Podés elegir hasta 2 opcionales. Los vendedores la ven recién cuando la autorices.'));
   const gOb = el('div', 'mat-grid'), gOp = el('div', 'mat-grid');
   caja.append(el('h4', 'mat-sec', 'Obligatorios'), gOb, el('h4', 'mat-sec', 'Opcionales'), gOp);
   const temas = MAT_TEMAS.map(t => ({ ...(m.temas.find(x => x.k === t.k) || { k: t.k, on: matOb(t, m), txt: '', meses: 3 }) }));
@@ -111,6 +111,12 @@ async function matEditor() {
     box.append(det); (ob ? gOb : gOp).append(box);
     refs[t.k] = { cb, tx, me };
   }
+  // Máximo 2 temas opcionales por reunión
+  const MAX_OP = 2, opc = MAT_TEMAS.filter(t => !matOb(t, m)), nOp = () => opc.filter(t => refs[t.k].cb.checked).length;
+  const aviso = el('p', 'mat-comp-msg'); gOp.before(aviso);
+  for (const t of opc) refs[t.k].cb.addEventListener('change', () => {
+    if (refs[t.k].cb.checked && nOp() > MAX_OP) { refs[t.k].cb.checked = false; refs[t.k].cb.dispatchEvent(new Event('change')); aviso.textContent = 'Podés elegir como máximo 2 temas opcionales. Sacá uno para poder elegir otro.'; } else aviso.textContent = '';
+  });
   const bees = el('div', 'mat-tema on mat-bees'), cabB = el('div', 'mat-chk');
   cabB.append(el('span', 'mat-ico', '📊'), el('b', null, 'Archivos de Bees para el análisis'));
   bees.append(cabB, el('small', 'hint', 'Descargá los archivos de Bees y subilos acá.'), matArchivosBox('bees'));
@@ -120,6 +126,7 @@ async function matEditor() {
   const g = el('button', 'btn sec', 'Guardar'), a = el('button', 'btn', m.estado === 'activa' ? 'Guardar cambios' : 'Autorizar y activar');
   const x = el('button', 'btn sec', 'Volver'); g.type = a.type = x.type = 'button';
   const guardar = async estado => {
+    if (nOp() > MAX_OP) { aviso.textContent = 'Esta reunión tiene más de 2 temas opcionales: dejá solo 2 para guardar.'; return; }
     const cambios = { temas: recoger() }; if (estado) { cambios.estado = estado; if (estado === 'activa' && m.estado !== 'activa') cambios.activada_en = new Date().toISOString(); }
     const { error } = await sb.from('matinales').update(cambios).eq('id', m.id);
     if (error) { alert(msgErr(error)); return false; } return true;

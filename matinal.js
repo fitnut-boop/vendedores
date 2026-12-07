@@ -1,14 +1,14 @@
 /* Matinal / vespertina: Mati la arma (temas, archivos, notas) y cada vendedor la sigue con sus propios datos. */
 const MAT_LOGISTICA = 'https://ruteando.advantageconsultora.com/vendedores.html';
 const MAT_TEMAS = [
-  { k: 'avance', n: 'Avance de objetivos', ob: true },
-  { k: 'pedidos', n: 'Pedidos cargados el día anterior', ob: true },
-  { k: 'entregas', n: 'Pedidos entregados y no entregados del día anterior', ob: true },
-  { k: 'ruta', n: 'Análisis de la ruta del día', ob: true },
-  { k: 'ejecucion', n: 'Ejecución', ayuda: 'Fotos para revisar, cómo gestionar las ejecuciones y en qué hacer foco.', archivos: true, texto: true },
-  { k: 'stock', n: 'Stock', ayuda: 'Productos con muchos días de stock que hay que salir a vender y los de pocos días, para cuidar la venta.', archivos: true, texto: true },
-  { k: 'altas', n: 'Análisis de altas', ayuda: 'Clientes dados de alta en el plazo elegido y cuántos ya compraron, de cada vendedor.', meses: true },
-  { k: 'concursos', n: 'Concursos', ayuda: 'La información que va a aparecer en la reunión.', archivos: true, texto: true }
+  { k: 'avance', ico: '📈', n: 'Avance de objetivos', ob: true },
+  { k: 'pedidos', ico: '🧾', n: 'Pedidos cargados el día anterior', ob: true },
+  { k: 'entregas', ico: '🚚', n: 'Pedidos entregados y no entregados del día anterior', ob: true },
+  { k: 'ruta', ico: '🗺️', n: 'Análisis de la ruta del día', ob: true },
+  { k: 'ejecucion', ico: '📸', n: 'Ejecución', ayuda: 'Fotos para revisar, cómo gestionar las ejecuciones y en qué hacer foco.', archivos: true, texto: true },
+  { k: 'stock', ico: '📦', n: 'Stock', ayuda: 'Productos con muchos días de stock que hay que salir a vender y los de pocos días, para cuidar la venta.', archivos: true, texto: true },
+  { k: 'altas', ico: '🆕', n: 'Análisis de altas', ayuda: 'Clientes dados de alta en el plazo elegido y cuántos ya compraron, de cada vendedor.', meses: true },
+  { k: 'concursos', ico: '🏆', n: 'Concursos', ayuda: 'La información que va a aparecer en la reunión.', archivos: true, texto: true }
 ];
 const matTema = k => MAT_TEMAS.find(t => t.k === k);
 const mat = { lista: [], actual: null, archivos: [], notas: [], vendedores: [], vend: null, editando: false, urls: {} };
@@ -43,12 +43,13 @@ async function matRender() {
 
 /* ---------- Mati: crear y elegir ---------- */
 function matPanelJefe() {
-  const caja = el('section', 'card mat-jefe');
-  caja.append(el('h3', null, 'Armar una matinal o vespertina'));
-  const fila = el('div', 'mat-fila');
+  const caja = el('div', 'mat-jefe');
+  const izq = el('section', 'card mat-crear');
+  izq.append(el('h3', null, 'Nueva reunión'), el('p', 'hint', 'Elegí si es matinal o vespertina y para qué día. Después elegís los temas.'));
+  const fila = el('div', 'mat-form');
   const tipo = el('select'); for (const [v, t] of [['matinal', 'Matinal'], ['vespertina', 'Vespertina']]) { const o = el('option', null, t); o.value = v; tipo.append(o); }
   const fecha = el('input'); fecha.type = 'date'; fecha.value = iso(new Date());
-  const crear = el('button', 'btn', 'Crear'); crear.type = 'button';
+  const crear = el('button', 'btn', 'Crear reunión'); crear.type = 'button';
   crear.addEventListener('click', async () => {
     crear.disabled = true;
     const temas = MAT_TEMAS.map(t => ({ k: t.k, on: !!t.ob, txt: '', meses: 3 }));
@@ -57,9 +58,10 @@ function matPanelJefe() {
     if (error) { alert(msgErr(error)); return; }
     mat.actual = data; mat.editando = true; await cargarMatinal();
   });
-  fila.append(tipo, fecha, crear); caja.append(fila);
+  const lt = el('label', null, 'Tipo'), lf = el('label', null, 'Fecha'); lt.append(tipo); lf.append(fecha);
+  fila.append(lt, lf, crear); izq.append(fila); caja.append(izq);
   if (mat.lista.length) {
-    caja.append(el('h4', null, 'Anteriores'));
+    const der = el('section', 'card mat-hist'); der.append(el('h3', null, 'Reuniones'));
     const ul = el('div', 'mat-lista');
     for (const m of mat.lista) {
       const b = el('button', 'mat-it' + (mat.actual && mat.actual.id === m.id ? ' on' : ''));
@@ -68,38 +70,42 @@ function matPanelJefe() {
       b.addEventListener('click', () => { mat.actual = m; mat.editando = m.estado === 'borrador'; matRender(); });
       ul.append(b);
     }
-    caja.append(ul);
+    der.append(ul); caja.append(der);
   }
   return caja;
 }
 
 /* ---------- Mati: editor de temas, archivos y autorización ---------- */
 async function matEditor() {
-  const m = mat.actual, caja = el('section', 'card');
+  const m = mat.actual, caja = el('section', 'card mat-ed');
   const { data: arch } = await sb.from('matinal_archivos').select('*').eq('matinal_id', m.id).order('subido_en');
   mat.archivos = arch || [];
   caja.append(el('h3', null, (m.tipo === 'matinal' ? 'Matinal ' : 'Vespertina ') + matFecha(m.fecha)));
-  caja.append(el('p', 'hint', 'Elegí los temas. Los cuatro primeros son obligatorios. Los vendedores la ven recién cuando la autorices.'));
+  caja.append(el('p', 'hint', 'Los temas obligatorios ya están incluidos. Activá los opcionales que quieras tratar. Los vendedores la ven recién cuando la autorices.'));
+  const gOb = el('div', 'mat-grid'), gOp = el('div', 'mat-grid');
+  caja.append(el('h4', 'mat-sec', 'Obligatorios'), gOb, el('h4', 'mat-sec', 'Opcionales'), gOp);
   const temas = MAT_TEMAS.map(t => ({ ...(m.temas.find(x => x.k === t.k) || { k: t.k, on: !!t.ob, txt: '', meses: 3 }) }));
   const refs = {};
   for (const t of MAT_TEMAS) {
-    const e = temas.find(x => x.k === t.k), box = el('div', 'mat-tema');
+    const e = temas.find(x => x.k === t.k), box = el('div', 'mat-tema' + (t.ob ? ' ob' : ''));
     const lab = el('label', 'mat-chk'), cb = el('input'); cb.type = 'checkbox'; cb.checked = e.on || !!t.ob; cb.disabled = !!t.ob;
-    lab.append(cb, el('b', null, t.n + (t.ob ? ' · obligatorio' : '')));
+    lab.append(el('span', 'mat-ico', t.ico), el('b', null, t.n));
+    if (t.ob) lab.append(el('em', 'mat-ob', 'Incluido')); else { const sw = el('span', 'mat-sw'); lab.append(cb, sw); }
     box.append(lab);
-    const det = el('div', 'mat-det'); det.hidden = !cb.checked;
-    cb.addEventListener('change', () => { det.hidden = !cb.checked; });
+    const det = el('div', 'mat-det'); det.hidden = !cb.checked || !!t.ob; box.classList.toggle('on', cb.checked);
+    cb.addEventListener('change', () => { det.hidden = !cb.checked; box.classList.toggle('on', cb.checked); });
     if (t.ayuda) det.append(el('small', 'hint', t.ayuda));
     let tx = null, me = null;
     if (t.texto) { tx = el('textarea'); tx.rows = 3; tx.placeholder = 'Lo que querés decir o mostrar en este tema'; tx.value = e.txt || ''; det.append(tx); }
     if (t.meses) { me = el('input'); me.type = 'number'; me.min = 1; me.max = 12; me.value = e.meses || 3; const l = el('label', null, 'Plazo en meses: '); l.append(me); det.append(l); }
     if (t.archivos) det.append(matArchivosBox(t.k));
-    box.append(det); caja.append(box);
+    box.append(det); (t.ob ? gOb : gOp).append(box);
     refs[t.k] = { cb, tx, me };
   }
-  caja.append(el('h4', null, 'Archivos de Bees para el análisis'));
-  caja.append(el('p', 'hint', 'Descargá los archivos de Bees y subilos acá.'));
-  caja.append(matArchivosBox('bees'));
+  const bees = el('div', 'mat-tema on mat-bees'), cabB = el('div', 'mat-chk');
+  cabB.append(el('span', 'mat-ico', '📊'), el('b', null, 'Archivos de Bees para el análisis'));
+  bees.append(cabB, el('small', 'hint', 'Descargá los archivos de Bees y subilos acá.'), matArchivosBox('bees'));
+  caja.append(el('h4', 'mat-sec', 'Archivos'), bees);
   const recoger = () => MAT_TEMAS.map(t => ({ k: t.k, on: t.ob || refs[t.k].cb.checked, txt: refs[t.k].tx ? refs[t.k].tx.value : '', meses: refs[t.k].me ? Number(refs[t.k].me.value) || 3 : 3 }));
   const fila = el('div', 'mat-fila');
   const g = el('button', 'btn sec', 'Guardar'), a = el('button', 'btn', m.estado === 'activa' ? 'Guardar cambios' : 'Autorizar y activar');

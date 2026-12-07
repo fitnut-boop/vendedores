@@ -1273,3 +1273,35 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .btn.sec{background:#e2e8f0;color:#1f2937;border-color:#e2e8f0}
 @media(min-width:900px){#matCont{max-width:900px;margin:0 auto}}
 .mat-det[hidden]{display:none}
+
+/* Matinal: formato nuevo */
+#matCont{max-width:1100px;margin:0 auto}
+.mat-jefe{display:grid;gap:12px;grid-template-columns:1fr}
+.mat-form{display:grid;gap:10px}
+.mat-form label{display:grid;gap:4px;font-size:13px;color:#5b6784;font-weight:600}
+.mat-form select,.mat-form input{width:100%;min-height:42px;font-size:16px;color:#111}
+.mat-hist .mat-lista{max-height:260px;overflow:auto}
+@media(min-width:900px){
+  .mat-jefe{grid-template-columns:340px 1fr;align-items:start}
+  .mat-form{grid-template-columns:1fr 1fr}.mat-form .btn{grid-column:1/-1}
+  .mat-lista{grid-template-columns:1fr 1fr}
+  .mat-grid{grid-template-columns:1fr 1fr}
+  .mat-ed{padding:22px}
+}
+.mat-sec{margin:18px 0 8px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#5b6784}
+.mat-grid{display:grid;gap:10px;grid-template-columns:1fr;align-items:start}
+.mat-tema{margin:0;background:#fff;border:1.5px solid #e2e8f0;border-radius:14px;padding:12px 14px;transition:border-color .15s,box-shadow .15s}
+.mat-tema.ob{background:#f4f7ff;border-color:#c7d4f5}
+.mat-tema.on:not(.ob){border-color:#14306f;box-shadow:0 0 0 3px #14306f1a}
+.mat-chk{display:flex;gap:10px;align-items:center;cursor:pointer}
+.mat-chk b{flex:1;font-size:15px}
+.mat-ico{font-size:22px;width:36px;height:36px;display:grid;place-items:center;background:#eef2ff;border-radius:10px;flex:none}
+.mat-ob{font-style:normal;font-size:12px;font-weight:600;color:#14306f;background:#dbe4ff;padding:3px 9px;border-radius:99px}
+.mat-chk input[type=checkbox]{position:absolute;opacity:0;pointer-events:none}
+.mat-sw{width:44px;height:26px;border-radius:99px;background:#cbd5e1;position:relative;flex:none;transition:background .15s}
+.mat-sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .15s;box-shadow:0 1px 3px #0003}
+.mat-chk input:checked+.mat-sw{background:#14306f}.mat-chk input:checked+.mat-sw::after{left:21px}
+.mat-det{border-top:1px dashed #cbd5e1;padding-top:10px;margin-top:10px}
+.mat-bees{margin-top:4px}
+.mat-ed .mat-fila{margin-top:20px;justify-content:flex-end}
+.mat-wrap{max-width:1100px;margin:0 auto;padding:0 12px}

@@ -1368,3 +1368,12 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .mat-tabla td.mat-est2{font-weight:700;border-radius:6px}
 .mat-resumen{font-weight:700;color:#0b2a6b;margin:8px 0}
 .mat-vend-c.solo{padding:0}
+
+/* Ruta: apartados elegibles */
+.mat-rtabs{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px}
+.mat-rtab{display:flex;align-items:center;gap:8px;padding:9px 14px;border-radius:12px;border:1px solid #cbd5e1;background:#fff;color:#0b2a6b;font-weight:700;font-size:14px;cursor:pointer;text-align:left}
+.mat-rtab b{background:#e2e8f0;border-radius:99px;padding:1px 9px;font-size:12px}
+.mat-rtab.on{background:#14306f;border-color:#14306f;color:#fff}.mat-rtab.on b{background:#fff;color:#14306f}
+.mat-rpan[hidden]{display:none}
+
+.est-parc{background:#ffedd5;color:#9a3412}

@@ -298,7 +298,11 @@ function matCuerpo(body, t, e, datos, per, miId, av) {
     body.append(el('p', 'mat-lead', `Qué pasó con los pedidos ${matEtiquetaPeriodo(per)}`));
     const hoy = mat.actual.fecha;
     // Estado de cada pedido según Chess: facturado, o sin facturar (con la fecha de entrega prometida)
-    const estados = v => [
+    // Con datos de la app de logística (entregas): el estado real de cada pedido
+    const real = datos.some(v => (v.entregas || []).length);
+    const ESTL = { entregado: ['Entregado', 'est-ok', 4], salio: ['En reparto', 'est-hoy', 2], cargado: ['Pedido cargado, sin salir', 'est-pend', 3], noSalio: ['No salió', 'est-mal', 0], parcial: ['Rechazo parcial', 'est-parc', 1], total: ['Rechazo total', 'est-mal', 0] };
+    const estadosL = v => (v.entregas || []).map(x => { const k = ESTL[x.estado] || [x.estado || 'Sin dato', 'est-pend', 3]; return { dia: x.dia, cliente: x.cliente, imp: x.importe, est: k[0] + (x.detalle && /^(parcial|total|noSalio)$/.test(x.estado) ? ' · ' + x.detalle : ''), c: k[1], o: k[2] }; }).sort((a, b) => a.o - b.o || b.imp - a.imp);
+    const estados = v => real ? estadosL(v) : [
       // reuniones guardadas antes del cambio: sin estado por pedido, se agrega lo facturado del período
       ...(v.pedidos.some(x => x.facturado !== undefined) ? [] : v.facturado.map(x => ({ dia: x.fecha, cliente: x.cliente || x.id_cliente, imp: x.importe, est: 'Facturado', c: 'est-ok', o: 3 }))),
       ...v.pedidos.map(x => {
@@ -310,11 +314,12 @@ function matCuerpo(body, t, e, datos, per, miId, av) {
     ].sort((a, b) => a.o - b.o || b.imp - a.imp);
     const todos = datos.flatMap(estados), cuenta = c => todos.filter(x => x.c === c).length;
     const leyenda = el('div', 'mat-leyenda');
-    for (const [c, t2] of [['est-ok', 'Facturado'], ['est-mal', 'Entrega vencida'], ['est-hoy', 'Entrega hoy'], ['est-pend', 'Entrega programada']]) leyenda.append(el('span', 'mat-tag ' + c, `${t2}: ${cuenta(c)}`));
+    for (const [c, t2] of (real ? [['est-ok', 'Entregados'], ['est-hoy', 'En reparto'], ['est-pend', 'Sin salir'], ['est-parc', 'Rechazo parcial'], ['est-mal', 'No entregados']] : [['est-ok', 'Facturado'], ['est-mal', 'Entrega vencida'], ['est-hoy', 'Entrega hoy'], ['est-pend', 'Entrega programada']])) leyenda.append(el('span', 'mat-tag ' + c, `${t2}: ${cuenta(c)}`));
     body.append(leyenda);
-    const a = el('a', 'btn', 'Ver entregado y no entregado en la app de logística'); a.href = MAT_LOGISTICA; a.target = '_blank'; a.rel = 'noopener noreferrer'; body.append(a);
+    if (!real) body.append(el('p', 'hint', 'Todavía no llegan los datos de la app de logística: se muestra el estado según Chess.'));
+    const a = el('a', 'btn', 'Abrir la app de logística'); a.href = MAT_LOGISTICA; a.target = '_blank'; a.rel = 'noopener noreferrer'; body.append(a);
     const multi = per.desde !== per.hasta;
-    matPorVendedor(body, datos, t.k, miId, v => { const l = estados(v); return `${l.filter(x => x.c === 'est-ok').length} facturados · ${l.filter(x => x.c === 'est-mal').length} con entrega vencida`; }, (c, v) => {
+    matPorVendedor(body, datos, t.k, miId, v => { const l = estados(v); return real ? `${l.filter(x => x.c === 'est-ok').length} entregados · ${l.filter(x => x.c === 'est-mal' || x.c === 'est-parc').length} con problemas · ${l.length} en total` : `${l.filter(x => x.c === 'est-ok').length} facturados · ${l.filter(x => x.c === 'est-mal').length} con entrega vencida`; }, (c, v) => {
       const l = estados(v);
       if (!l.length) c.append(el('p', 'hint', 'Sin pedidos ni facturación en el período.'));
       else c.append(matTabla([...(multi ? ['Día'] : []), 'Cliente', 'Estado', 'Importe'], l.map(x => [...(multi ? [matDiaCorto(x.dia)] : []), x.cliente, { t: x.est, c: 'mat-est2 ' + x.c }, matPlata(x.imp)])));
@@ -326,10 +331,14 @@ function matCuerpo(body, t, e, datos, per, miId, av) {
       const R = N(v.ruta);
       if (!R) { c.append(el('p', 'hint', 'Esta reunión se guardó con el formato anterior de la ruta.')); return; }
       if (!R.total) { c.append(el('p', 'hint', 'No tiene clientes en la ruta de hoy.')); return; }
+      const tabs = el('div', 'mat-rtabs'), paneles = [];
       const sub = (titulo, ayuda, cols, filas) => {
-        const h = el('div', 'mat-sub'); h.append(el('h4', null, titulo), el('span', 'mat-sub-n', String(filas.length)));
-        c.append(h, el('small', 'hint', ayuda));
-        c.append(filas.length ? matTabla(cols, filas) : el('p', 'hint', 'Ninguno.'));
+        const i = paneles.length, btn = el('button', 'mat-rtab' + (i === 0 ? ' on' : ''));
+        btn.type = 'button'; btn.append(el('span', null, titulo), el('b', null, String(filas.length)));
+        const pan = el('div', 'mat-rpan'); pan.hidden = i !== 0;
+        pan.append(el('small', 'hint', ayuda), filas.length ? matTabla(cols, filas) : el('p', 'hint', 'Ninguno.'));
+        btn.onclick = () => { paneles.forEach((x, j) => { x.hidden = j !== i; }); [...tabs.children].forEach((x, j) => x.classList.toggle('on', j === i)); };
+        tabs.append(btn); paneles.push(pan);
       };
       sub('Hace mucho que no nos compran', 'Clientes de la ruta de hoy sin compras hace más de 30 días.', ['Cliente', 'Última compra', 'Días sin comprar'],
         R.inactivos.map(x => [x.cliente || x.id_cliente, x.ultima_compra || 'sin compras desde octubre', x.dias_sin_comprar ?? '']));
@@ -337,6 +346,7 @@ function matCuerpo(body, t, e, datos, per, miId, av) {
         R.grandes.map(x => [x.cliente || x.id_cliente, matPlata(x.importe_anterior), x.ultima_compra || '']));
       sub('Cuentas corrientes a revisar', 'Clientes de la ruta con deuda vencida.', ['Cliente', 'Vencido', 'Saldo', 'Antigüedad', 'Última gestión'],
         R.cuentas.map(x => [x.cliente || x.id_cliente, matPlata(x.vencido), matPlata(x.saldo), x.antiguedad != null ? x.antiguedad + ' días' : '', x.ultima_gestion || 'sin gestión']));
+      c.append(tabs, ...paneles);
     });
   } else if (t.k === 'altas') {
     const meses = e.meses || 3;

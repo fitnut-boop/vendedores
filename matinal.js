@@ -2,6 +2,7 @@
 const MAT_LOGISTICA = 'https://ruteando.advantageconsultora.com/vendedores.html';
 const MAT_TEMAS = [
   { k: 'avance', ico: '📈', n: 'Avance de objetivos', ob: true },
+  { k: 'reconocimientos', ico: '🏅', n: 'Reconocimientos', ayuda: 'Lo mejor de cada vendedor del mes que cerró. Se sugiere en la primera reunión del mes; en esa reunión el avance muestra el cierre del mes anterior.', texto: true },
   { k: 'pedidos', ico: '🧾', n: 'Pedidos cargados', ob: true },
   { k: 'entregas', ico: '🚚', n: 'Pedidos entregados y no entregados', ob: true },
   { k: 'ruta', ico: '🗺️', n: 'Análisis de la ruta del día', ob: true },
@@ -10,6 +11,10 @@ const MAT_TEMAS = [
   { k: 'altas', ico: '🆕', n: 'Análisis de altas', ayuda: 'Clientes dados de alta en el plazo elegido y cuántos ya compraron, de cada vendedor.', meses: true },
   { k: 'concursos', ico: '🏆', n: 'Concursos', ayuda: 'La información que va a aparecer en la reunión.', archivos: true, texto: true }
 ];
+// ¿Es la primera reunión del mes? (la que se hace con el cierre del mes anterior)
+const matEsPrimera = m => !mat.lista.some(x => x.id !== m.id && x.fecha.slice(0, 7) === m.fecha.slice(0, 7) && (x.fecha < m.fecha || (x.fecha === m.fecha && x.creada_en < m.creada_en)));
+// Fecha con la que se calcula el avance: la primera reunión del mes muestra el cierre del mes anterior
+const matFechaAvance = m => (matEsPrimera(m) ? iso(new Date(Number(m.fecha.slice(0, 4)), Number(m.fecha.slice(5, 7)) - 1, 0)) : m.fecha);
 const matTema = k => MAT_TEMAS.find(t => t.k === k);
 const mat = { lista: [], actual: null, archivos: [], notas: [], vendedores: [], vend: null, editando: false, urls: {} };
 
@@ -52,7 +57,8 @@ function matPanelJefe() {
   const crear = el('button', 'btn', 'Crear reunión'); crear.type = 'button';
   crear.addEventListener('click', async () => {
     crear.disabled = true;
-    const temas = MAT_TEMAS.map(t => ({ k: t.k, on: !!t.ob, txt: '', meses: 3 }));
+    const primera = !mat.lista.some(x => x.fecha.slice(0, 7) === fecha.value.slice(0, 7) && x.fecha <= fecha.value);
+    const temas = MAT_TEMAS.map(t => ({ k: t.k, on: !!t.ob || (t.k === 'reconocimientos' && primera), txt: '', meses: 3 }));
     const { data, error } = await sb.from('matinales').insert({ tipo: tipo.value, fecha: fecha.value, temas }).select('id,tipo,fecha,estado,temas,creada_por,creada_en,activada_en,snapshot_en').single();
     crear.disabled = false;
     if (error) { alert(msgErr(error)); return; }
@@ -161,7 +167,7 @@ async function matGuardarFoto(m, per, datos, av, extra) {
 async function matCapturar(m) {
   const per = matPeriodo(m.fecha);
   const r = await sb.rpc('matinal_general', { p_desde: per.desde, p_hasta: per.hasta, p_fecha: m.fecha, p_meses: (m.temas.find(t => t.k === 'altas') || {}).meses || 3 });
-  const av = await matAvanceDatos(m.fecha);
+  const av = await matAvanceDatos(matFechaAvance(m));
   if (r.error || av.error) return false;
   const ex = await matExtra(m);
   return matGuardarFoto(m, per, r.data, av, ex);
@@ -189,7 +195,7 @@ function matEtiquetaPeriodo(p) {
 async function matReunion() {
   const m = mat.actual, caja = el('div', 'mat-reu'), miId = perfilActual.idVendedor; let per = matPeriodo(m.fecha), snap = null;
   if (m.estado === 'cerrada') { const q = await sb.rpc('matinal_snapshot', { p_id: m.id }); snap = q.data || null; if (snap) per = snap.periodo; }
-  const activos = MAT_TEMAS.filter(t => (t.ob || (m.temas.find(x => x.k === t.k) || {}).on) && (t.k !== 'avance' || esJefe));
+  const activos = MAT_TEMAS.filter(t => (t.ob || (m.temas.find(x => x.k === t.k) || {}).on) && (!['avance', 'reconocimientos'].includes(t.k) || esJefe));
 
   const port = el('section', 'mat-portada');
   port.append(el('small', null, m.tipo === 'matinal' ? 'Matinal' : 'Vespertina'), el('h2', null, matFecha(m.fecha)), el('p', null, `${activos.length} temas · deslizá hacia abajo para seguir la reunión`));
@@ -213,7 +219,7 @@ async function matReunion() {
   else {
     const r = await sb.rpc('matinal_general', { p_desde: per.desde, p_hasta: per.hasta, p_fecha: m.fecha, p_meses: (m.temas.find(t => t.k === 'altas') || {}).meses || 3 });
     datos = r.error ? null : r.data; err = r.error ? msgErr(r.error) : '';
-    av = esJefe ? await matAvanceDatos(m.fecha) : null;
+    av = esJefe ? await matAvanceDatos(matFechaAvance(m)) : null;
     extra = await matExtra(m);
     // Respaldo automático mientras la reunión está activa (y Mati la mira)
     if (esJefe && m.estado === 'activa' && datos && av && !av.error && (!m.snapshot_en || Date.now() - new Date(m.snapshot_en) > 10 * 60 * 1000)) { m.snapshot_en = new Date().toISOString(); matGuardarFoto(m, per, datos, av, extra); }
@@ -294,7 +300,8 @@ function matPorVendedor(body, datos, tema, miId, resumen, contenido) {
 }
 
 function matCuerpo(body, t, e, datos, per, miId, av, extra) {
-  if (t.k === 'avance') { matAvance(body, av); return; }
+  if (t.k === 'avance') { if (matEsPrimera(mat.actual)) body.append(el('p', 'hint', 'Primera reunión del mes: se muestra el cierre del mes anterior.')); matAvance(body, av); return; }
+  if (t.k === 'reconocimientos') { matReconocimientos(body, av, e); return; }
   if (t.k === 'pedidos') {
     const todos = datos.flatMap(v => v.pedidos);
     body.append(el('p', 'mat-lead', `Pedidos cargados ${matEtiquetaPeriodo(per)}, todavía sin facturar`));
@@ -595,4 +602,55 @@ function matStock(body, s) {
     s.vencimiento.map(x => [x.descripcion, x.vto.split('-').reverse().join('/'), { t: dc(x.dias), c: 'mat-est2 ' + (x.dias < 0 ? 'est-mal' : x.dias <= 30 ? 'est-parc' : 'est-pend') }, x.bultos]));
   sub('Sin ventas en 30 días', 'Tienen stock pero no se vendieron en el último mes.', ['Artículo', 'Stock (bultos)', 'Kg'], s.sin_ventas.map(x => [x.descripcion, x.bultos, nf0.format(x.kg)]));
   body.append(tabs, ...paneles);
+}
+
+
+/* ---------- Reconocimientos: lo mejor de cada vendedor del mes que cerró ---------- */
+function matReconocimientos(body, av, e) {
+  if (!av || av.error || !av.filas || !av.filas.length) { body.append(el('p', 'hint', av && av.error ? av.error : 'Sin datos para armar los reconocimientos.')); return; }
+  const n = v => Math.max(0, Number(v) || 0), mes = new Date(av.mes + 'T12:00:00');
+  const prev = new Map(((av.prev && av.prev.filas) || []).map(f => [f.id_vendedor, f]));
+  const pc = (a, o) => (o > 0 ? a / o * 100 : null);
+  const vs = av.filas.filter(f => !esSupervisor(f)).map(f => {
+    const kg = n(f.kg_total), pa = prev.get(f.id_vendedor), pk = pa ? n(pa.kg_total) : 0, oc = objetivoClientes(f);
+    return { nombre: f.nombre, kg, cumpl: pc(kg, n(f.obj_kg)), crec: pk > 0 ? (kg - pk) / pk * 100 : null, cob: pc(n(f.clientes_con_compra), oc), altas: n(f.altas), nes: pc(n(f.kg_nestle), n(f.obj_kg_nestle)), otr: pc(n(f.kg_otros), n(f.obj_kg_otros)) };
+  });
+  const pct = v => nf0.format(v) + '%';
+  const M = [
+    { k: 'cumpl', ico: '🏆', t: 'Mayor cumplimiento del objetivo', f: pct },
+    { k: 'kg', ico: '📦', t: 'Mayor volumen vendido', f: v => kgTxt(v) },
+    { k: 'crec', ico: '📈', t: 'Mayor crecimiento contra el mes anterior', f: v => (v >= 0 ? '+' : '') + pct(v) },
+    { k: 'cob', ico: '🎯', t: 'Mejor cobertura de clientes', f: pct },
+    { k: 'altas', ico: '🆕', t: 'Más clientes nuevos (altas)', f: v => nf0.format(v) },
+    { k: 'nes', ico: '🥇', t: 'Mejor cumplimiento Nestlé', f: pct },
+    { k: 'otr', ico: '🥈', t: 'Mejor cumplimiento Purina + Hileret', f: pct }
+  ];
+  const rank = {}; // rank[k] = lista ordenada de vendedores con dato
+  for (const m of M) rank[m.k] = vs.filter(v => v[m.k] != null && v[m.k] > 0).sort((a, b) => b[m.k] - a[m.k]);
+  const nom = NOMBRE_MES(mes);
+  body.append(el('p', 'mat-lead', `Reconocimientos de ${nom} ${mes.getFullYear()}`));
+  const grid = el('div', 'mat-premios');
+  for (const m of M) {
+    const r = rank[m.k]; if (!r.length) continue;
+    const c = el('div', 'mat-premio'), g = r[0];
+    c.append(el('small', null, m.ico + ' ' + m.t), el('b', null, g.nombre), el('span', 'mat-premio-v', m.f(g[m.k])));
+    const otros = r.slice(1, 3).map((x, i) => `${i + 2}° ${x.nombre} (${m.f(x[m.k])})`).join(' · ');
+    if (otros) c.append(el('em', null, otros));
+    grid.append(c);
+  }
+  body.append(grid);
+
+  body.append(el('h4', 'mat-sub-t', 'Lo mejor de cada uno'));
+  const lista = el('div', 'mat-mejor');
+  for (const v of vs) {
+    // el logro en el que mejor quedó: menor puesto; si empata, el de mayor porcentaje de cumplimiento
+    let mejor = null;
+    for (const m of M) { const r = rank[m.k]; const pos = r.indexOf(v) + 1; if (!pos) continue; if (!mejor || pos < mejor.pos) mejor = { m, pos, n: r.length }; }
+    const c = el('div', 'mat-mej'); c.append(el('b', null, v.nombre));
+    if (mejor) c.append(el('span', null, `${mejor.m.ico} ${mejor.pos}° en ${mejor.m.t.toLowerCase()}`), el('small', null, mejor.m.f(v[mejor.m.k])));
+    else c.append(el('span', null, 'Sin datos del mes'));
+    lista.append(c);
+  }
+  body.append(lista);
+  if (e && e.txt) body.append(el('p', 'mat-txt', e.txt));
 }

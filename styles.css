@@ -1418,3 +1418,13 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .mat-dona-ley div{display:grid;grid-template-columns:12px 1fr auto;gap:8px;align-items:center;font-size:13px}
 .mat-dona-ley i{width:12px;height:12px;border-radius:3px}.mat-dona-ley b{color:#0b2a6b;font-size:12px}
 @media(max-width:700px){.mat-ggrid{grid-template-columns:1fr}.mat-col{flex-basis:46px;min-width:46px}.mat-col-barras{height:140px}}
+
+/* Reconocimientos */
+.mat-premios{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin:10px 0 18px}
+.mat-premio{background:linear-gradient(160deg,#fff,#fff7e0);border:1px solid #f4d98a;border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:4px}
+.mat-premio small{color:#7a5b00;font-weight:700;font-size:12px}.mat-premio b{font-size:22px;color:#0b2a6b}
+.mat-premio-v{font-size:18px;font-weight:800;color:#b45309}.mat-premio em{font-style:normal;color:#64748b;font-size:12px}
+.mat-sub-t{margin:6px 0;color:#0b2a6b;font-size:16px}
+.mat-mejor{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
+.mat-mej{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:2px}
+.mat-mej b{color:#0b2a6b;font-size:16px}.mat-mej span{color:#334155;font-size:13px}.mat-mej small{color:#047857;font-weight:800;font-size:15px}

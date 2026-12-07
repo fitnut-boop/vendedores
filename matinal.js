@@ -734,17 +734,17 @@ function matCompromiso(body, fecha, idV) {
     if (modal || previo != null || !datos) return;
     modal = el('div', 'mat-modal'); const caja = el('div', 'mat-modal-caja'); modal.append(caja);
     caja.append(el('h3', null, '🎯 ¿Cuántos kilos te comprometés a vender hoy?'));
-    caja.append(el('p', null, datos.obj > 0 ? `Hay que vender ${kgf(datos.requerido)} por día para llegar al objetivo (objetivo del mes ÷ días hábiles). Tu compromiso no puede ser menor a ${kgf(datos.minimo)}.` : 'Elegí cuántos kilos te comprometés a vender hoy.'));
-    const inp = el('input'); inp.type = 'number'; inp.min = String(datos.minimo); inp.step = '1'; inp.inputMode = 'numeric'; inp.placeholder = `Mínimo ${nf0.format(datos.minimo)} kg`;
-    const msg = el('p', 'mat-comp-msg'), ok = el('button', 'btn', 'Me comprometo'), no = el('button', 'btn sec', 'Después'); ok.type = no.type = 'button';
-    ok.addEventListener('click', async () => {
-      const kg = Number(inp.value); if (!kg || kg < datos.minimo) { msg.textContent = `El mínimo es ${kgf(datos.minimo)}.`; return; }
+    const inp = el('input'); inp.type = 'number'; inp.min = '1'; inp.step = '1'; inp.inputMode = 'numeric'; inp.placeholder = 'Kilos';
+    const msg = el('p', 'mat-comp-msg'), ok = el('button', 'btn', 'Me comprometo'); ok.type = 'button';
+    const enviar = async () => {
+      const kg = Number(inp.value);
+      if (!kg || kg < datos.minimo) { msg.textContent = `Es muy bajo: tiene que ser de ${kgf(datos.minimo)} o más.`; return; }
       ok.disabled = true; const r = await sb.rpc('compromiso_guardar', { p_fecha: fecha, p_vendedor: idV, p_kg: kg, p_requerido: Math.round(datos.requerido * 100) / 100 });
       ok.disabled = false; if (r.error) { msg.textContent = msgErr(r.error); return; }
       previo = kg; cerrarModal(); pintar();
-    });
-    no.addEventListener('click', cerrarModal);
-    const fila = el('div', 'mat-comp-fila'); fila.append(ok, no); caja.append(inp, msg, fila);
+    };
+    ok.addEventListener('click', enviar); inp.addEventListener('keydown', e => { if (e.key === 'Enter') enviar(); });
+    caja.append(inp, msg, ok);
     document.body.append(modal); inp.focus();
   };
   pintar();

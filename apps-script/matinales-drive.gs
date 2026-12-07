@@ -37,7 +37,13 @@ function sincronizarMatinales() {
     (sn.datos || []).forEach(v => {
       (v.pedidos || []).forEach(x => H.ped.push(base.concat([v.nombre, x.fecha_pedido, x.cliente || x.id_cliente, x.id_pedido, num(x.bultos), num(x.importe), x.fecha_entrega || ''])));
       (v.facturado || []).forEach(x => H.fac.push(base.concat([v.nombre, x.fecha, x.cliente || x.id_cliente, num(x.bultos), num(x.importe)])));
-      (v.ruta || []).forEach(x => H.rut.push(base.concat([v.nombre, x.descripcion || '', x.cliente || x.id_cliente, x.ultima_compra || '', num(x.dias_sin_comprar)])));
+      const R = v.ruta;
+      if (Array.isArray(R)) R.forEach(x => H.rut.push(base.concat([v.nombre, 'Ruta (formato anterior)', x.cliente || x.id_cliente, x.descripcion || '', x.ultima_compra || '', num(x.dias_sin_comprar), '', '', '', ''])));
+      else if (R) {
+        (R.inactivos || []).forEach(x => H.rut.push(base.concat([v.nombre, 'Hace mucho que no compran', x.cliente || x.id_cliente, x.descripcion || '', x.ultima_compra || '', num(x.dias_sin_comprar), '', '', '', ''])));
+        (R.grandes || []).forEach(x => H.rut.push(base.concat([v.nombre, 'Grandes clientes sin comprar este mes', x.cliente || x.id_cliente, x.descripcion || '', x.ultima_compra || '', '', num(x.importe_anterior), '', '', ''])));
+        (R.cuentas || []).forEach(x => H.rut.push(base.concat([v.nombre, 'Cuentas corrientes a revisar', x.cliente || x.id_cliente, x.descripcion || '', '', '', '', num(x.vencido), num(x.saldo), num(x.antiguedad)])));
+      }
       const a = v.altas || {};
       (a.detalle || []).forEach(x => H.alt.push(base.concat([v.nombre, x.cliente, x.alta, x.compro ? 'Si' : 'No'])));
     });
@@ -61,7 +67,7 @@ function sincronizarMatinales() {
   escribir('Avance', B.concat(['Mes', 'Vendedor', 'Kg total', 'Objetivo kg', 'Kg Nestle', 'Objetivo Nestle', 'Kg Purina+Hileret', 'Objetivo Purina+Hileret', 'Clientes con compra', 'Objetivo clientes', 'Altas', 'Dias trabajados', 'Dias habiles']), H.ava);
   escribir('Pedidos cargados', B.concat(['Vendedor', 'Dia del pedido', 'Cliente', 'Pedido', 'Bultos', 'Importe', 'Entrega']), H.ped);
   escribir('Facturado', B.concat(['Vendedor', 'Dia', 'Cliente', 'Bultos', 'Importe']), H.fac);
-  escribir('Ruta del dia', B.concat(['Vendedor', 'Ruta', 'Cliente', 'Ultima compra', 'Dias sin comprar']), H.rut);
+  escribir('Ruta del dia', B.concat(['Vendedor', 'Apartado', 'Cliente', 'Ruta', 'Ultima compra', 'Dias sin comprar', 'Compras meses anteriores', 'Deuda vencida', 'Saldo', 'Antiguedad deuda (dias)']), H.rut);
   escribir('Altas', B.concat(['Vendedor', 'Cliente', 'Fecha de alta', 'Compro']), H.alt);
   escribir('Notas', B.concat(['Vendedor', 'Tema', 'Nota', 'Resuelta', 'Quien anoto', 'Cuando']), H.not);
   escribir('Archivos', B.concat(['Tema', 'Archivo', 'Subido']), H.arc);

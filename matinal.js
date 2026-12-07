@@ -53,7 +53,7 @@ function matPanelJefe() {
   crear.addEventListener('click', async () => {
     crear.disabled = true;
     const temas = MAT_TEMAS.map(t => ({ k: t.k, on: !!t.ob, txt: '', meses: 3 }));
-    const { data, error } = await sb.from('matinales').insert({ tipo: tipo.value, fecha: fecha.value, temas }).select().single();
+    const { data, error } = await sb.from('matinales').insert({ tipo: tipo.value, fecha: fecha.value, temas }).select('id,tipo,fecha,estado,temas,creada_por,creada_en,activada_en,snapshot_en').single();
     crear.disabled = false;
     if (error) { alert(msgErr(error)); return; }
     mat.actual = data; mat.editando = true; await cargarMatinal();
@@ -179,8 +179,8 @@ function matEtiquetaPeriodo(p) {
 
 async function matReunion() {
   const m = mat.actual, caja = el('div', 'mat-reu'), miId = perfilActual.idVendedor; let per = matPeriodo(m.fecha), snap = null;
-  if (m.estado === 'cerrada') { const q = await sb.from('matinales').select('snapshot').eq('id', m.id).single(); snap = q.data && q.data.snapshot; if (snap) per = snap.periodo; }
-  const activos = MAT_TEMAS.filter(t => t.ob || (m.temas.find(x => x.k === t.k) || {}).on);
+  if (m.estado === 'cerrada') { const q = await sb.rpc('matinal_snapshot', { p_id: m.id }); snap = q.data || null; if (snap) per = snap.periodo; }
+  const activos = MAT_TEMAS.filter(t => (t.ob || (m.temas.find(x => x.k === t.k) || {}).on) && (t.k !== 'avance' || esJefe));
 
   const port = el('section', 'mat-portada');
   port.append(el('small', null, m.tipo === 'matinal' ? 'Matinal' : 'Vespertina'), el('h2', null, matFecha(m.fecha)), el('p', null, `${activos.length} temas · deslizá hacia abajo para seguir la reunión`));
@@ -204,9 +204,9 @@ async function matReunion() {
   else {
     const r = await sb.rpc('matinal_general', { p_desde: per.desde, p_hasta: per.hasta, p_fecha: m.fecha, p_meses: (m.temas.find(t => t.k === 'altas') || {}).meses || 3 });
     datos = r.error ? null : r.data; err = r.error ? msgErr(r.error) : '';
-    av = await matAvanceDatos(m.fecha);
+    av = esJefe ? await matAvanceDatos(m.fecha) : null;
     // Respaldo automático mientras la reunión está activa (y Mati la mira)
-    if (esJefe && m.estado === 'activa' && datos && !av.error && (!m.snapshot_en || Date.now() - new Date(m.snapshot_en) > 10 * 60 * 1000)) { m.snapshot_en = new Date().toISOString(); matGuardarFoto(m, per, datos, av); }
+    if (esJefe && m.estado === 'activa' && datos && av && !av.error && (!m.snapshot_en || Date.now() - new Date(m.snapshot_en) > 10 * 60 * 1000)) { m.snapshot_en = new Date().toISOString(); matGuardarFoto(m, per, datos, av); }
   }
   const [arch, nts] = await Promise.all([
     sb.from('matinal_archivos').select('*').eq('matinal_id', m.id).order('subido_en'),
@@ -215,6 +215,7 @@ async function matReunion() {
   mat.archivos = arch.data || []; mat.notas = nts.data || [];
   await matFirmar();
 
+  if (!esJefe && datos) datos = datos.filter(v => v.id === miId);
   activos.forEach((t, i) => {
     const e = m.temas.find(x => x.k === t.k) || {}, sec = el('section', 'mat-slide'); sec.id = 'mat-s-' + t.k;
     const cab = el('div', 'mat-slide-cab'); cab.append(el('span', 'mat-num', String(i + 1)), el('h3', null, t.n));
@@ -251,12 +252,12 @@ function matArchivosLinks(lista) {
   return g;
 }
 
-function matTabla(cols, filas) {
+function matTabla(cols, filas, ancha) {
   const t = el('table', 'mat-tabla'), h = el('tr');
   for (const c of cols) h.append(el('th', null, c));
   t.append(h);
-  for (const f of filas) { const r = el('tr'); for (const c of f) r.append(el('td', null, String(c ?? ''))); t.append(r); }
-  const w = el('div', 'mat-scroll'); w.append(t); return w;
+  for (const f of filas) { const r = el('tr'); f.forEach((c, i) => { const td = el('td', null, String(c ?? '')); td.dataset.l = cols[i] || ''; r.append(td); }); t.append(r); }
+  const w = el('div', 'mat-scroll' + (ancha ? ' ancha' : '')); w.append(t); return w;
 }
 
 const matSuma = (l, k) => l.reduce((s, x) => s + (Number(x[k]) || 0), 0);
@@ -298,10 +299,22 @@ function matCuerpo(body, t, e, datos, per, miId, av) {
     });
   } else if (t.k === 'ruta') {
     body.append(el('p', 'mat-lead', `Ruta de hoy, ${matFecha(mat.actual.fecha)}`));
-    matPorVendedor(body, datos, t.k, miId, v => `${v.ruta.length} clientes · ${v.ruta.filter(x => x.dias_sin_comprar == null || x.dias_sin_comprar > 30).length} hace +30 días sin comprar`, (c, v) => {
-      if (!v.ruta.length) { c.append(el('p', 'hint', 'No tiene clientes en la ruta de hoy.')); return; }
-      const orden = [...v.ruta].sort((a, b) => (b.dias_sin_comprar ?? 9999) - (a.dias_sin_comprar ?? 9999));
-      c.append(matTabla(['Cliente', 'Ruta', 'Última compra', 'Días sin comprar'], orden.map(x => [x.cliente || x.id_cliente, x.descripcion || '', x.ultima_compra || 'sin compras (últimos 2 meses)', x.dias_sin_comprar ?? ''])));
+    const N = R => (R && !Array.isArray(R) ? R : null);
+    matPorVendedor(body, datos, t.k, miId, v => N(v.ruta) ? `${v.ruta.total} clientes · ${v.ruta.inactivos.length} sin comprar · ${v.ruta.grandes.length} grandes · ${v.ruta.cuentas.length} con deuda` : `${(v.ruta || []).length} clientes`, (c, v) => {
+      const R = N(v.ruta);
+      if (!R) { c.append(el('p', 'hint', 'Esta reunión se guardó con el formato anterior de la ruta.')); return; }
+      if (!R.total) { c.append(el('p', 'hint', 'No tiene clientes en la ruta de hoy.')); return; }
+      const sub = (titulo, ayuda, cols, filas) => {
+        const h = el('div', 'mat-sub'); h.append(el('h4', null, titulo), el('span', 'mat-sub-n', String(filas.length)));
+        c.append(h, el('small', 'hint', ayuda));
+        c.append(filas.length ? matTabla(cols, filas) : el('p', 'hint', 'Ninguno.'));
+      };
+      sub('Hace mucho que no nos compran', 'Clientes de la ruta de hoy sin compras hace más de 30 días.', ['Cliente', 'Última compra', 'Días sin comprar'],
+        R.inactivos.map(x => [x.cliente || x.id_cliente, x.ultima_compra || 'sin compras desde octubre', x.dias_sin_comprar ?? '']));
+      sub('Grandes clientes que todavía no compraron este mes', 'Compraron fuerte en meses anteriores y este mes todavía no.', ['Cliente', 'Compró antes', 'Última compra'],
+        R.grandes.map(x => [x.cliente || x.id_cliente, matPlata(x.importe_anterior), x.ultima_compra || '']));
+      sub('Cuentas corrientes a revisar', 'Clientes de la ruta con deuda vencida.', ['Cliente', 'Vencido', 'Saldo', 'Antigüedad', 'Última gestión'],
+        R.cuentas.map(x => [x.cliente || x.id_cliente, matPlata(x.vencido), matPlata(x.saldo), x.antiguedad != null ? x.antiguedad + ' días' : '', x.ultima_gestion || 'sin gestión']));
     });
   } else if (t.k === 'altas') {
     const meses = e.meses || 3;
@@ -330,7 +343,10 @@ async function matAvanceDatos(fecha) {
   const mes = primerDia(new Date(fecha + 'T12:00:00')), info = infoMes(mes);
   const r = await sb.rpc('tablero_publico', { desde: iso(info.ini), hasta: iso(info.fin) });
   if (r.error) return { error: msgErr(r.error) };
-  return { mes: iso(mes), info: { ...info, ini: iso(info.ini), fin: iso(info.fin) }, filas: r.data || [] };
+  const pi = new Date(mes.getFullYear(), mes.getMonth() - 1, 1), ult = new Date(pi.getFullYear(), pi.getMonth() + 1, 0);
+  const dia = info.estado === 'en curso' ? Math.min(new Date(fecha + 'T12:00:00').getDate(), ult.getDate()) : ult.getDate();
+  const rp = await sb.rpc('tablero_publico', { desde: iso(pi), hasta: iso(new Date(pi.getFullYear(), pi.getMonth(), dia)) });
+  return { mes: iso(mes), info: { ...info, ini: iso(info.ini), fin: iso(info.fin) }, filas: r.data || [], prev: rp.error ? null : { mes: iso(pi), dia, filas: rp.data || [] } };
 }
 
 function matAvance(body, av) {
@@ -362,6 +378,19 @@ function matAvance(body, av) {
   const bc = el('div', 'tbarras');
   for (const i of cc) bc.append(filaBarra(i.f.nombre, i.pct, valorFila(i.est, `${nf0.format(i.real)} clientes`), `${nf0.format(i.real)} de ${nf0.format(i.o)} de objetivo`, 0, i.est || undefined));
   B.append(bc); dos.append(A, B); body.append(dos);
+
+  // Detalle completo por vendedor, con el mes anterior al mismo día
+  const prev = new Map(((av.prev && av.prev.filas) || []).map(f => [f.id_vendedor, f]));
+  const pj = (a, o) => (o > 0 ? nf0.format(a / o * 100) + '%' : '-');
+  const detalle = kg.map(i => {
+    const f = i.f, pv = prev.get(f.id_vendedor), pa = pv ? n(pv.kg_total) : null;
+    const oc = objetivoClientes(f), cc = n(f.clientes_con_compra);
+    return [f.nombre, kgTxt(i.a), i.o > 0 ? kgTxt(i.o) : '-', pj(i.a, i.o), i.est ? ETQ[i.est] : '-', pa == null ? '-' : kgTxt(pa), pa > 0 ? (i.a >= pa ? '+' : '') + nf0.format((i.a - pa) / pa * 100) + '%' : '-',
+      kgTxt(n(f.kg_nestle)), pj(n(f.kg_nestle), n(f.obj_kg_nestle)), kgTxt(n(f.kg_otros)), pj(n(f.kg_otros), n(f.obj_kg_otros)), nf0.format(cc), oc > 0 ? nf0.format(oc) : '-', pj(cc, oc), nf0.format(n(f.altas))];
+  });
+  const D = el('div', 'panel'); D.append(el('h4', null, `Detalle por vendedor${av.prev ? ` · mes anterior al día ${av.prev.dia}` : ''}`));
+  D.append(matTabla(['Vendedor', 'Kg total', 'Objetivo', 'Logrado', 'Estado', 'Mes anterior', 'Variación', 'Nestlé kg', 'Nestlé %', 'Purina+Hileret kg', 'P+H %', 'Clientes con compra', 'Objetivo clientes', 'CCC %', 'Altas'], detalle, true));
+  body.append(D);
 }
 
 /* ---------- Notas de Mati ---------- */

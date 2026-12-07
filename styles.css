@@ -1339,3 +1339,24 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .mat-slide{scroll-margin-top:150px}
 
 .mat-guard{background:#ecfdf5;color:#065f46;border:1px solid #a7f3d0;border-radius:10px;padding:8px 12px;margin:0 0 12px;font-size:14px}
+
+/* Matinal: celular y apartados */
+#tab-mat{overflow-x:hidden}
+.mat-wrap,.mat-reu,.mat-slide,.mat-slide-body,.mat-vends,.mat-vend,.mat-vend-c{min-width:0;max-width:100%;box-sizing:border-box}
+.mat-sub{display:flex;align-items:center;gap:8px;margin:18px 0 2px}
+.mat-sub h4{margin:0;font-size:16px;color:#0b2a6b}
+.mat-sub-n{background:#14306f;color:#fff;border-radius:99px;font-size:12px;font-weight:700;padding:2px 9px}
+.mat-tabla td{word-break:break-word}
+@media(max-width:700px){
+  .mat-slide{padding:14px;border-radius:14px}
+  .mat-slide-cab h3{font-size:18px}
+  .mat-portada h2{font-size:24px}
+  .mat-vend-c{padding:0 10px 10px}
+  .mat-scroll:not(.ancha) .mat-tabla,.mat-scroll:not(.ancha) .mat-tabla tbody,.mat-scroll:not(.ancha) .mat-tabla tr,.mat-scroll:not(.ancha) .mat-tabla td{display:block;width:100%}
+  .mat-scroll:not(.ancha) .mat-tabla tr:first-child{display:none}
+  .mat-scroll:not(.ancha) .mat-tabla tr{border:1px solid #e2e8f0;border-radius:10px;padding:8px 10px;margin-bottom:8px;background:#fafcff}
+  .mat-scroll:not(.ancha) .mat-tabla td{border:0;padding:2px 0;display:flex;justify-content:space-between;gap:10px;text-align:right}
+  .mat-scroll:not(.ancha) .mat-tabla td::before{content:attr(data-l);color:#64748b;font-size:12px;text-align:left;flex:none}
+  .mat-scroll:not(.ancha) .mat-tabla td:first-child{font-weight:700;color:#0b2a6b;text-align:left;display:block}
+  .mat-scroll:not(.ancha) .mat-tabla td:first-child::before{content:none}
+}

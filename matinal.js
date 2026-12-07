@@ -15,6 +15,8 @@ const MAT_TEMAS = [
 const matEsPrimera = m => !mat.lista.some(x => x.id !== m.id && x.fecha.slice(0, 7) === m.fecha.slice(0, 7) && (x.fecha < m.fecha || (x.fecha === m.fecha && x.creada_en < m.creada_en)));
 // Fecha con la que se calcula el avance: la primera reunión del mes muestra el cierre del mes anterior
 const matFechaAvance = m => (matEsPrimera(m) ? iso(new Date(Number(m.fecha.slice(0, 4)), Number(m.fecha.slice(5, 7)) - 1, 0)) : m.fecha);
+// Obligatorio: los fijos y, en la primera reunión del mes, los reconocimientos
+const matOb = (t, m) => !!t.ob || (t.k === 'reconocimientos' && matEsPrimera(m));
 const matTema = k => MAT_TEMAS.find(t => t.k === k);
 const mat = { lista: [], actual: null, archivos: [], notas: [], vendedores: [], vend: null, editando: false, urls: {} };
 
@@ -90,13 +92,13 @@ async function matEditor() {
   caja.append(el('p', 'hint', 'Los temas obligatorios ya están incluidos. Activá los opcionales que quieras tratar. Los vendedores la ven recién cuando la autorices.'));
   const gOb = el('div', 'mat-grid'), gOp = el('div', 'mat-grid');
   caja.append(el('h4', 'mat-sec', 'Obligatorios'), gOb, el('h4', 'mat-sec', 'Opcionales'), gOp);
-  const temas = MAT_TEMAS.map(t => ({ ...(m.temas.find(x => x.k === t.k) || { k: t.k, on: !!t.ob, txt: '', meses: 3 }) }));
+  const temas = MAT_TEMAS.map(t => ({ ...(m.temas.find(x => x.k === t.k) || { k: t.k, on: matOb(t, m), txt: '', meses: 3 }) }));
   const refs = {};
   for (const t of MAT_TEMAS) {
-    const e = temas.find(x => x.k === t.k), box = el('div', 'mat-tema' + (t.ob ? ' ob' : ''));
-    const lab = el('label', 'mat-chk'), cb = el('input'); cb.type = 'checkbox'; cb.checked = e.on || !!t.ob; cb.disabled = !!t.ob;
+    const e = temas.find(x => x.k === t.k), ob = matOb(t, m), box = el('div', 'mat-tema' + (ob ? ' ob' : ''));
+    const lab = el('label', 'mat-chk'), cb = el('input'); cb.type = 'checkbox'; cb.checked = e.on || ob; cb.disabled = ob;
     lab.append(el('span', 'mat-ico', t.ico), el('b', null, t.n));
-    if (t.ob) lab.append(el('em', 'mat-ob', 'Incluido')); else { const sw = el('span', 'mat-sw'); lab.append(cb, sw); }
+    if (ob) lab.append(el('em', 'mat-ob', 'Incluido')); else { const sw = el('span', 'mat-sw'); lab.append(cb, sw); }
     box.append(lab);
     const det = el('div', 'mat-det'); det.hidden = !cb.checked || !!t.ob; box.classList.toggle('on', cb.checked);
     cb.addEventListener('change', () => { det.hidden = !cb.checked; box.classList.toggle('on', cb.checked); });
@@ -105,14 +107,14 @@ async function matEditor() {
     if (t.texto) { tx = el('textarea'); tx.rows = 3; tx.placeholder = 'Lo que querés decir o mostrar en este tema'; tx.value = e.txt || ''; det.append(tx); }
     if (t.meses) { me = el('input'); me.type = 'number'; me.min = 1; me.max = 12; me.value = e.meses || 3; const l = el('label', null, 'Plazo en meses: '); l.append(me); det.append(l); }
     if (t.archivos) det.append(matArchivosBox(t.k));
-    box.append(det); (t.ob ? gOb : gOp).append(box);
+    box.append(det); (ob ? gOb : gOp).append(box);
     refs[t.k] = { cb, tx, me };
   }
   const bees = el('div', 'mat-tema on mat-bees'), cabB = el('div', 'mat-chk');
   cabB.append(el('span', 'mat-ico', '📊'), el('b', null, 'Archivos de Bees para el análisis'));
   bees.append(cabB, el('small', 'hint', 'Descargá los archivos de Bees y subilos acá.'), matArchivosBox('bees'));
   caja.append(el('h4', 'mat-sec', 'Archivos'), bees);
-  const recoger = () => MAT_TEMAS.map(t => ({ k: t.k, on: t.ob || refs[t.k].cb.checked, txt: refs[t.k].tx ? refs[t.k].tx.value : '', meses: refs[t.k].me ? Number(refs[t.k].me.value) || 3 : 3 }));
+  const recoger = () => MAT_TEMAS.map(t => ({ k: t.k, on: matOb(t, m) || refs[t.k].cb.checked, txt: refs[t.k].tx ? refs[t.k].tx.value : '', meses: refs[t.k].me ? Number(refs[t.k].me.value) || 3 : 3 }));
   const fila = el('div', 'mat-fila');
   const g = el('button', 'btn sec', 'Guardar'), a = el('button', 'btn', m.estado === 'activa' ? 'Guardar cambios' : 'Autorizar y activar');
   const x = el('button', 'btn sec', 'Volver'); g.type = a.type = x.type = 'button';
@@ -195,7 +197,7 @@ function matEtiquetaPeriodo(p) {
 async function matReunion() {
   const m = mat.actual, caja = el('div', 'mat-reu'), miId = perfilActual.idVendedor; let per = matPeriodo(m.fecha), snap = null;
   if (m.estado === 'cerrada') { const q = await sb.rpc('matinal_snapshot', { p_id: m.id }); snap = q.data || null; if (snap) per = snap.periodo; }
-  const activos = MAT_TEMAS.filter(t => (t.ob || (m.temas.find(x => x.k === t.k) || {}).on) && (!['avance', 'reconocimientos'].includes(t.k) || esJefe));
+  const activos = MAT_TEMAS.filter(t => (matOb(t, m) || (m.temas.find(x => x.k === t.k) || {}).on) && (!['avance', 'reconocimientos'].includes(t.k) || esJefe));
 
   const port = el('section', 'mat-portada');
   port.append(el('small', null, m.tipo === 'matinal' ? 'Matinal' : 'Vespertina'), el('h2', null, matFecha(m.fecha)), el('p', null, `${activos.length} temas · deslizá hacia abajo para seguir la reunión`));

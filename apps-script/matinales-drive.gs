@@ -21,7 +21,7 @@ function sincronizarMatinales() {
   const TEMA = { avance: 'Avance de objetivos', pedidos: 'Pedidos cargados', entregas: 'Entregados y no entregados', ruta: 'Ruta del dia', ejecucion: 'Ejecucion', stock: 'Stock', altas: 'Analisis de altas', concursos: 'Concursos', bees: 'Archivos de Bees' };
   const num = v => (v === null || v === undefined || v === '' ? '' : Number(v));
 
-  const H = { reu: [], ava: [], ped: [], fac: [], rut: [], alt: [], not: [], arc: [] };
+  const H = { reu: [], ava: [], ped: [], fac: [], rut: [], alt: [], not: [], arc: [], stk: [] };
   for (const m of reuniones) {
     const base = [m.fecha, TIPO[m.tipo] || m.tipo];
     const nombres = {};
@@ -34,6 +34,8 @@ function sincronizarMatinales() {
       const objCcc = Number(f.obj_clientes) > 0 ? Number(f.obj_clientes) : Math.round(Number(f.pct_cobertura) / 100 * Number(f.cartera));
       H.ava.push(base.concat([av.mes, f.nombre, num(f.kg_total), num(f.obj_kg), num(f.kg_nestle), num(f.obj_kg_nestle), num(f.kg_otros), num(f.obj_kg_otros), num(f.clientes_con_compra), objCcc || '', num(f.altas), num(av.info && av.info.trab), num(av.info && av.info.habiles)]));
     });
+    const sk = sn.extra && sn.extra.stock;
+    if (sk) [['Quiebre', sk.quiebre], ['Menos de 3 dias', sk.bajo], ['Vencimiento corto', sk.vencimiento], ['Mas de 60 dias', sk.exceso], ['Sin ventas 30 dias', sk.sin_ventas]].forEach(g => (g[1] || []).forEach(x => H.stk.push(base.concat([g[0], x.descripcion, num(x.bultos), num(x.tasa), num(x.dias != null ? x.dias : x.dias_quiebre), x.vto || '']))));
     (sn.datos || []).forEach(v => {
       (v.pedidos || []).forEach(x => H.ped.push(base.concat([v.nombre, x.fecha_pedido, x.cliente || x.id_cliente, x.id_pedido, num(x.bultos), num(x.importe), x.fecha_entrega || ''])));
       (v.facturado || []).forEach(x => H.fac.push(base.concat([v.nombre, x.fecha, x.cliente || x.id_cliente, num(x.bultos), num(x.importe)])));
@@ -69,6 +71,7 @@ function sincronizarMatinales() {
   escribir('Facturado', B.concat(['Vendedor', 'Dia', 'Cliente', 'Bultos', 'Importe']), H.fac);
   escribir('Ruta del dia', B.concat(['Vendedor', 'Apartado', 'Cliente', 'Ruta', 'Ultima compra', 'Dias sin comprar', 'Compras meses anteriores', 'Deuda vencida', 'Saldo', 'Antiguedad deuda (dias)']), H.rut);
   escribir('Altas', B.concat(['Vendedor', 'Cliente', 'Fecha de alta', 'Compro']), H.alt);
+  escribir('Stock', B.concat(['Grupo', 'Articulo', 'Bultos', 'Venta diaria (bultos)', 'Dias (de stock, de vencimiento o desde la ultima venta)', 'Vencimiento']), H.stk);
   escribir('Notas', B.concat(['Vendedor', 'Tema', 'Nota', 'Resuelta', 'Quien anoto', 'Cuando']), H.not);
   escribir('Archivos', B.concat(['Tema', 'Archivo', 'Subido']), H.arc);
   const extra = ss.getSheetByName('Hoja 1') || ss.getSheetByName('Sheet1'); if (extra && ss.getSheets().length > 1) ss.deleteSheet(extra);

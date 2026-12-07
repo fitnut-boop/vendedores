@@ -1440,3 +1440,19 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .mat-modal{position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:100000;display:grid;place-items:center;padding:16px}
 .mat-modal-caja{background:#fff;border-radius:18px;padding:20px;max-width:420px;width:100%;display:flex;flex-direction:column;gap:10px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
 .mat-modal-caja h3{margin:0;color:#0b2a6b}.mat-modal-caja p{margin:0;color:#334155}
+
+/* Stock amigable */
+.mat-stk-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:10px 0}
+.mat-stk-tile{border:2px solid transparent;border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;align-items:flex-start;gap:2px;cursor:pointer;text-align:left;background:#fff;box-shadow:0 1px 3px rgba(15,23,42,.08)}
+.mat-stk-tile .mat-stk-ico{font-size:22px}.mat-stk-tile b{font-size:34px;line-height:1.1}.mat-stk-tile small{font-size:13px;font-weight:700}
+.mat-stk-tile.rojo{background:#fef2f2;color:#991b1b}.mat-stk-tile.naranja{background:#fff7ed;color:#9a3412}.mat-stk-tile.amarillo{background:#fefce8;color:#854d0e}.mat-stk-tile.azul{background:#eff6ff;color:#1e40af}.mat-stk-tile.gris{background:#f1f5f9;color:#475569}
+.mat-stk-tile.cero{opacity:.55}.mat-stk-tile.on{border-color:currentColor;box-shadow:0 4px 14px rgba(15,23,42,.18)}
+.mat-stk-ayuda{margin:8px 0;color:#334155;font-weight:600}.mat-stk-vacio{padding:14px;background:#f0fdf4;border-radius:12px;color:#166534;font-weight:700}
+.mat-stk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+.mat-stk-item{background:#fff;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:4px;border:1px solid #e2e8f0;border-left:6px solid #94a3b8}
+.mat-stk-item.rojo{border-left-color:#dc2626}.mat-stk-item.naranja{border-left-color:#f97316}.mat-stk-item.amarillo{border-left-color:#eab308}.mat-stk-item.azul{border-left-color:#2563eb}
+.mat-stk-item b{color:#0b2a6b;font-size:15px;line-height:1.2}.mat-stk-item small{color:#64748b;font-size:12px}
+.mat-stk-badge{align-self:flex-start;border-radius:99px;padding:3px 11px;font-weight:800;font-size:13px;background:#e2e8f0;color:#334155}
+.mat-stk-badge.rojo{background:#fee2e2;color:#991b1b}.mat-stk-badge.naranja{background:#ffedd5;color:#9a3412}.mat-stk-badge.amarillo{background:#fef9c3;color:#854d0e}.mat-stk-badge.azul{background:#dbeafe;color:#1e40af}
+.mat-stk-mas{margin-top:10px}
+.mat-coment-t{margin:18px 0 4px;color:#0b2a6b;font-size:15px}.mat-coment{background:#f8fafc;border:1px dashed #cbd5e1;border-radius:12px;padding:10px}

@@ -21,7 +21,7 @@ const mat = { lista: [], actual: null, archivos: [], notas: [], vendedores: [], 
 const matFecha = s => new Date(s + 'T12:00:00').toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' });
 const matAyer = f => { const d = new Date(f + 'T12:00:00'); d.setDate(d.getDate() - 1); return iso(d); };
 const matPlata = n => '$' + Math.round(n || 0).toLocaleString('es-AR');
-const matNombreVend = id => (mat.vendedores.find(v => v.id === id) || {}).nombre_mostrar || ('Vendedor ' + id);
+const matNombreVend = id => id == null ? 'General' : (mat.vendedores.find(v => v.id === id) || {}).nombre_mostrar || ('Vendedor ' + id);
 
 async function cargarMatinal() {
   const est = $('#matEstado'); est.textContent = '';
@@ -203,7 +203,7 @@ async function matReunion() {
     const fila = el('div', 'mat-fila');
     const ed = el('button', 'btn sec', 'Editar temas'); ed.type = 'button'; ed.addEventListener('click', () => { mat.editando = true; matRender(); });
     fila.append(ed);
-    if (m.estado === 'activa') { const c = el('button', 'btn sec', 'Cerrar matinal'); c.type = 'button'; c.addEventListener('click', async () => { c.disabled = true; c.textContent = 'Guardando datos…'; await matCapturar(m); await sb.from('matinales').update({ estado: 'cerrada' }).eq('id', m.id); await cargarMatinal(); }); fila.append(c); }
+    if (m.estado === 'activa') { const c = el('button', 'btn sec', 'Cerrar matinal'); c.type = 'button'; c.addEventListener('click', async () => { c.disabled = true; c.textContent = 'Guardando datos…'; await matCapturar(m); const u = (await sb.auth.getUser()).data.user; const q = await sb.from('matinales').update({ estado: 'cerrada', cerrada_por: u ? u.id : null, cerrada_en: new Date().toISOString() }).eq('id', m.id); if (q.error) { alert(msgErr(q.error)); c.disabled = false; c.textContent = 'Cerrar matinal'; return; } await cargarMatinal(); }); fila.append(c); }
     if (m.estado === 'borrador') port.append(el('p', 'mat-borr', 'Está en borrador: los vendedores todavía no la ven.'));
     port.append(fila);
   }
@@ -239,6 +239,7 @@ async function matReunion() {
     const body = el('div', 'mat-slide-body'); sec.append(body);
     if (['pedidos', 'entregas', 'ruta', 'altas'].includes(t.k) && !datos) body.append(el('p', 'hint', err));
     else matCuerpo(body, t, e, datos, per, miId, av, extra);
+    if (esJefe) { const cm = matNotaBox(t.k, null, t.n); cm.classList.add('mat-coment'); sec.append(el('h4', 'mat-coment-t', '📝 Comentarios de este apartado'), cm); }
     caja.append(sec);
     const b = el('button', null, t.n.replace(/ del día anterior| del día/, '')); b.type = 'button';
     b.addEventListener('click', () => sec.scrollIntoView({ behavior: 'smooth', block: 'start' })); nav.append(b);
@@ -460,7 +461,7 @@ function matAvance(body, av) {
 function matNotaBox(tema, idVend, nombre) {
   const caja = el('div', 'mat-notas'), lista = el('div');
   for (const n of mat.notas.filter(x => x.tema === tema && x.id_vendedor === idVend)) lista.append(matNotaFila(n, false));
-  const f = el('div', 'mat-fila'), t = el('input'); t.type = 'text'; t.placeholder = `Anotar algo de ${nombre} para hablar después`;
+  const f = el('div', 'mat-fila'), t = el('input'); t.type = 'text'; t.placeholder = idVend == null ? 'Anotar una particularidad que apareció en este apartado' : `Anotar algo de ${nombre} para hablar después`;
   const b = el('button', 'btn sec', '＋ Anotar'); b.type = 'button';
   b.addEventListener('click', async () => {
     if (!t.value.trim()) return;
@@ -476,18 +477,18 @@ function matNotaFila(n, conNombre) {
   const r = el('label', 'mat-nota' + (n.resuelta ? ' ok' : '')), cb = el('input'); cb.type = 'checkbox'; cb.checked = n.resuelta;
   cb.addEventListener('change', async () => { await sb.from('matinal_notas').update({ resuelta: cb.checked }).eq('id', n.id); n.resuelta = cb.checked; r.classList.toggle('ok', cb.checked); });
   const tema = (matTema(n.tema) || {}).n || '';
-  r.append(cb, el('span', null, (conNombre ? matNombreVend(n.id_vendedor) + ' · ' : '') + (conNombre && tema ? tema + ': ' : '') + n.texto));
+  r.append(cb, el('span', null, (conNombre ? matNombreVend(n.id_vendedor) + ' · ' : '') + ((conNombre || n.id_vendedor == null) && tema ? tema + ': ' : '') + n.texto));
   const x = el('button', 'link', '✕'); x.type = 'button'; x.title = 'Borrar';
   x.addEventListener('click', async e => { e.preventDefault(); await sb.from('matinal_notas').delete().eq('id', n.id); mat.notas = mat.notas.filter(y => y.id !== n.id); r.remove(); });
   r.append(x); return r;
 }
 
 function matPendientes() {
-  const card = el('section', 'card mat-pend'); card.append(el('h3', null, 'Pendientes para comunicar'));
+  const card = el('section', 'card mat-pend'); card.append(el('h3', null, 'Pendientes para comunicar'), el('small', 'hint', 'Todo lo que anotes queda guardado. Al cerrar la matinal te llega por mail la lista completa para resolverla.'));
   if (!mat.notas.length) { card.append(el('p', 'hint', 'No anotaste nada en esta reunión.')); return card; }
   const por = new Map();
   for (const n of mat.notas) { if (!por.has(n.id_vendedor)) por.set(n.id_vendedor, []); por.get(n.id_vendedor).push(n); }
-  for (const [id, ns] of por) { card.append(el('h4', null, matNombreVend(id))); for (const n of ns) card.append(matNotaFila(n, false)); }
+  for (const [id, ns] of por) { card.append(el('h4', null, id == null ? 'Comentarios por apartado' : matNombreVend(id))); for (const n of ns) card.append(matNotaFila(n, false)); }
   return card;
 }
 
@@ -574,28 +575,44 @@ function matAltasGraficos(body, a) {
 function matStock(body, s) {
   if (!s) { body.append(el('p', 'hint', 'Todavía no llegan los datos de stock de la app de logística.')); return; }
   const cuando = s.actualizado ? new Date(s.actualizado).toLocaleString('es-AR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : '';
-  body.append(el('p', 'mat-lead', `Stock actual${cuando ? ' · actualizado el ' + cuando : ''}`));
-  body.append(matChips([['Artículos con stock', s.articulos], ['Más de 60 días', s.exceso.length], ['Menos de 3 días', s.bajo.length], ['Quiebres', s.quiebre.length], ['Vencen en 90 días o menos', s.vencimiento.length]]));
-  body.append(el('small', 'hint', 'Los días de stock se calculan con lo vendido (facturado) en los últimos 30 días.'));
-  const tabs = el('div', 'mat-rtabs'), paneles = [];
-  const sub = (titulo, ayuda, cols, filas) => {
-    const i = paneles.length, btn = el('button', 'mat-rtab' + (i === 0 ? ' on' : ''));
-    btn.type = 'button'; btn.append(el('span', null, titulo), el('b', null, String(filas.length)));
-    const pan = el('div', 'mat-rpan'); pan.hidden = i !== 0;
-    pan.append(el('small', 'hint', ayuda), filas.length ? matTabla(cols, filas) : el('p', 'hint', 'Ninguno.'));
-    btn.onclick = () => { paneles.forEach((x, j) => { x.hidden = j !== i; }); [...tabs.children].forEach((x, j) => x.classList.toggle('on', j === i)); };
-    tabs.append(btn); paneles.push(pan);
+  body.append(el('p', 'mat-lead', `Stock actual${cuando ? ' · actualizado el ' + cuando : ''} · ${nf0.format(s.articulos)} artículos con stock`));
+  const nf1 = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 1 });
+  const dc = d => (d < 0 ? 'Vencido hace ' + (-d) + (d === -1 ? ' día' : ' días') : d === 0 ? 'Vence hoy' : 'Vence en ' + d + (d === 1 ? ' día' : ' días'));
+  const hace = d => (d <= 0 ? 'hoy' : d === 1 ? 'ayer' : 'hace ' + d + ' días');
+  // Cada grupo: color, qué significa, y cómo se dibuja cada artículo
+  const G = [
+    { k: 'quiebre', ico: '🚫', t: 'Quiebres', c: 'rojo', ayuda: 'Se vendían y hoy no hay stock. Solo los de los últimos 30 días.', l: s.quiebre,
+      f: x => ({ n: x.descripcion, b: 'Sin stock', bc: 'rojo', m: [`Última venta ${hace(x.dias_quiebre)}`, `Vendía ${nf1.format(x.tasa)} bultos por día`] }) },
+    { k: 'bajo', ico: '⚠️', t: 'Menos de 3 días', c: 'naranja', ayuda: 'Cuidar la venta: el stock alcanza para muy poco.', l: s.bajo,
+      f: x => ({ n: x.descripcion, b: `Alcanza ${nf1.format(x.dias)} días`, bc: 'naranja', m: [`Stock ${nf1.format(x.bultos)} bultos`, `Vende ${nf1.format(x.tasa)} por día`] }) },
+    { k: 'vencimiento', ico: '⏳', t: 'Vencimiento corto', c: 'amarillo', ayuda: 'Lotes que vencen en 90 días o menos (o ya vencidos).', l: s.vencimiento,
+      f: x => ({ n: x.descripcion, b: dc(x.dias), bc: x.dias < 0 ? 'rojo' : x.dias <= 30 ? 'naranja' : 'amarillo', m: [`Vence el ${x.vto.split('-').reverse().join('/')}`, `${nf1.format(x.bultos)} bultos`] }) },
+    { k: 'exceso', ico: '📦', t: 'Más de 60 días', c: 'azul', ayuda: 'Productos para potenciar: hay que salir a venderlos.', l: s.exceso,
+      f: x => ({ n: x.descripcion, b: x.dias > 999 ? 'Más de 999 días' : nf0.format(x.dias) + ' días de stock', bc: 'azul', m: [`${nf1.format(x.bultos)} bultos · ${nf0.format(x.kg)} kg`, x.tasa > 0 ? `Vende ${nf1.format(x.tasa)} por día` : 'Casi no se vende'] }) },
+    { k: 'sin_ventas', ico: '💤', t: 'Sin ventas en 30 días', c: 'gris', ayuda: 'Tienen stock pero no se vendieron en el último mes.', l: s.sin_ventas,
+      f: x => ({ n: x.descripcion, b: 'Sin ventas', bc: 'gris', m: [`${nf1.format(x.bultos)} bultos`, `${nf0.format(x.kg)} kg`] }) }
+  ];
+  const tiles = el('div', 'mat-stk-tiles'), panel = el('div', 'mat-stk-panel');
+  const elegir = k => {
+    [...tiles.children].forEach(t => t.classList.toggle('on', t.dataset.k === k));
+    const g = G.find(x => x.k === k), LIM = 12;
+    panel.replaceChildren(el('p', 'mat-stk-ayuda', g.ayuda));
+    if (!g.l.length) { panel.append(el('p', 'mat-stk-vacio', '✅ Nada para mostrar acá.')); return; }
+    const grid = el('div', 'mat-stk-grid'); panel.append(grid);
+    const pintar = hasta => {
+      grid.replaceChildren(...g.l.slice(0, hasta).map(x => { const d = g.f(x), c = el('div', 'mat-stk-item ' + g.c); c.append(el('b', null, d.n), el('span', 'mat-stk-badge ' + d.bc, d.b)); for (const t of d.m) c.append(el('small', null, t)); return c; }));
+      const viejo = panel.querySelector('.mat-stk-mas'); if (viejo) viejo.remove();
+      if (g.l.length > hasta) { const b = el('button', 'btn sec mat-stk-mas', `Ver los ${g.l.length}`); b.type = 'button'; b.onclick = () => pintar(g.l.length); panel.append(b); }
+    };
+    pintar(LIM);
   };
-  const dc = d => (d < 0 ? 'Vencido hace ' + (-d) + ' días' : d === 0 ? 'Vence hoy' : 'Vence en ' + d + ' días');
-  sub('Más de 60 días de stock', 'Productos para potenciar: hay que salir a venderlos.', ['Artículo', 'Stock (bultos)', 'Venta diaria (bultos)', 'Días de stock', 'Kg'],
-    s.exceso.map(x => [x.descripcion, nf0.format(x.bultos), x.tasa > 0 ? x.tasa : 'menos de 0,01', x.dias > 999 ? 'más de 999' : nf0.format(x.dias), nf0.format(x.kg)]));
-  sub('Menos de 3 días de stock', 'Cuidar la venta: el stock alcanza para muy poco.', ['Artículo', 'Stock (bultos)', 'Venta diaria (bultos)', 'Días de stock'],
-    s.bajo.map(x => [x.descripcion, x.bultos, x.tasa, x.dias]));
-  sub('Quiebres', 'Se vendían y hoy no hay stock.', ['Artículo', 'Venta diaria (bultos)'], s.quiebre.map(x => [x.descripcion, x.tasa]));
-  sub('Vencimiento corto', 'Lotes que vencen en 90 días o menos (o ya vencidos).', ['Artículo', 'Vencimiento', 'Cuándo', 'Bultos'],
-    s.vencimiento.map(x => [x.descripcion, x.vto.split('-').reverse().join('/'), { t: dc(x.dias), c: 'mat-est2 ' + (x.dias < 0 ? 'est-mal' : x.dias <= 30 ? 'est-parc' : 'est-pend') }, x.bultos]));
-  sub('Sin ventas en 30 días', 'Tienen stock pero no se vendieron en el último mes.', ['Artículo', 'Stock (bultos)', 'Kg'], s.sin_ventas.map(x => [x.descripcion, x.bultos, nf0.format(x.kg)]));
-  body.append(tabs, ...paneles);
+  for (const g of G) {
+    const t = el('button', 'mat-stk-tile ' + g.c + (g.l.length ? '' : ' cero')); t.type = 'button'; t.dataset.k = g.k;
+    t.append(el('span', 'mat-stk-ico', g.ico), el('b', null, String(g.l.length)), el('small', null, g.t));
+    t.onclick = () => elegir(g.k); tiles.append(t);
+  }
+  body.append(tiles, el('small', 'hint', 'Los días de stock se calculan con lo vendido (facturado) en los últimos 30 días.'), panel);
+  elegir((G.find(g => g.l.length) || G[0]).k);
 }
 
 

@@ -228,20 +228,21 @@ const UNO_RENDER = {
 
   frecuencia(body, d) {
     const a = d.frecuencia.actual, b = d.frecuencia.anterior;
-    body.append(el('p', 'mat-lead', 'Cuántas veces compra cada cliente en el mes'));
-    body.append(matChips([['Clientes que compraron', nf0.format(a.clientes)], ['Compras por cliente (promedio)', String(a.prom).replace('.', ',')], ['Mes anterior, mismo día', `${String(b.prom).replace('.', ',')} (${nf0.format(b.clientes)} clientes)`]]));
-    const items = [['1 vez', 'una'], ['2 veces', 'dos'], ['3 veces', 'tres'], ['4 o más', 'cuatro_mas']].map(([et, k]) => ({ et, vals: [b[k], a[k]] }));
-    const pn = matPanel('Clientes según cuántas veces compraron', 'Cuántos clientes compraron 1, 2, 3 o más días distintos.', matColumnas(items, ['#cbd5e1', '#14306f']));
-    pn.append(matLeyenda([['#14306f', 'Este mes'], ['#cbd5e1', 'Mes anterior, mismo día']])); body.append(pn);
+    const f2 = n => Number(n).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    body.append(el('h4', 'mat-sub-t', 'Frecuencia de compra'));
+    body.append(el('p', 'mat-lead', `Este mes ${nf0.format(a.clientes)} clientes le compraron, y cada uno compró en promedio ${f2(a.prom)} veces (días distintos con compra). A esta altura del mes pasado eran ${nf0.format(b.clientes)} clientes con ${f2(b.prom)} compras cada uno.`));
+    body.append(el('small', 'hint', 'Cuantas más veces compra un cliente en el mes, más fiel es. Lo ideal es que baje la fila de "1 vez" y suban las de abajo.'));
+    const fil = [['Compraron 1 vez', 'una'], ['Compraron 2 veces', 'dos'], ['Compraron 3 veces', 'tres'], ['Compraron 4 o más veces', 'cuatro_mas']];
+    body.append(matTabla(['Clientes que…', 'Este mes', 'Mes anterior (mismo día)', 'Cambio'], fil.map(([et, k]) => { const dif = a[k] - b[k]; return [et, nf0.format(a[k]), nf0.format(b[k]), { t: dif === 0 ? '=' : (dif > 0 ? '+' : '−') + nf0.format(Math.abs(dif)), c: 'mat-est2 ' + (k === 'una' ? (dif > 0 ? 'est-mal' : 'est-ok') : (dif >= 0 ? 'est-ok' : 'est-mal')) }]; })));
     // Eficiencia por ruta
     const DIAS = ['', 'Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
     const dias = s => String(s || '').split(/[,\s]+/).filter(Boolean).map(x => DIAS[Number(x)] || x).join(' ');
     const rutas = (d.eficiencia || []).filter(r => r.clientes > 0);
     const tc = rutas.reduce((s, r) => s + r.clientes, 0), tb = rutas.reduce((s, r) => s + r.compraron, 0);
     body.append(el('h4', 'mat-sub-t', 'Eficiencia de la ruta'));
-    body.append(el('small', 'hint', 'De los clientes de cada ruta, cuántos compraron este mes. Cuando haya archivos de Bees se suman las visitas reales.'));
-    body.append(matChips([['Clientes en sus rutas', nf0.format(tc)], ['Compraron este mes', nf0.format(tb)], ['Eficiencia', tc ? nf0.format(tb / tc * 100) + '%' : '—']]));
-    if (rutas.length) body.append(matTabla(['Ruta', 'Días de visita', 'Clientes', 'Compraron', 'Eficiencia'], rutas.map(r => { const e = r.compraron / r.clientes * 100;
+    body.append(el('p', 'mat-lead', `Tiene ${nf0.format(tc)} clientes en sus rutas y este mes le compraron ${nf0.format(tb)}: ${tc ? nf0.format(tb / tc * 100) : 0}% de su cartera.`));
+    body.append(el('small', 'hint', 'Eficiencia = clientes de la ruta que compraron este mes ÷ clientes de la ruta. Verde desde 60%, amarillo desde 35%, rojo debajo.'));
+    if (rutas.length) body.append(matTabla(['Ruta', 'Días de visita', 'Clientes de la ruta', 'Le compraron', 'Eficiencia'], rutas.map(r => { const e = r.compraron / r.clientes * 100;
       return [r.descripcion, dias(r.dias_visita), r.clientes, r.compraron, { t: nf0.format(e) + '%', c: 'mat-est2 ' + (e >= 60 ? 'est-ok' : e >= 35 ? 'est-parc' : 'est-mal') }]; })));
   },
 

@@ -1377,3 +1377,16 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .mat-rpan[hidden]{display:none}
 
 .est-parc{background:#ffedd5;color:#9a3412}
+
+/* Gráficos de altas y stock */
+.est-okt{background:#ccfbf1;color:#115e59}
+.mat-ggrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;margin:12px 0}
+.mat-gpanel h4{margin:0 0 4px;color:#0b2a6b;font-size:15px}
+.mat-barras{display:flex;flex-direction:column;gap:7px;margin-top:8px}
+.mat-barra{display:grid;grid-template-columns:minmax(80px,32%) 1fr auto;align-items:center;gap:8px;font-size:13px}
+.mat-barra-et{color:#334155;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mat-barra-pista{position:relative;height:16px;background:#f1f5f9;border-radius:8px;overflow:hidden}
+.mat-barra-pista i{position:absolute;left:0;top:0;bottom:0;background:#14306f;border-radius:8px}
+.mat-barra-pista i.ant{background:#cbd5e1}
+.mat-barra b{color:#0b2a6b;font-size:12px;white-space:nowrap}
+@media(max-width:700px){.mat-ggrid{grid-template-columns:1fr}.mat-barra{grid-template-columns:1fr;gap:3px}}

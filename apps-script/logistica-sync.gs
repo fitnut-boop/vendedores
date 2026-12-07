@@ -26,11 +26,25 @@ function sincronizarLogistica() {
   if (!j.ok || !Array.isArray(j.pedidos)) throw new Error('Seguimiento: ' + (j.error || r.getResponseCode()));
 
   const filas = j.pedidos.map(p => ({ pedido: p.pedido || '', dia: p.dia, cod: p.cod || '', cliente: p.cliente || '', vendedor: p.vendedor || '', transportista: p.transportista || '',
-    factura: p.factura || '', importe: p.importe, pago: p.pago || '', estado: p.estado || '', detalle: p.detalle || '', cargado: p.cargado || null }));
+    factura: p.factura || '', importe: p.importe, pago: p.pago || '', estado: p.estado || '', detalle: p.detalle || '', cargado: p.cargado || null,
+    tarde: !!(p.horario && p.horario.tarde), nc: Number(p.nc) || 0 }));
   const g = UrlFetchApp.fetch(SUPABASE_URL + '/rest/v1/rpc/logistica_importar', { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
     headers: { apikey: clave, Authorization: 'Bearer ' + clave }, payload: JSON.stringify({ token: token, filas: filas, p_desde: desde, p_hasta: hasta }) });
   if (g.getResponseCode() >= 300) throw new Error('logistica_importar: ' + g.getContentText());
   Logger.log('Pedidos de logistica copiados: ' + g.getContentText() + ' (' + desde + ' a ' + hasta + ')');
+
+  // Stock actual con lotes y vencimientos
+  const st = UrlFetchApp.fetch(LOGISTICA_URL + '/api/app?accion=stock', { muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + sesion.token } });
+  const js = JSON.parse(st.getContentText() || '{}');
+  if (js.ok && Array.isArray(js.articulos) && js.articulos.length) {
+    const fv = v => { const m = String(v || '').match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return m ? m[3] + '-' + m[2] + '-' + m[1] : ''; };
+    const fs = js.articulos.map(a => ({ cod: a.cod, descripcion: a.desc || '', uxb: a.uxb || 1, prov: a.prov || '', b: a.b || 0, u: a.u || 0,
+      lotes: (a.lotes || []).map(l => ({ vto: fv(l.vto), b: l.b || 0, u: l.u || 0 })) }));
+    const g2 = UrlFetchApp.fetch(SUPABASE_URL + '/rest/v1/rpc/logistica_stock_importar', { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+      headers: { apikey: clave, Authorization: 'Bearer ' + clave }, payload: JSON.stringify({ token: token, filas: fs }) });
+    if (g2.getResponseCode() >= 300) throw new Error('logistica_stock_importar: ' + g2.getContentText());
+    Logger.log('Stock copiado: ' + g2.getContentText() + ' articulos');
+  }
 }
 
 // Programa la copia cada 30 minutos y la hace ahora mismo

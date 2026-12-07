@@ -153,8 +153,8 @@ function matArchivosBox(tema) {
 
 /* ---------- La reunión (vendedor y Mati) ---------- */
 /* ---------- Respaldo: foto de los datos de cada reunión ---------- */
-async function matGuardarFoto(m, per, datos, av) {
-  const snap = { generado: new Date().toISOString(), periodo: per, datos, avance: av };
+async function matGuardarFoto(m, per, datos, av, extra) {
+  const snap = { generado: new Date().toISOString(), periodo: per, datos, avance: av, extra: extra || null };
   const { error } = await sb.from('matinales').update({ snapshot: snap, snapshot_en: snap.generado }).eq('id', m.id);
   return !error;
 }
@@ -163,7 +163,16 @@ async function matCapturar(m) {
   const r = await sb.rpc('matinal_general', { p_desde: per.desde, p_hasta: per.hasta, p_fecha: m.fecha, p_meses: (m.temas.find(t => t.k === 'altas') || {}).meses || 3 });
   const av = await matAvanceDatos(m.fecha);
   if (r.error || av.error) return false;
-  return matGuardarFoto(m, per, r.data, av);
+  const ex = await matExtra(m);
+  return matGuardarFoto(m, per, r.data, av, ex);
+}
+
+// Stock y gráficos de altas (solo administración)
+async function matExtra(m) {
+  const on = k => (m.temas.find(t => t.k === k) || {}).on;
+  if (!esJefe || !(on('stock') || on('altas'))) return null;
+  const r = await sb.rpc('matinal_extra', { p_fecha: m.fecha, p_meses: (m.temas.find(t => t.k === 'altas') || {}).meses || 3 });
+  return r.error ? null : r.data;
 }
 
 // Período de pedidos y facturación: el día anterior; los lunes, desde el viernes (viernes, sábado y domingo).
@@ -199,14 +208,15 @@ async function matReunion() {
   const topNav = () => { let t = 0; for (const q of ['header', '#tabs']) { const x = document.querySelector(q); if (x) { const r = x.getBoundingClientRect(); if (r.top < 60 && r.bottom > t && r.bottom < 300) t = r.bottom; } } nav.style.top = Math.round(t) + 'px'; };
   topNav(); addEventListener('resize', topNav);
 
-  let datos = null, err = '', av = null;
-  if (snap) { datos = snap.datos; av = snap.avance; }
+  let datos = null, err = '', av = null, extra = null;
+  if (snap) { datos = snap.datos; av = snap.avance; extra = snap.extra || null; }
   else {
     const r = await sb.rpc('matinal_general', { p_desde: per.desde, p_hasta: per.hasta, p_fecha: m.fecha, p_meses: (m.temas.find(t => t.k === 'altas') || {}).meses || 3 });
     datos = r.error ? null : r.data; err = r.error ? msgErr(r.error) : '';
     av = esJefe ? await matAvanceDatos(m.fecha) : null;
+    extra = await matExtra(m);
     // Respaldo automático mientras la reunión está activa (y Mati la mira)
-    if (esJefe && m.estado === 'activa' && datos && av && !av.error && (!m.snapshot_en || Date.now() - new Date(m.snapshot_en) > 10 * 60 * 1000)) { m.snapshot_en = new Date().toISOString(); matGuardarFoto(m, per, datos, av); }
+    if (esJefe && m.estado === 'activa' && datos && av && !av.error && (!m.snapshot_en || Date.now() - new Date(m.snapshot_en) > 10 * 60 * 1000)) { m.snapshot_en = new Date().toISOString(); matGuardarFoto(m, per, datos, av, extra); }
   }
   const [arch, nts] = await Promise.all([
     sb.from('matinal_archivos').select('*').eq('matinal_id', m.id).order('subido_en'),
@@ -222,7 +232,7 @@ async function matReunion() {
     sec.append(cab);
     const body = el('div', 'mat-slide-body'); sec.append(body);
     if (['pedidos', 'entregas', 'ruta', 'altas'].includes(t.k) && !datos) body.append(el('p', 'hint', err));
-    else matCuerpo(body, t, e, datos, per, miId, av);
+    else matCuerpo(body, t, e, datos, per, miId, av, extra);
     caja.append(sec);
     const b = el('button', null, t.n.replace(/ del día anterior| del día/, '')); b.type = 'button';
     b.addEventListener('click', () => sec.scrollIntoView({ behavior: 'smooth', block: 'start' })); nav.append(b);
@@ -283,7 +293,7 @@ function matPorVendedor(body, datos, tema, miId, resumen, contenido) {
   body.append(lista);
 }
 
-function matCuerpo(body, t, e, datos, per, miId, av) {
+function matCuerpo(body, t, e, datos, per, miId, av, extra) {
   if (t.k === 'avance') { matAvance(body, av); return; }
   if (t.k === 'pedidos') {
     const todos = datos.flatMap(v => v.pedidos);
@@ -300,8 +310,18 @@ function matCuerpo(body, t, e, datos, per, miId, av) {
     // Estado de cada pedido según Chess: facturado, o sin facturar (con la fecha de entrega prometida)
     // Con datos de la app de logística (entregas): el estado real de cada pedido
     const real = datos.some(v => (v.entregas || []).length);
-    const ESTL = { entregado: ['Entregado', 'est-ok', 4], salio: ['En reparto', 'est-hoy', 2], cargado: ['Pedido cargado, sin salir', 'est-pend', 3], noSalio: ['No salió', 'est-mal', 0], parcial: ['Rechazo parcial', 'est-parc', 1], total: ['Rechazo total', 'est-mal', 0] };
-    const estadosL = v => (v.entregas || []).map(x => { const k = ESTL[x.estado] || [x.estado || 'Sin dato', 'est-pend', 3]; return { dia: x.dia, cliente: x.cliente, imp: x.importe, est: k[0] + (x.detalle && /^(parcial|total|noSalio)$/.test(x.estado) ? ' · ' + x.detalle : ''), c: k[1], o: k[2] }; }).sort((a, b) => a.o - b.o || b.imp - a.imp);
+    const estadosL = v => (v.entregas || []).map(x => {
+      const t = x.tarde === true, mot = x.detalle ? ' · ' + x.detalle : '';
+      let r;
+      if (x.estado === 'entregado') r = t ? ['Entregado · cargado fuera de horario', 'est-okt', 5, 'ent_t'] : ['Entregado', 'est-ok', 6, 'ent'];
+      else if (x.estado === 'salio') r = [t ? 'En reparto · cargado fuera de horario' : 'En reparto', 'est-hoy', 3, 'rep'];
+      else if (x.estado === 'cargado') r = [(t ? 'Pedido cargado fuera de horario' : 'Pedido cargado') + mot, 'est-pend', 4, 'car'];
+      else if (x.estado === 'parcial') r = ['Rechazo parcial' + mot, 'est-parc', 1, 'rp'];
+      else if (x.estado === 'total') r = ['Rechazo total' + mot, 'est-mal', 0, 'rt'];
+      else if (x.estado === 'noSalio') r = ['No salió (no se facturó)', 'est-mal', 0, 'ns'];
+      else r = [x.estado || 'Sin dato', 'est-pend', 4, 'otro'];
+      return { dia: x.dia, cliente: x.cliente, imp: x.importe, est: r[0], c: r[1], o: r[2], g: r[3] };
+    }).sort((a, b) => a.o - b.o || b.imp - a.imp);
     const estados = v => real ? estadosL(v) : [
       // reuniones guardadas antes del cambio: sin estado por pedido, se agrega lo facturado del período
       ...(v.pedidos.some(x => x.facturado !== undefined) ? [] : v.facturado.map(x => ({ dia: x.fecha, cliente: x.cliente || x.id_cliente, imp: x.importe, est: 'Facturado', c: 'est-ok', o: 3 }))),
@@ -314,12 +334,13 @@ function matCuerpo(body, t, e, datos, per, miId, av) {
     ].sort((a, b) => a.o - b.o || b.imp - a.imp);
     const todos = datos.flatMap(estados), cuenta = c => todos.filter(x => x.c === c).length;
     const leyenda = el('div', 'mat-leyenda');
-    for (const [c, t2] of (real ? [['est-ok', 'Entregados'], ['est-hoy', 'En reparto'], ['est-pend', 'Sin salir'], ['est-parc', 'Rechazo parcial'], ['est-mal', 'No entregados']] : [['est-ok', 'Facturado'], ['est-mal', 'Entrega vencida'], ['est-hoy', 'Entrega hoy'], ['est-pend', 'Entrega programada']])) leyenda.append(el('span', 'mat-tag ' + c, `${t2}: ${cuenta(c)}`));
+    if (real) for (const [g, c, t2] of [['car', 'est-pend', 'Pedido cargado'], ['rep', 'est-hoy', 'En reparto'], ['ent', 'est-ok', 'Entregado'], ['ent_t', 'est-okt', 'Entregado (cargado fuera de horario)'], ['rp', 'est-parc', 'Rechazo parcial'], ['rt', 'est-mal', 'Rechazo total'], ['ns', 'est-mal', 'No salió']]) leyenda.append(el('span', 'mat-tag ' + c, `${t2}: ${todos.filter(x => x.g === g).length}`));
+    else for (const [c, t2] of [['est-ok', 'Facturado'], ['est-mal', 'Entrega vencida'], ['est-hoy', 'Entrega hoy'], ['est-pend', 'Entrega programada']]) leyenda.append(el('span', 'mat-tag ' + c, `${t2}: ${cuenta(c)}`));
     body.append(leyenda);
     if (!real) body.append(el('p', 'hint', 'Todavía no llegan los datos de la app de logística: se muestra el estado según Chess.'));
     const a = el('a', 'btn', 'Abrir la app de logística'); a.href = MAT_LOGISTICA; a.target = '_blank'; a.rel = 'noopener noreferrer'; body.append(a);
     const multi = per.desde !== per.hasta;
-    matPorVendedor(body, datos, t.k, miId, v => { const l = estados(v); return real ? `${l.filter(x => x.c === 'est-ok').length} entregados · ${l.filter(x => x.c === 'est-mal' || x.c === 'est-parc').length} con problemas · ${l.length} en total` : `${l.filter(x => x.c === 'est-ok').length} facturados · ${l.filter(x => x.c === 'est-mal').length} con entrega vencida`; }, (c, v) => {
+    matPorVendedor(body, datos, t.k, miId, v => { const l = estados(v); return real ? `${l.filter(x => x.c === 'est-ok' || x.c === 'est-okt').length} entregados · ${l.filter(x => x.c === 'est-mal' || x.c === 'est-parc').length} con problemas · ${l.length} en total` : `${l.filter(x => x.c === 'est-ok').length} facturados · ${l.filter(x => x.c === 'est-mal').length} con entrega vencida`; }, (c, v) => {
       const l = estados(v);
       if (!l.length) c.append(el('p', 'hint', 'Sin pedidos ni facturación en el período.'));
       else c.append(matTabla([...(multi ? ['Día'] : []), 'Cliente', 'Estado', 'Importe'], l.map(x => [...(multi ? [matDiaCorto(x.dia)] : []), x.cliente, { t: x.est, c: 'mat-est2 ' + x.c }, matPlata(x.imp)])));
@@ -351,15 +372,17 @@ function matCuerpo(body, t, e, datos, per, miId, av) {
   } else if (t.k === 'altas') {
     const meses = e.meses || 3;
     body.append(el('p', 'mat-lead', `Altas de los últimos ${meses} meses y cuántas ya compraron`));
+    if (esJefe && extra && extra.altas) matAltasGraficos(body, extra.altas);
     matPorVendedor(body, datos, t.k, miId, v => `${v.altas.altas} altas · ${v.altas.compraron} compraron`, (c, v) => {
       if (!v.altas.detalle.length) c.append(el('p', 'hint', 'Sin altas en el período.'));
       else c.append(matTabla(['Cliente', 'Alta', 'Compró'], v.altas.detalle.map(x => [x.cliente, x.alta, x.compro ? 'Sí' : 'No'])));
     });
   } else {
+    if (t.k === 'stock' && esJefe) matStock(body, extra && extra.stock);
     if (e.txt) body.append(el('p', 'mat-txt', e.txt));
     const fs = mat.archivos.filter(a => a.tema === t.k);
     if (fs.length) body.append(matArchivosLinks(fs));
-    if (!e.txt && !fs.length) body.append(el('p', 'hint', 'Mati no cargó nada para este tema.'));
+    if (!e.txt && !fs.length && !(t.k === 'stock' && esJefe)) body.append(el('p', 'hint', 'Mati no cargó nada para este tema.'));
   }
 }
 
@@ -461,3 +484,68 @@ function matPendientes() {
 }
 
 document.addEventListener('tabcambio', e => { if (e.detail === 'mat') cargarMatinal(); });
+
+
+/* ---------- Gráficos y análisis para la administración ---------- */
+// Barras horizontales: filas = [{ et, v, v2?, sub?, c? }]; con v2 se dibuja una segunda barra (mes anterior en gris)
+function matBarras(filas, fmt) {
+  const f0 = fmt || (n => nf0.format(n)), max = Math.max(1, ...filas.flatMap(f => [f.v, f.v2 || 0])), box = el('div', 'mat-barras');
+  for (const f of filas) {
+    const r = el('div', 'mat-barra'), pista = el('div', 'mat-barra-pista');
+    const mk = (v, cl, col) => { const i = el('i', cl); i.style.width = Math.max(v > 0 ? 2 : 0, v / max * 100) + '%'; if (col) i.style.background = col; return i; };
+    if (f.v2 != null) pista.append(mk(f.v2, 'ant'));
+    pista.append(mk(f.v, '', f.c));
+    r.append(el('span', 'mat-barra-et', f.et), pista, el('b', null, f0(f.v) + (f.sub ? ' · ' + f.sub : '')));
+    box.append(r);
+  }
+  return box;
+}
+function matPanel(titulo, nota, cont) { const p = el('div', 'panel mat-gpanel'); p.append(el('h4', null, titulo)); if (nota) p.append(el('small', 'hint', nota)); p.append(cont); return p; }
+const matMesNombre = ym => { const [y, m] = ym.split('-').map(Number); const n = new Date(y, m - 1, 1).toLocaleDateString('es-AR', { month: 'long' }); return n.charAt(0).toUpperCase() + n.slice(1); };
+
+function matAltasGraficos(body, a) {
+  if (!a || !a.total) { body.append(el('p', 'hint', 'No hay altas en el período.')); return; }
+  const pct = (x, y) => (y > 0 ? (x >= y ? '+' : '') + nf0.format((x - y) / y * 100) + '%' : '-');
+  body.append(matChips([['Altas', a.total], ['Ya compraron', `${a.compraron} (${nf0.format(a.compraron / a.total * 100)}%)`], ['Todavía sin comprar', a.total - a.compraron]]));
+  const grid = el('div', 'mat-ggrid');
+  grid.append(matPanel('Tipos de alta', 'Cantidad de altas por tipo de cliente (y cuántas ya compraron).', matBarras(a.tipos.map(t => ({ et: t.tipo, v: t.n, sub: `${t.compraron} compraron` })))));
+  grid.append(matPanel('Altas por vendedor', 'A qué vendedor pertenece cada alta según su ruta.', matBarras(a.por_vendedor.map(v => ({ et: v.nombre, v: v.altas, sub: `${v.compraron} compraron` })))));
+  const vo = a.volumen;
+  grid.append(matPanel('Volumen de ventas de estas altas', `Kilos vendidos a estos clientes. Variación contra el mes anterior al mismo día: ${pct(vo.cur, vo.prev)}.`, matBarras([
+    { et: matMesNombre(vo.mes_ant2), v: vo.prev2, c: '#94a3b8' },
+    { et: matMesNombre(vo.mes_ant), v: vo.prev_full, c: '#94a3b8' },
+    { et: `${matMesNombre(vo.mes_ant)} al día ${vo.dia}`, v: vo.prev, c: '#94a3b8' },
+    { et: `${matMesNombre(vo.mes)} al día ${vo.dia}`, v: vo.cur, c: '#14306f', sub: pct(vo.cur, vo.prev) }
+  ], n => nf0.format(n) + ' kg')));
+  const pv = a.por_vendedor.filter(v => v.kg_mes || v.kg_mes_ant);
+  grid.append(matPanel('Volumen por vendedor: este mes vs. mes anterior', 'Barra azul: este mes. Barra gris: mes anterior al mismo día.', pv.length ? matBarras(pv.map(v => ({ et: v.nombre, v: v.kg_mes, v2: v.kg_mes_ant, sub: pct(v.kg_mes, v.kg_mes_ant) })), n => nf0.format(n) + ' kg') : el('p', 'hint', 'Sin ventas a estas altas.')));
+  if (a.por_mes && a.por_mes.length > 1) grid.append(matPanel('Altas por mes', null, matBarras(a.por_mes.map(m => ({ et: matMesNombre(m.mes), v: m.n })))));
+  body.append(grid);
+}
+
+function matStock(body, s) {
+  if (!s) { body.append(el('p', 'hint', 'Todavía no llegan los datos de stock de la app de logística.')); return; }
+  const cuando = s.actualizado ? new Date(s.actualizado).toLocaleString('es-AR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : '';
+  body.append(el('p', 'mat-lead', `Stock actual${cuando ? ' · actualizado el ' + cuando : ''}`));
+  body.append(matChips([['Artículos con stock', s.articulos], ['Más de 60 días', s.exceso.length], ['Menos de 3 días', s.bajo.length], ['Quiebres', s.quiebre.length], ['Vencen en 90 días o menos', s.vencimiento.length]]));
+  body.append(el('small', 'hint', 'Los días de stock se calculan con lo vendido (facturado) en los últimos 30 días.'));
+  const tabs = el('div', 'mat-rtabs'), paneles = [];
+  const sub = (titulo, ayuda, cols, filas) => {
+    const i = paneles.length, btn = el('button', 'mat-rtab' + (i === 0 ? ' on' : ''));
+    btn.type = 'button'; btn.append(el('span', null, titulo), el('b', null, String(filas.length)));
+    const pan = el('div', 'mat-rpan'); pan.hidden = i !== 0;
+    pan.append(el('small', 'hint', ayuda), filas.length ? matTabla(cols, filas) : el('p', 'hint', 'Ninguno.'));
+    btn.onclick = () => { paneles.forEach((x, j) => { x.hidden = j !== i; }); [...tabs.children].forEach((x, j) => x.classList.toggle('on', j === i)); };
+    tabs.append(btn); paneles.push(pan);
+  };
+  const dc = d => (d < 0 ? 'Vencido hace ' + (-d) + ' días' : d === 0 ? 'Vence hoy' : 'Vence en ' + d + ' días');
+  sub('Más de 60 días de stock', 'Productos para potenciar: hay que salir a venderlos.', ['Artículo', 'Stock (bultos)', 'Venta diaria (bultos)', 'Días de stock', 'Kg'],
+    s.exceso.map(x => [x.descripcion, nf0.format(x.bultos), x.tasa, nf0.format(x.dias), nf0.format(x.kg)]));
+  sub('Menos de 3 días de stock', 'Cuidar la venta: el stock alcanza para muy poco.', ['Artículo', 'Stock (bultos)', 'Venta diaria (bultos)', 'Días de stock'],
+    s.bajo.map(x => [x.descripcion, x.bultos, x.tasa, x.dias]));
+  sub('Quiebres', 'Se vendían y hoy no hay stock.', ['Artículo', 'Venta diaria (bultos)'], s.quiebre.map(x => [x.descripcion, x.tasa]));
+  sub('Vencimiento corto', 'Lotes que vencen en 90 días o menos (o ya vencidos).', ['Artículo', 'Vencimiento', 'Cuándo', 'Bultos'],
+    s.vencimiento.map(x => [x.descripcion, x.vto.split('-').reverse().join('/'), { t: dc(x.dias), c: 'mat-est2 ' + (x.dias < 0 ? 'est-mal' : x.dias <= 30 ? 'est-parc' : 'est-pend') }, x.bultos]));
+  sub('Sin ventas en 30 días', 'Tienen stock pero no se vendieron en el último mes.', ['Artículo', 'Stock (bultos)', 'Kg'], s.sin_ventas.map(x => [x.descripcion, x.bultos, nf0.format(x.kg)]));
+  body.append(tabs, ...paneles);
+}

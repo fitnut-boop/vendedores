@@ -9,7 +9,8 @@ const MAT_TEMAS = [
   { k: 'ejecucion', ico: '📸', n: 'Ejecución', ayuda: 'Fotos para revisar, cómo gestionar las ejecuciones y en qué hacer foco.', archivos: true, texto: true },
   { k: 'stock', ico: '📦', n: 'Stock', ayuda: 'Productos con muchos días de stock que hay que salir a vender y los de pocos días, para cuidar la venta.', archivos: true, texto: true },
   { k: 'altas', ico: '🆕', n: 'Análisis de altas', ayuda: 'Clientes dados de alta en el plazo elegido y cuántos ya compraron, de cada vendedor.', meses: true },
-  { k: 'concursos', ico: '🏆', n: 'Concursos', ayuda: 'La información que va a aparecer en la reunión.', archivos: true, texto: true }
+  { k: 'concursos', ico: '🏆', n: 'Concursos', ayuda: 'La información que va a aparecer en la reunión.', archivos: true, texto: true },
+  { k: 'nuevos', ico: '✨', n: 'Nuevos productos', ayuda: 'Subí las fotos de los productos nuevos y, si querés, un texto con lo que hay que comunicar.', archivos: true, texto: true }
 ];
 // ¿Es la primera reunión del mes? (la que se hace con el cierre del mes anterior)
 const matEsPrimera = m => !mat.lista.some(x => x.id !== m.id && x.fecha.slice(0, 7) === m.fecha.slice(0, 7) && (x.fecha < m.fecha || (x.fecha === m.fecha && x.creada_en < m.creada_en)));

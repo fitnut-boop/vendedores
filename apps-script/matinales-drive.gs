@@ -18,7 +18,7 @@ function sincronizarMatinales() {
   const tz = 'America/Argentina/Buenos_Aires';
   const fh = f => (f ? Utilities.formatDate(new Date(f), tz, 'yyyy-MM-dd HH:mm') : '');
   const TIPO = { matinal: 'Matinal', vespertina: 'Vespertina' }, EST = { borrador: 'Borrador', activa: 'Activa', cerrada: 'Cerrada' };
-  const TEMA = { avance: 'Avance de objetivos', pedidos: 'Pedidos cargados', entregas: 'Entregados y no entregados', ruta: 'Ruta del dia', ejecucion: 'Ejecucion', stock: 'Stock', altas: 'Analisis de altas', concursos: 'Concursos', bees: 'Archivos de Bees' };
+  const TEMA = { avance: 'Avance de objetivos', pedidos: 'Pedidos cargados', entregas: 'Entregados y no entregados', ruta: 'Ruta del dia', ejecucion: 'Ejecucion', stock: 'Stock', altas: 'Analisis de altas', concursos: 'Concursos', nuevos: 'Nuevos productos', bees: 'Archivos de Bees' };
   const num = v => (v === null || v === undefined || v === '' ? '' : Number(v));
 
   const H = { reu: [], ava: [], ped: [], fac: [], rut: [], alt: [], not: [], arc: [], stk: [] };

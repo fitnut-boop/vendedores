@@ -1483,3 +1483,16 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .uno-barra small{color:#64748b}
 .uno-seg{border-radius:14px;padding:12px 14px;margin:10px 0;display:flex;flex-direction:column;gap:3px}.uno-seg.bien{background:#f0fdf4;color:#166534}.uno-seg.mal{background:#fff7ed;color:#9a3412}
 .uno-preg{margin:6px 0 14px;padding-left:20px;color:#334155;line-height:1.7}
+
+/* 1 a 1: tarjetas de avance y clientes perdidos */
+.uno-k{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))!important;margin-bottom:12px}
+.uno-k .medidor{display:none}
+.uno-k .k-val{font-size:28px;white-space:nowrap}
+.uno-perd{display:flex;flex-direction:column;gap:8px}
+.uno-perd-it{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.uno-perd-t{min-width:0;display:flex;flex-direction:column;gap:2px}
+.uno-perd-t b{font-size:14px;overflow:hidden;text-overflow:ellipsis}
+.uno-perd-t small{color:#64748b;font-size:12px}
+.uno-perd-d{flex:none;font-weight:700;font-size:13px;padding:5px 11px;border-radius:999px}
+.uno-perd-d.c{background:#fef3c7;color:#92400e}.uno-perd-d.m{background:#ffedd5;color:#c2410c}.uno-perd-d.g{background:#fee2e2;color:#b91c1c}
+.mat-falta{outline:2px solid #dc2626;border-radius:14px}

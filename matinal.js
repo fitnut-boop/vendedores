@@ -120,8 +120,8 @@ async function matEditor() {
     if (refs[t.k].cb.checked && nOp() > MAX_OP) { refs[t.k].cb.checked = false; refs[t.k].cb.dispatchEvent(new Event('change')); aviso.textContent = 'Podés elegir como máximo 2 temas opcionales. Sacá uno para poder elegir otro.'; } else aviso.textContent = '';
   });
   const bees = el('div', 'mat-tema on mat-bees'), cabB = el('div', 'mat-chk');
-  cabB.append(el('span', 'mat-ico', '📊'), el('b', null, 'Archivos de Bees para el análisis'));
-  bees.append(cabB, el('small', 'hint', 'Descargá los archivos de Bees y subilos acá.'), matArchivosBox('bees'));
+  cabB.append(el('span', 'mat-ico', '📊'), el('b', null, 'Archivos de Bees para el análisis'), el('em', 'mat-ob', 'Obligatorio'));
+  bees.append(cabB, el('small', 'hint', 'Descargá los archivos de Bees y subilos acá. Sin ellos no se puede autorizar la reunión.'), matArchivosBox('bees'));
   caja.append(el('h4', 'mat-sec', 'Archivos'), bees);
   const recoger = () => MAT_TEMAS.map(t => ({ k: t.k, on: matOb(t, m) || refs[t.k].cb.checked, txt: refs[t.k].tx ? refs[t.k].tx.value : '', meses: refs[t.k].me ? Number(refs[t.k].me.value) || 3 : 3 }));
   const fila = el('div', 'mat-fila');
@@ -134,7 +134,9 @@ async function matEditor() {
     if (error) { alert(msgErr(error)); return false; } return true;
   };
   g.addEventListener('click', async () => { if (await guardar()) { mat.editando = false; await cargarMatinal(); } });
-  a.addEventListener('click', async () => { if (await guardar('activa')) { mat.editando = false; await cargarMatinal(); } });
+  a.addEventListener('click', async () => {
+    if (m.estado !== 'activa' && !mat.archivos.some(f => f.tema === 'bees')) { aviso.textContent = 'Antes de autorizar tenés que subir los archivos de Bees.'; bees.scrollIntoView({ behavior: 'smooth', block: 'center' }); bees.classList.add('mat-falta'); return; }
+    if (await guardar('activa')) { mat.editando = false; await cargarMatinal(); } });
   x.addEventListener('click', () => { mat.editando = false; matRender(); });
   fila.append(g, a, x); caja.append(fila);
   return caja;

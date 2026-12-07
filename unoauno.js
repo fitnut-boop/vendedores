@@ -135,7 +135,7 @@ const UNO_RENDER = {
     const proy = a => (info.estado === 'cerrado' ? a : info.trab > 0 ? a / info.trab * info.habiles : null);
     const pr = (a, o) => { const p = proy(a); return { pct: unoPct(a, o), est: p != null && o > 0 ? estadoDe(p / o * 100) : null }; };
     const Tk = pr(c.kg, c.obj), Nn = pr(c.nes, c.objNes), Oo = pr(c.otr, c.objOtr), cc = pr(c.ccc, c.objCcc);
-    const K = el('section', 'kcards'); K.append(
+    const K = el('section', 'kcards uno-k'); K.append(
       tarjeta('Total kg', kgf(c.kg), Tk.pct, [c.obj > 0 ? `Objetivo ${kgf(c.obj)}` : 'Sin objetivo cargado'], '', Tk.est),
       tarjeta('Nestlé · kg', kgf(c.nes), Nn.pct, [c.objNes > 0 ? `Objetivo ${kgf(c.objNes)}` : 'Sin objetivo cargado'], '', Nn.est),
       tarjeta('Purina + Hileret · kg', kgf(c.otr), Oo.pct, [c.objOtr > 0 ? `Objetivo ${kgf(c.objOtr)}` : 'Sin objetivo cargado'], '', Oo.est),
@@ -214,8 +214,16 @@ const UNO_RENDER = {
     body.append(el('p', 'mat-lead', 'Clientes que compraban y hace más de 30 días que no compran'));
     body.append(matChips([['Clientes perdidos', nf0.format(p.total)], ['En el 1 a 1 anterior', pp == null ? '—' : nf0.format(pp)]]));
     if (!p.lista.length) { body.append(el('p', 'hint', 'No tiene clientes perdidos.')); return; }
-    body.append(el('small', 'hint', 'Los 25 que más compraban, en los últimos 6 meses.'));
-    body.append(matTabla(['Cliente', 'Última compra', 'Hace', 'Compras', 'Compró en total'], p.lista.map(x => [x.cliente, x.ultima.split('-').reverse().join('/'), x.dias + ' días', x.compras, matPlata(x.hist)])));
+    const lista = p.lista.slice(0, 8);
+    body.append(el('small', 'hint', `Los ${lista.length} que más compraban${p.total > lista.length ? ` (hay ${nf0.format(p.total)} en total)` : ''}.`));
+    const L = el('div', 'uno-perd');
+    for (const x of lista) {
+      const f = el('div', 'uno-perd-it'), t = el('div', 'uno-perd-t');
+      t.append(el('b', null, x.cliente), el('small', null, `Última compra ${x.ultima.split('-').reverse().join('/')} · compró ${x.compras} ${x.compras === 1 ? 'vez' : 'veces'} · ${matPlata(x.hist)}`));
+      f.append(t, el('span', 'uno-perd-d ' + (x.dias > 90 ? 'g' : x.dias > 60 ? 'm' : 'c'), `${x.dias} días`));
+      L.append(f);
+    }
+    body.append(L);
   },
 
   frecuencia(body, d) {

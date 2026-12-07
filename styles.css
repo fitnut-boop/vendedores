@@ -1466,3 +1466,5 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .mat-nuevo figcaption{padding:10px 12px;color:#0b2a6b;font-weight:600}
 .mat-arch-com{width:100%;margin-top:4px;padding:8px;border:1px solid #cbd5e1;border-radius:10px}
 .mat-arch-it:has(.mat-arch-com){flex-wrap:wrap}
+
+.mat-nuevo video{width:100%;display:block;background:#000}

@@ -142,8 +142,8 @@ function matArchivosBox(tema) {
         mat.archivos = mat.archivos.filter(y => y.id !== f.id); pintar();
       });
       r.append(el('span', null, f.nombre), b);
-      if (tema === 'nuevos') {
-        const c = el('input'); c.type = 'text'; c.placeholder = 'Comentario de este producto (opcional)'; c.value = f.comentario || ''; c.className = 'mat-arch-com';
+      if (tema === 'nuevos' || tema === 'ejecucion') {
+        const c = el('input'); c.type = 'text'; c.placeholder = tema === 'nuevos' ? 'Comentario de este producto (opcional)' : 'Comentario de esta foto (opcional)'; c.value = f.comentario || ''; c.className = 'mat-arch-com';
         c.addEventListener('change', async () => { f.comentario = c.value.trim(); const q = await sb.from('matinal_archivos').update({ comentario: f.comentario || null }).eq('id', f.id); if (q.error) alert(msgErr(q.error)); });
         r.append(c);
       }
@@ -286,13 +286,14 @@ async function matFirmar() {
   for (const d of data || []) if (d.signedUrl) mat.urls[d.path] = d.signedUrl;
 }
 
-// Nuevos productos: una tarjeta por producto, con su foto y su comentario
+// Nuevos productos y ejecución: una tarjeta por foto, con su comentario
 function matNuevos(body, fs) {
   const g = el('div', 'mat-nuevos');
   for (const a of fs) {
     const u = mat.urls[a.ruta]; if (!u) continue;
-    const c = el('figure', 'mat-nuevo'), im = el('img'); im.src = u; im.alt = a.comentario || a.nombre; im.loading = 'lazy'; im.addEventListener('click', () => pdvAmpliar(u));
-    c.append(im); if (a.comentario) c.append(el('figcaption', null, a.comentario));
+    const c = el('figure', 'mat-nuevo');
+    if ((a.mime || '').startsWith('video/')) { const v = el('video'); v.src = u; v.controls = true; v.preload = 'metadata'; c.append(v); }
+    else { const im = el('img'); im.src = u; im.alt = a.comentario || a.nombre; im.loading = 'lazy'; im.addEventListener('click', () => pdvAmpliar(u)); c.append(im); } if (a.comentario) c.append(el('figcaption', null, a.comentario));
     g.append(c);
   }
   if (g.children.length) body.append(g);
@@ -430,7 +431,7 @@ function matCuerpo(body, t, e, datos, per, miId, av, extra) {
     if (t.k === 'stock' && esJefe) matStock(body, extra && extra.stock);
     if (e.txt) body.append(el('p', 'mat-txt', e.txt));
     const fs = mat.archivos.filter(a => a.tema === t.k);
-    if (t.k === 'nuevos') matNuevos(body, fs);
+    if (t.k === 'nuevos' || t.k === 'ejecucion') matNuevos(body, fs);
     else if (fs.length) body.append(matArchivosLinks(fs));
     if (!e.txt && !fs.length && !(t.k === 'stock' && esJefe)) body.append(el('p', 'hint', 'Mati no cargó nada para este tema.'));
   }

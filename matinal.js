@@ -203,7 +203,7 @@ async function matReunion() {
     const fila = el('div', 'mat-fila');
     const ed = el('button', 'btn sec', 'Editar temas'); ed.type = 'button'; ed.addEventListener('click', () => { mat.editando = true; matRender(); });
     fila.append(ed);
-    if (m.estado === 'activa') { const c = el('button', 'btn sec', 'Cerrar matinal'); c.type = 'button'; c.addEventListener('click', async () => { c.disabled = true; c.textContent = 'Guardando datos…'; await matCapturar(m); const u = (await sb.auth.getUser()).data.user; const q = await sb.from('matinales').update({ estado: 'cerrada', cerrada_por: u ? u.id : null, cerrada_en: new Date().toISOString() }).eq('id', m.id); if (q.error) { alert(msgErr(q.error)); c.disabled = false; c.textContent = 'Cerrar matinal'; return; } await cargarMatinal(); }); fila.append(c); }
+    if (m.estado === 'activa') fila.append(matBotonCerrar(m));
     if (m.estado === 'borrador') port.append(el('p', 'mat-borr', 'Está en borrador: los vendedores todavía no la ven.'));
     port.append(fila);
   }
@@ -231,6 +231,8 @@ async function matReunion() {
   mat.archivos = arch.data || []; mat.notas = nts.data || [];
   await matFirmar();
 
+  // Javi (id 1) solo viene a las reuniones de los lunes
+  if (datos && new Date(m.fecha + 'T12:00:00').getDay() !== 1) datos = datos.filter(v => v.id !== 1);
   if (!esJefe && datos) datos = datos.filter(v => v.id === miId);
   activos.forEach((t, i) => {
     const e = m.temas.find(x => x.k === t.k) || {}, sec = el('section', 'mat-slide'); sec.id = 'mat-s-' + t.k;
@@ -248,8 +250,24 @@ async function matReunion() {
     const bees = mat.archivos.filter(a => a.tema === 'bees');
     if (bees.length) { const c = el('section', 'mat-slide'); c.append(el('div', 'mat-slide-cab', ''), matArchivosLinks(bees)); c.firstChild.append(el('h3', null, 'Archivos de Bees')); caja.append(c); }
     caja.append(matPendientes());
+    if (m.estado === 'activa') { const f = el('section', 'mat-cerrar-caja'); f.append(el('p', null, 'Cuando terminen la reunión, cerrala para guardar todo y recibir los pendientes por mail.'), matBotonCerrar(m, true)); caja.append(f); }
   }
   return caja;
+}
+
+// Botón para cerrar la reunión: guarda los datos, registra quién cerró y dispara el mail con los pendientes
+function matBotonCerrar(m, grande) {
+  const c = el('button', grande ? 'btn mat-cerrar' : 'btn sec', 'Cerrar matinal'); c.type = 'button';
+  c.addEventListener('click', async () => {
+    if (!confirm('¿Cerrar la ' + (m.tipo === 'matinal' ? 'matinal' : 'vespertina') + '? Se guardan los datos y te llega por mail la lista de pendientes.')) return;
+    c.disabled = true; c.textContent = 'Guardando datos…';
+    await matCapturar(m);
+    const u = (await sb.auth.getUser()).data.user;
+    const q = await sb.from('matinales').update({ estado: 'cerrada', cerrada_por: u ? u.id : null, cerrada_en: new Date().toISOString() }).eq('id', m.id);
+    if (q.error) { alert(msgErr(q.error)); c.disabled = false; c.textContent = 'Cerrar matinal'; return; }
+    await cargarMatinal();
+  });
+  return c;
 }
 
 async function matFirmar() {
@@ -674,8 +692,8 @@ async function matRequerido(fecha, idV) {
   const f = new Date(fecha + 'T12:00:00'), ini = primerDia(f), fin = new Date(f.getFullYear(), f.getMonth() + 1, 0), ayer = new Date(f); ayer.setDate(f.getDate() - 1);
   const [a, b] = await Promise.all([sb.rpc('tablero_publico', { desde: iso(ini), hasta: iso(fin) }), ayer >= ini ? sb.rpc('tablero_publico', { desde: iso(ini), hasta: iso(ayer) }) : Promise.resolve({ data: [] })]);
   const fa = (a.data || []).find(x => x.id_vendedor === idV), fb = (b.data || []).find(x => x.id_vendedor === idV);
-  const obj = Math.max(0, Number(fa && fa.obj_kg) || 0), hecho = Math.max(0, Number(fb && fb.kg_total) || 0), rest = Math.max(1, contarHabiles(f, fin));
-  const requerido = Math.max(0, obj - hecho) / rest;
+  const obj = Math.max(0, Number(fa && fa.obj_kg) || 0), hecho = Math.max(0, Number(fb && fb.kg_total) || 0), rest = Math.max(1, contarHabiles(ini, fin));
+  const requerido = obj / rest;
   return { obj, hecho, rest, requerido, minimo: Math.max(1, Math.ceil(requerido * 0.75)) };
 }
 
@@ -691,7 +709,7 @@ function matCompromiso(body, fecha, idV) {
       card.append(el('p', 'mat-comp-ok', `Te comprometiste a vender ${kgf(previo)} hoy.`));
     }
     card.append(el('p', 'hint', datos.obj > 0
-      ? `Para llegar al objetivo del mes hay que vender ${kgf(datos.requerido)} por día (quedan ${datos.rest} día${datos.rest === 1 ? '' : 's'} hábil${datos.rest === 1 ? '' : 'es'}). Tu compromiso no puede ser menor a ${kgf(datos.minimo)} (el 75%).`
+      ? `Para llegar al objetivo del mes hay que vender ${kgf(datos.requerido)} por día (objetivo del mes ÷ ${datos.rest} días hábiles). Tu compromiso no puede ser menor a ${kgf(datos.minimo)} (el 75%).`
       : 'No hay objetivo cargado para este mes. Elegí cuántos kilos te comprometés a vender hoy.'));
     const fila = el('div', 'mat-comp-fila'), inp = el('input'); inp.type = 'number'; inp.min = String(datos.minimo); inp.step = '1'; inp.inputMode = 'numeric'; inp.placeholder = 'Kilos de hoy'; inp.value = previo != null ? String(previo) : '';
     const btn = el('button', 'btn', previo != null ? 'Actualizar compromiso' : 'Me comprometo'); btn.type = 'button';
@@ -714,7 +732,7 @@ function matCompromiso(body, fecha, idV) {
     if (modal || previo != null || !datos) return;
     modal = el('div', 'mat-modal'); const caja = el('div', 'mat-modal-caja'); modal.append(caja);
     caja.append(el('h3', null, '🎯 ¿Cuántos kilos te comprometés a vender hoy?'));
-    caja.append(el('p', null, datos.obj > 0 ? `Hay que vender ${kgf(datos.requerido)} por día para llegar al objetivo. Tu compromiso no puede ser menor a ${kgf(datos.minimo)}.` : 'Elegí cuántos kilos te comprometés a vender hoy.'));
+    caja.append(el('p', null, datos.obj > 0 ? `Hay que vender ${kgf(datos.requerido)} por día para llegar al objetivo (objetivo del mes ÷ días hábiles). Tu compromiso no puede ser menor a ${kgf(datos.minimo)}.` : 'Elegí cuántos kilos te comprometés a vender hoy.'));
     const inp = el('input'); inp.type = 'number'; inp.min = String(datos.minimo); inp.step = '1'; inp.inputMode = 'numeric'; inp.placeholder = `Mínimo ${nf0.format(datos.minimo)} kg`;
     const msg = el('p', 'mat-comp-msg'), ok = el('button', 'btn', 'Me comprometo'), no = el('button', 'btn sec', 'Después'); ok.type = no.type = 'button';
     ok.addEventListener('click', async () => {
@@ -746,7 +764,7 @@ async function matCompromisosJefe(body, fecha) {
   const q = await sb.from('compromisos_dia').select('id_vendedor,kg_compromiso,kg_requerido,kg_minimo,actualizado_en').eq('fecha', fecha);
   if (q.error) { caja.append(el('p', 'hint', msgErr(q.error))); return; }
   const por = new Map((q.data || []).map(x => [x.id_vendedor, x])), kgf = n => nf0.format(n) + ' kg';
-  const filas = mat.vendedores.map(v => { const c = por.get(v.id); return [v.nombre_mostrar, c ? { t: kgf(c.kg_compromiso), c: 'mat-est2 est-ok' } : { t: 'Todavía no cargó', c: 'mat-est2 est-pend' }, c ? kgf(c.kg_requerido) : '', c ? kgf(c.kg_minimo) : '']; });
+  const filas = mat.vendedores.filter(v => v.id !== 1 || new Date(fecha + 'T12:00:00').getDay() === 1).map(v => { const c = por.get(v.id); return [v.nombre_mostrar, c ? { t: kgf(c.kg_compromiso), c: 'mat-est2 est-ok' } : { t: 'Todavía no cargó', c: 'mat-est2 est-pend' }, c ? kgf(c.kg_requerido) : '', c ? kgf(c.kg_minimo) : '']; });
   caja.append(el('small', 'hint', 'Los vendedores cargan su compromiso al terminar de ver su ruta. Queda guardado y se compara con lo que vendieron en el Excel de seguimiento.'));
   caja.append(matTabla(['Vendedor', 'Compromiso', 'Hay que vender por día', 'Mínimo (75%)'], filas));
 }

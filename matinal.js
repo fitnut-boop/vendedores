@@ -256,7 +256,7 @@ function matTabla(cols, filas, ancha) {
   const t = el('table', 'mat-tabla'), h = el('tr');
   for (const c of cols) h.append(el('th', null, c));
   t.append(h);
-  for (const f of filas) { const r = el('tr'); f.forEach((c, i) => { const td = el('td', null, String(c ?? '')); td.dataset.l = cols[i] || ''; r.append(td); }); t.append(r); }
+  for (const f of filas) { const r = el('tr'); f.forEach((c, i) => { const o = c && typeof c === 'object' ? c : { t: c }; const td = el('td', o.c || null, String(o.t ?? '')); td.dataset.l = cols[i] || ''; r.append(td); }); t.append(r); }
   const w = el('div', 'mat-scroll' + (ancha ? ' ancha' : '')); w.append(t); return w;
 }
 
@@ -264,6 +264,13 @@ const matSuma = (l, k) => l.reduce((s, x) => s + (Number(x[k]) || 0), 0);
 
 // Un bloque por vendedor (todos, porque la reunión es general). El del usuario va abierto y marcado. Mati puede anotar en cada uno.
 function matPorVendedor(body, datos, tema, miId, resumen, contenido) {
+  if (!esJefe) {
+    const v = datos.find(x => x.id === miId);
+    if (!v) { body.append(el('p', 'hint', 'No hay datos para tu usuario.')); return; }
+    body.append(el('p', 'mat-resumen', resumen(v)));
+    const c = el('div', 'mat-vend-c solo'); contenido(c, v); body.append(c);
+    return;
+  }
   const lista = el('div', 'mat-vends');
   for (const v of datos) {
     const d = el('details', 'mat-vend' + (v.id === miId ? ' mio' : '')); d.open = v.id === miId;
@@ -288,14 +295,27 @@ function matCuerpo(body, t, e, datos, per, miId, av) {
       else c.append(matTabla([...(multi ? ['Día'] : []), 'Cliente', 'Bultos', 'Importe', 'Entrega'], v.pedidos.map(x => [...(multi ? [matDiaCorto(x.fecha_pedido)] : []), x.cliente || x.id_cliente, x.bultos, matPlata(x.importe), x.fecha_entrega || ''])));
     });
   } else if (t.k === 'entregas') {
-    body.append(el('p', 'mat-lead', `Entregado y no entregado ${matEtiquetaPeriodo(per)}`));
-    const a = el('a', 'btn', 'Abrir la app de logística'); a.href = MAT_LOGISTICA; a.target = '_blank'; a.rel = 'noopener noreferrer'; body.append(a);
-    const todos = datos.flatMap(v => v.facturado);
-    body.append(el('p', 'mat-lead', 'Facturado en el período'), matChips([['Clientes', todos.length], ['Bultos', Math.round(matSuma(todos, 'bultos'))], ['Importe', matPlata(matSuma(todos, 'importe'))]]));
+    body.append(el('p', 'mat-lead', `Qué pasó con los pedidos ${matEtiquetaPeriodo(per)}`));
+    const hoy = mat.actual.fecha;
+    // Estado de cada pedido según Chess: facturado, o sin facturar (con la fecha de entrega prometida)
+    const estados = v => [
+      ...v.facturado.map(x => ({ dia: x.fecha, cliente: x.cliente || x.id_cliente, imp: x.importe, est: 'Facturado', c: 'est-ok', o: 3 })),
+      ...v.pedidos.map(x => {
+        const e = x.fecha_entrega || '';
+        const venc = e && e < hoy, esh = e && e === hoy;
+        return { dia: x.fecha_pedido, cliente: x.cliente || x.id_cliente, imp: x.importe, est: venc ? 'Sin facturar · entrega vencida' : esh ? 'Sin facturar · entrega hoy' : 'Sin facturar · entrega ' + (e || 'sin fecha'), c: venc ? 'est-mal' : esh ? 'est-hoy' : 'est-pend', o: venc ? 0 : esh ? 1 : 2 };
+      })
+    ].sort((a, b) => a.o - b.o || b.imp - a.imp);
+    const todos = datos.flatMap(estados), cuenta = c => todos.filter(x => x.c === c).length;
+    const leyenda = el('div', 'mat-leyenda');
+    for (const [c, t2] of [['est-ok', 'Facturado'], ['est-mal', 'Entrega vencida'], ['est-hoy', 'Entrega hoy'], ['est-pend', 'Entrega programada']]) leyenda.append(el('span', 'mat-tag ' + c, `${t2}: ${cuenta(c)}`));
+    body.append(leyenda);
+    const a = el('a', 'btn', 'Ver entregado y no entregado en la app de logística'); a.href = MAT_LOGISTICA; a.target = '_blank'; a.rel = 'noopener noreferrer'; body.append(a);
     const multi = per.desde !== per.hasta;
-    matPorVendedor(body, datos, t.k, miId, v => `${v.facturado.length} clientes · ${matPlata(matSuma(v.facturado, 'importe'))}`, (c, v) => {
-      if (!v.facturado.length) c.append(el('p', 'hint', 'Sin facturación en el período.'));
-      else c.append(matTabla([...(multi ? ['Día'] : []), 'Cliente', 'Bultos', 'Importe'], v.facturado.map(x => [...(multi ? [matDiaCorto(x.fecha)] : []), x.cliente || x.id_cliente, x.bultos, matPlata(x.importe)])));
+    matPorVendedor(body, datos, t.k, miId, v => { const l = estados(v); return `${l.filter(x => x.c === 'est-ok').length} facturados · ${l.filter(x => x.c === 'est-mal').length} con entrega vencida`; }, (c, v) => {
+      const l = estados(v);
+      if (!l.length) c.append(el('p', 'hint', 'Sin pedidos ni facturación en el período.'));
+      else c.append(matTabla([...(multi ? ['Día'] : []), 'Cliente', 'Estado', 'Importe'], l.map(x => [...(multi ? [matDiaCorto(x.dia)] : []), x.cliente, { t: x.est, c: 'mat-est2 ' + x.c }, matPlata(x.imp)])));
     });
   } else if (t.k === 'ruta') {
     body.append(el('p', 'mat-lead', `Ruta de hoy, ${matFecha(mat.actual.fecha)}`));

@@ -1360,3 +1360,11 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
   .mat-scroll:not(.ancha) .mat-tabla td:first-child{font-weight:700;color:#0b2a6b;text-align:left;display:block}
   .mat-scroll:not(.ancha) .mat-tabla td:first-child::before{content:none}
 }
+
+/* Entregas: grilla de color */
+.mat-leyenda{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 12px}
+.mat-tag{padding:6px 12px;border-radius:99px;font-weight:700;font-size:13px}
+.est-ok{background:#dcfce7;color:#166534}.est-mal{background:#fee2e2;color:#991b1b}.est-hoy{background:#dbeafe;color:#1e40af}.est-pend{background:#f1f5f9;color:#475569}
+.mat-tabla td.mat-est2{font-weight:700;border-radius:6px}
+.mat-resumen{font-weight:700;color:#0b2a6b;margin:8px 0}
+.mat-vend-c.solo{padding:0}

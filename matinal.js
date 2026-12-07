@@ -567,13 +567,6 @@ function matAltasGraficos(body, a) {
   // colores: los tres primeros en gris, el actual en azul
   pm.querySelectorAll('.mat-col-b').forEach((b, k) => { b.style.background = k < 3 ? '#94a3b8' : '#14306f'; });
   grid.append(pm);
-  // Por vendedor: este mes vs mes anterior al mismo día
-  const vv = pv.filter(v => v.kg_mes || v.kg_mes_ant);
-  if (vv.length) {
-    const pp = matPanel('Volumen por vendedor', `${mesN} contra ${antN} al mismo día. Diferencia en kg debajo de cada vendedor.`,
-      matColumnas(vv.map(v => ({ et: v.nombre, vals: [v.kg_mes_ant, v.kg_mes], sub: signo(v.kg_mes - v.kg_mes_ant) + ' kg' })), ['#94a3b8', '#14306f']));
-    pp.append(matLeyenda([['#94a3b8', antN + ' al día ' + vo.dia], ['#14306f', mesN + ' al día ' + vo.dia]])); pp.classList.add('ancho'); grid.append(pp);
-  }
   body.append(grid);
 }
 

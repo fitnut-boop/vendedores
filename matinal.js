@@ -540,7 +540,7 @@ function matStock(body, s) {
   };
   const dc = d => (d < 0 ? 'Vencido hace ' + (-d) + ' días' : d === 0 ? 'Vence hoy' : 'Vence en ' + d + ' días');
   sub('Más de 60 días de stock', 'Productos para potenciar: hay que salir a venderlos.', ['Artículo', 'Stock (bultos)', 'Venta diaria (bultos)', 'Días de stock', 'Kg'],
-    s.exceso.map(x => [x.descripcion, nf0.format(x.bultos), x.tasa, nf0.format(x.dias), nf0.format(x.kg)]));
+    s.exceso.map(x => [x.descripcion, nf0.format(x.bultos), x.tasa > 0 ? x.tasa : 'menos de 0,01', x.dias > 999 ? 'más de 999' : nf0.format(x.dias), nf0.format(x.kg)]));
   sub('Menos de 3 días de stock', 'Cuidar la venta: el stock alcanza para muy poco.', ['Artículo', 'Stock (bultos)', 'Venta diaria (bultos)', 'Días de stock'],
     s.bajo.map(x => [x.descripcion, x.bultos, x.tasa, x.dias]));
   sub('Quiebres', 'Se vendían y hoy no hay stock.', ['Artículo', 'Venta diaria (bultos)'], s.quiebre.map(x => [x.descripcion, x.tasa]));

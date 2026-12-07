@@ -299,8 +299,10 @@ function matCuerpo(body, t, e, datos, per, miId, av) {
     const hoy = mat.actual.fecha;
     // Estado de cada pedido según Chess: facturado, o sin facturar (con la fecha de entrega prometida)
     const estados = v => [
-      ...v.facturado.map(x => ({ dia: x.fecha, cliente: x.cliente || x.id_cliente, imp: x.importe, est: 'Facturado', c: 'est-ok', o: 3 })),
+      // reuniones guardadas antes del cambio: sin estado por pedido, se agrega lo facturado del período
+      ...(v.pedidos.some(x => x.facturado !== undefined) ? [] : v.facturado.map(x => ({ dia: x.fecha, cliente: x.cliente || x.id_cliente, imp: x.importe, est: 'Facturado', c: 'est-ok', o: 3 }))),
       ...v.pedidos.map(x => {
+        if (x.facturado === true) return { dia: x.fecha_pedido, cliente: x.cliente || x.id_cliente, imp: x.importe, est: 'Facturado', c: 'est-ok', o: 3 };
         const e = x.fecha_entrega || '';
         const venc = e && e < hoy, esh = e && e === hoy;
         return { dia: x.fecha_pedido, cliente: x.cliente || x.id_cliente, imp: x.importe, est: venc ? 'Sin facturar · entrega vencida' : esh ? 'Sin facturar · entrega hoy' : 'Sin facturar · entrega ' + (e || 'sin fecha'), c: venc ? 'est-mal' : esh ? 'est-hoy' : 'est-pend', o: venc ? 0 : esh ? 1 : 2 };

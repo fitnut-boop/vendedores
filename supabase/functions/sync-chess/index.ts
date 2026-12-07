@@ -296,21 +296,32 @@ async function syncPedidos(chess: Chess, db: any) {
   const hoy = hoyAR(), ini = hoy.slice(0, 8) + '01', filas: any[] = [];
   const dias: string[] = [];
   for (let d = new Date(ini + 'T12:00:00Z'); d.toISOString().slice(0, 10) <= hoy; d.setUTCDate(d.getUTCDate() + 1)) dias.push(d.toISOString().slice(0, 10));
-  for (const dia of dias) {
-    const peds = await chess.todos('/pedidos/', (p) => String(p.idPedido), { fechaPedido: dia, facturado: false, detallado: true });
+  const todas: any[] = [];
+  // Para la matinal: todos los pedidos por fecha de alta de los últimos 12 días (aunque cruce de mes), facturados o no
+  const desdeTodos = new Date(hoy + 'T12:00:00Z'); desdeTodos.setUTCDate(desdeTodos.getUTCDate() - 12);
+  const diasTodos: string[] = [];
+  for (let d = desdeTodos; d.toISOString().slice(0, 10) <= hoy; d.setUTCDate(d.getUTCDate() + 1)) diasTodos.push(d.toISOString().slice(0, 10));
+  for (const dia of [...new Set([...dias, ...diasTodos])]) {
+    const peds = await chess.todos('/pedidos/', (p) => String(p.idPedido), { fechaPedido: dia, detallado: true });
     for (const p of peds) {
-      if (p.eliminado === true || p.emitido === true) continue;
+      if (p.eliminado === true) continue;
+      const fact = p.emitido === true || p.facturado === true;
       for (const it of Array.isArray(p.items) ? p.items : []) {
         if (it.anulado === true) continue;
         const bultos = num(it.cantBultos) ?? 0, unidades = num(it.cantUnidades) ?? 0;
-        filas.push({ id_pedido: String(p.idPedido), linea: num(it.idLineaDetalle) ?? 0, fecha_pedido: dia, fecha_entrega: txt(p.fechaEntrega).slice(0, 10),
+        const fila = { id_pedido: String(p.idPedido), linea: num(it.idLineaDetalle) ?? 0, fecha_pedido: dia, fecha_entrega: txt(p.fechaEntrega).slice(0, 10),
           id_vendedor: num(p.idVendedor), id_cliente: num(p.idCliente), id_articulo: num(it.idArticulo), bultos, unidades,
-          importe: Math.round((num(it.precioUnitario) ?? 0) * bultos * (1 - (num(it.bonificacion) ?? 0) / 100) * 100) / 100 });
+          importe: Math.round((num(it.precioUnitario) ?? 0) * bultos * (1 - (num(it.bonificacion) ?? 0) / 100) * 100) / 100 };
+        if (!fact && dias.includes(dia)) filas.push(fila);
+        todas.push({ ...fila, facturado: fact });
       }
     }
   }
-  filas.sort((a, b) => (a.id_pedido + '|' + String(a.linea).padStart(4, '0')).localeCompare(b.id_pedido + '|' + String(b.linea).padStart(4, '0')));
-  return { dias: dias.length, lineas: filas.length, estado: await guardarSiCambio(db, 'pedidos_pend', filas, 'reemplazar_pedidos_pend', { filas }) };
+  const ord = (a: any, b: any) => (a.id_pedido + '|' + String(a.linea).padStart(4, '0')).localeCompare(b.id_pedido + '|' + String(b.linea).padStart(4, '0'));
+  filas.sort(ord); todas.sort(ord);
+  return { dias: dias.length, lineas: filas.length, todas: todas.length,
+    estado: await guardarSiCambio(db, 'pedidos_pend', filas, 'reemplazar_pedidos_pend', { filas }),
+    estado_dia: await guardarSiCambio(db, 'pedidos_dia', todas, 'reemplazar_pedidos_dia', { filas: todas }) };
 }
 
 // CUIT de cada cliente y primera compra histórica por CUIT (para contar "altas" como el Excel del jefe).

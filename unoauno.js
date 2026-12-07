@@ -252,8 +252,8 @@ const UNO_RENDER = {
     const clasif = x => { if (x.estado === 'noSalio') return { t: 'No salió (no se facturó)', g: 'p' }; const hit = MOT.filter(m => m[0].test(x.detalle || '')); const m = hit.find(h => h[2] === 'v') || hit.find(h => h[2] === 'p') || hit[0]; return m ? { t: m[1], g: m[2] } : { t: x.detalle || 'Sin motivo', g: 'p' }; };
     const L = (R.detalle || []).map(x => ({ ...x, ...(() => { const c = clasif(x); return { motivo: c.t, g: c.g }; })() }));
     const por = g => L.filter(x => x.g === g), v = por('v'), p = por('p'), l = por('l');
-    body.append(el('p', 'mat-lead', 'Pedidos del mes con rechazo, o que no salieron'));
-    body.append(matChips([['Pedidos del mes', nf0.format(R.pedidos)], ['Asociados al vendedor', nf0.format(v.length)], ['Posiblemente asociados', nf0.format(p.length)], ['Del depósito o logística', nf0.format(l.length)],
+    body.append(el('p', 'mat-lead', 'Pedidos de los últimos 30 días con rechazo, o que no salieron'));
+    body.append(matChips([['Pedidos (últimos 30 días)', nf0.format(R.pedidos)], ['Asociados al vendedor', nf0.format(v.length)], ['Posiblemente asociados', nf0.format(p.length)], ['Del depósito o logística', nf0.format(l.length)],
       ['% con problema (vendedor + posibles)', R.pedidos ? nf0.format((v.length + p.length) / R.pedidos * 100) + '%' : '—']]));
     // Motivos
     const cont = {}; for (const x of [...v, ...p]) cont[x.motivo] = (cont[x.motivo] || 0) + 1;
@@ -264,7 +264,7 @@ const UNO_RENDER = {
     tab('Asociados al vendedor', 'No pidió, sin dinero, pedido duplicado, deuda, cliente cerrado o disconformidad con precios.', v);
     tab('Posiblemente asociados', 'Motivo "Otro" y pedidos que no se facturaron: conviene preguntarle qué pasó.', p);
     if (l.length) body.append(el('p', 'hint', `Además hubo ${l.length} rechazo${l.length === 1 ? '' : 's'} por causas del depósito o logística (picking, stock, mal estado, entrega cruzada): no dependen del vendedor.`));
-    if (!L.length) body.append(el('p', 'hint', 'No hubo rechazos ni pedidos sin salir este mes.'));
+    if (!L.length) body.append(el('p', 'hint', 'No hubo rechazos ni pedidos sin salir en los últimos 30 días.'));
   },
 
   compromisos(body, d) {

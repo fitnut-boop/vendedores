@@ -98,12 +98,12 @@ begin
     where ru.id_vendedor = p_vendedor and not coalesce(ru.anulada, false)
     group by ru.id_sucursal, ru.id_fuerza, ru.id_modo, ru.id_ruta, ru.descripcion, ru.dias_visita) y;
 
-  -- Rechazos y pedidos con problemas del mes (de la app de logística)
+  -- Rechazos y pedidos con problemas de los ultimos 30 dias (de la app de logística)
   select jsonb_build_object(
-    'pedidos', (select count(*) from logistica_pedidos lp where translate(lower(lp.vendedor), 'áéíóú', 'aeiou') = translate(lower(nom), 'áéíóú', 'aeiou') and lp.dia between ini and p_fecha),
+    'pedidos', (select count(*) from logistica_pedidos lp where translate(lower(lp.vendedor), 'áéíóú', 'aeiou') = translate(lower(nom), 'áéíóú', 'aeiou') and lp.dia between p_fecha - 29 and p_fecha),
     'detalle', (select coalesce(jsonb_agg(to_jsonb(y) order by y.dia desc), '[]'::jsonb) from (
         select lp.pedido, lp.dia, lp.cliente, round(lp.importe) as importe, lp.estado, lp.detalle from logistica_pedidos lp
-        where translate(lower(lp.vendedor), 'áéíóú', 'aeiou') = translate(lower(nom), 'áéíóú', 'aeiou') and lp.dia between ini and p_fecha and lp.estado in ('parcial', 'total', 'noSalio')) y))
+        where translate(lower(lp.vendedor), 'áéíóú', 'aeiou') = translate(lower(nom), 'áéíóú', 'aeiou') and lp.dia between p_fecha - 29 and p_fecha and lp.estado in ('parcial', 'total', 'noSalio')) y))
   into rech;
 
   -- Compromisos de venta diaria del mes

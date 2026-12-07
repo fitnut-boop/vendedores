@@ -503,23 +503,70 @@ function matBarras(filas, fmt) {
 function matPanel(titulo, nota, cont) { const p = el('div', 'panel mat-gpanel'); p.append(el('h4', null, titulo)); if (nota) p.append(el('small', 'hint', nota)); p.append(cont); return p; }
 const matMesNombre = ym => { const [y, m] = ym.split('-').map(Number); const n = new Date(y, m - 1, 1).toLocaleDateString('es-AR', { month: 'long' }); return n.charAt(0).toUpperCase() + n.slice(1); };
 
+// Columnas verticales: items = [{ et, vals: [n1, n2], sub? }]; colores por serie. Con apilado las series se suman en una sola columna.
+function matColumnas(items, colores, o = {}) {
+  const max = Math.max(1, ...items.map(it => (o.apilado ? it.vals.reduce((x, y) => x + y, 0) : Math.max(...it.vals)))), box = el('div', 'mat-cols');
+  for (const it of items) {
+    const col = el('div', 'mat-col'), barras = el('div', 'mat-col-barras' + (o.apilado ? ' apil' : ''));
+    it.vals.forEach((v, k) => {
+      const b = el('div', 'mat-col-b'); b.style.height = Math.max(v > 0 ? 3 : 0, v / max * 100) + '%'; b.style.background = colores[k];
+      const num = el('em', null, (o.fmt || (n => nf0.format(n)))(v)); if (!o.apilado) b.append(num); else if (v > 0 && v / max > 0.12) b.append(num);
+      barras.append(b);
+    });
+    col.append(barras, el('span', 'mat-col-et', it.et));
+    if (it.sub) col.append(el('small', 'mat-col-sub', it.sub));
+    box.append(col);
+  }
+  return box;
+}
+function matLeyenda(pares) { const l = el('div', 'mat-ley'); for (const [c, t] of pares) { const x = el('span'); const d = el('i'); d.style.background = c; x.append(d, t); l.append(x); } return l; }
+function matDona(filas, total) {
+  const col = ['#14306f', '#2f6fed', '#5aa0ff', '#f59e0b', '#10b981', '#8b5cf6', '#94a3b8'];
+  let acum = 0; const tr = [];
+  filas.forEach((f, k) => { const a = acum / total * 100; acum += f.n; tr.push(`${col[k % col.length]} ${a}% ${acum / total * 100}%`); });
+  const box = el('div', 'mat-dona'), ring = el('div', 'mat-dona-anillo'); ring.style.background = `conic-gradient(${tr.join(',')})`;
+  const c = el('div', 'mat-dona-c'); c.append(el('b', null, String(total)), el('small', null, 'altas')); ring.append(c);
+  const ley = el('div', 'mat-dona-ley');
+  filas.forEach((f, k) => { const r = el('div'); const d = el('i'); d.style.background = col[k % col.length]; r.append(d, el('span', null, f.tipo), el('b', null, `${f.n} · ${nf0.format(f.n / total * 100)}%`)); ley.append(r); });
+  box.append(ring, ley); return box;
+}
+
 function matAltasGraficos(body, a) {
   if (!a || !a.total) { body.append(el('p', 'hint', 'No hay altas en el período.')); return; }
-  const pct = (x, y) => (y > 0 ? (x >= y ? '+' : '') + nf0.format((x - y) / y * 100) + '%' : '-');
-  body.append(matChips([['Altas', a.total], ['Ya compraron', `${a.compraron} (${nf0.format(a.compraron / a.total * 100)}%)`], ['Todavía sin comprar', a.total - a.compraron]]));
+  const vo = a.volumen, dif = vo.cur - vo.prev, mesN = matMesNombre(vo.mes), antN = matMesNombre(vo.mes_ant);
+  const signo = n => (n >= 0 ? '+' : '−') + nf0.format(Math.abs(n));
+  // Tarjetas de números
+  const K = el('div', 'mat-kcards');
+  const tarj = (et, val, nota, cl) => { const c = el('div', 'mat-kc' + (cl ? ' ' + cl : '')); c.append(el('small', null, et), el('b', null, val)); if (nota) c.append(el('span', null, nota)); return c; };
+  K.append(tarj('Altas', nf0.format(a.total), `últimos ${a.meses} meses`),
+    tarj('Ya compraron', nf0.format(a.compraron), `${nf0.format(a.compraron / a.total * 100)}% de las altas`),
+    tarj(`Kg de ${mesN} (al día ${vo.dia})`, nf0.format(vo.cur) + ' kg', `${antN} al mismo día: ${nf0.format(vo.prev)} kg`),
+    tarj('Diferencia', signo(dif) + ' kg', vo.prev >= 50 ? `${signo(dif / vo.prev * 100)}% contra ${antN}` : `contra ${antN} al mismo día`, dif >= 0 ? 'sube' : 'baja'));
+  body.append(K);
   const grid = el('div', 'mat-ggrid');
-  grid.append(matPanel('Tipos de alta', 'Cantidad de altas por tipo de cliente (y cuántas ya compraron).', matBarras(a.tipos.map(t => ({ et: t.tipo, v: t.n, sub: `${t.compraron} compraron` })))));
-  grid.append(matPanel('Altas por vendedor', 'A qué vendedor pertenece cada alta según su ruta.', matBarras(a.por_vendedor.map(v => ({ et: v.nombre, v: v.altas, sub: `${v.compraron} compraron` })))));
-  const vo = a.volumen;
-  grid.append(matPanel('Volumen de ventas de estas altas', `Kilos vendidos a estos clientes. Variación contra el mes anterior al mismo día: ${pct(vo.cur, vo.prev)}.`, matBarras([
-    { et: matMesNombre(vo.mes_ant2), v: vo.prev2, c: '#94a3b8' },
-    { et: matMesNombre(vo.mes_ant), v: vo.prev_full, c: '#94a3b8' },
-    { et: `${matMesNombre(vo.mes_ant)} al día ${vo.dia}`, v: vo.prev, c: '#94a3b8' },
-    { et: `${matMesNombre(vo.mes)} al día ${vo.dia}`, v: vo.cur, c: '#14306f', sub: pct(vo.cur, vo.prev) }
-  ], n => nf0.format(n) + ' kg')));
-  const pv = a.por_vendedor.filter(v => v.kg_mes || v.kg_mes_ant);
-  grid.append(matPanel('Volumen por vendedor: este mes vs. mes anterior', 'Barra azul: este mes. Barra gris: mes anterior al mismo día.', pv.length ? matBarras(pv.map(v => ({ et: v.nombre, v: v.kg_mes, v2: v.kg_mes_ant, sub: pct(v.kg_mes, v.kg_mes_ant) })), n => nf0.format(n) + ' kg') : el('p', 'hint', 'Sin ventas a estas altas.')));
-  if (a.por_mes && a.por_mes.length > 1) grid.append(matPanel('Altas por mes', null, matBarras(a.por_mes.map(m => ({ et: matMesNombre(m.mes), v: m.n })))));
+  // Tipos de alta
+  const top = a.tipos.slice(0, 6), resto = a.tipos.slice(6).reduce((x, t) => x + t.n, 0);
+  const filasT = resto ? [...top, { tipo: 'Otros', n: resto }] : top;
+  grid.append(matPanel('Tipos de alta', 'Qué tipo de cliente es cada alta.', matDona(filasT, a.total)));
+  // Altas por vendedor (apilado: compraron / todavía no)
+  const pv = a.por_vendedor;
+  const pn = matPanel('Altas por vendedor', 'Verde: ya compraron. Gris: todavía no compraron.', matColumnas(pv.map(v => ({ et: v.nombre, vals: [v.compraron, v.altas - v.compraron] })), ['#10b981', '#cbd5e1'], { apilado: true }));
+  pn.append(matLeyenda([['#10b981', 'Ya compraron'], ['#cbd5e1', 'Todavía no']])); pn.classList.add('ancho'); grid.append(pn);
+  // Altas por mes
+  if (a.por_mes && a.por_mes.length) grid.append(matPanel('Altas por mes', 'Cuántos clientes se dieron de alta cada mes.', matColumnas(a.por_mes.map(m => ({ et: matMesNombre(m.mes), vals: [m.n] })), ['#14306f'])));
+  // Volumen de estas altas: meses completos y mismo día
+  const pm = matPanel('Volumen de ventas de estas altas (kg)', `Cómo vienen comprando estos clientes: ${mesN} contra ${antN} al mismo día (día ${vo.dia}).`,
+    matColumnas([{ et: matMesNombre(vo.mes_ant2), vals: [vo.prev2] }, { et: antN + ' (completo)', vals: [vo.prev_full] }, { et: antN + ' al día ' + vo.dia, vals: [vo.prev] }, { et: mesN + ' al día ' + vo.dia, vals: [vo.cur] }].map((x, k) => x), ['#14306f']));
+  // colores: los tres primeros en gris, el actual en azul
+  pm.querySelectorAll('.mat-col-b').forEach((b, k) => { b.style.background = k < 3 ? '#94a3b8' : '#14306f'; });
+  grid.append(pm);
+  // Por vendedor: este mes vs mes anterior al mismo día
+  const vv = pv.filter(v => v.kg_mes || v.kg_mes_ant);
+  if (vv.length) {
+    const pp = matPanel('Volumen por vendedor', `${mesN} contra ${antN} al mismo día. Diferencia en kg debajo de cada vendedor.`,
+      matColumnas(vv.map(v => ({ et: v.nombre, vals: [v.kg_mes_ant, v.kg_mes], sub: signo(v.kg_mes - v.kg_mes_ant) + ' kg' })), ['#94a3b8', '#14306f']));
+    pp.append(matLeyenda([['#94a3b8', antN + ' al día ' + vo.dia], ['#14306f', mesN + ' al día ' + vo.dia]])); pp.classList.add('ancho'); grid.append(pp);
+  }
   body.append(grid);
 }
 

@@ -2,8 +2,8 @@
 const MAT_LOGISTICA = 'https://ruteando.advantageconsultora.com/vendedores.html';
 const MAT_TEMAS = [
   { k: 'avance', ico: '📈', n: 'Avance de objetivos', ob: true },
-  { k: 'pedidos', ico: '🧾', n: 'Pedidos cargados el día anterior', ob: true },
-  { k: 'entregas', ico: '🚚', n: 'Pedidos entregados y no entregados del día anterior', ob: true },
+  { k: 'pedidos', ico: '🧾', n: 'Pedidos cargados', ob: true },
+  { k: 'entregas', ico: '🚚', n: 'Pedidos entregados y no entregados', ob: true },
   { k: 'ruta', ico: '🗺️', n: 'Análisis de la ruta del día', ob: true },
   { k: 'ejecucion', ico: '📸', n: 'Ejecución', ayuda: 'Fotos para revisar, cómo gestionar las ejecuciones y en qué hacer foco.', archivos: true, texto: true },
   { k: 'stock', ico: '📦', n: 'Stock', ayuda: 'Productos con muchos días de stock que hay que salir a vender y los de pocos días, para cuidar la venta.', archivos: true, texto: true },
@@ -152,29 +152,39 @@ function matArchivosBox(tema) {
 }
 
 /* ---------- La reunión (vendedor y Mati) ---------- */
+// Período de pedidos y facturación: el día anterior; los lunes, desde el viernes (viernes, sábado y domingo).
+function matPeriodo(f) {
+  const d = new Date(f + 'T12:00:00'), dow = d.getDay(), h = new Date(d), s = new Date(d);
+  h.setDate(d.getDate() - 1); s.setDate(d.getDate() - (dow === 1 ? 3 : dow === 0 ? 2 : 1));
+  return { desde: iso(s), hasta: iso(h) };
+}
+const matDiaCorto = s => new Date(s + 'T12:00:00').toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric' });
+function matEtiquetaPeriodo(p) {
+  return p.desde === p.hasta ? 'del ' + matFecha(p.desde) : `del ${matDiaCorto(p.desde)} al ${matDiaCorto(p.hasta)} de ${new Date(p.hasta + 'T12:00:00').toLocaleDateString('es-AR', { month: 'long' })}`;
+}
+
 async function matReunion() {
-  const m = mat.actual, caja = el('div', 'mat-reu');
-  const cab = el('section', 'card mat-cab');
-  cab.append(el('h2', null, (m.tipo === 'matinal' ? 'Matinal' : 'Vespertina') + ' · ' + matFecha(m.fecha)));
+  const m = mat.actual, caja = el('div', 'mat-reu'), per = matPeriodo(m.fecha), miId = perfilActual.idVendedor;
+  const activos = MAT_TEMAS.filter(t => t.ob || (m.temas.find(x => x.k === t.k) || {}).on);
+
+  const port = el('section', 'mat-portada');
+  port.append(el('small', null, m.tipo === 'matinal' ? 'Matinal' : 'Vespertina'), el('h2', null, matFecha(m.fecha)), el('p', null, `${activos.length} temas · deslizá hacia abajo para seguir la reunión`));
   if (esJefe) {
-    const fila = el('div', 'mat-fila'), sel = el('select');
-    for (const v of mat.vendedores) { const o = el('option', null, v.nombre_mostrar); o.value = v.id; if (v.id === mat.vend) o.selected = true; sel.append(o); }
-    sel.addEventListener('change', () => { mat.vend = Number(sel.value); matRender(); });
-    const l = el('label', null, 'Ver los datos de: '); l.append(sel); fila.append(l);
+    const fila = el('div', 'mat-fila');
     const ed = el('button', 'btn sec', 'Editar temas'); ed.type = 'button'; ed.addEventListener('click', () => { mat.editando = true; matRender(); });
     fila.append(ed);
     if (m.estado === 'activa') { const c = el('button', 'btn sec', 'Cerrar matinal'); c.type = 'button'; c.addEventListener('click', async () => { await sb.from('matinales').update({ estado: 'cerrada' }).eq('id', m.id); await cargarMatinal(); }); fila.append(c); }
-    if (m.estado === 'borrador') cab.append(el('p', 'hint', 'Está en borrador: los vendedores todavía no la ven.'));
-    cab.append(fila);
-  } else cab.append(el('p', 'hint', 'Tus datos de la reunión. Seguila con Mati.'));
-  caja.append(cab);
+    if (m.estado === 'borrador') port.append(el('p', 'mat-borr', 'Está en borrador: los vendedores todavía no la ven.'));
+    port.append(fila);
+  }
+  caja.append(port);
 
-  const ayer = matAyer(m.fecha);
-  let datos = null, err = '';
-  if (mat.vend) {
-    const r = await sb.rpc('matinal_datos', { p_vendedor: mat.vend, p_dia: ayer, p_fecha: m.fecha, p_meses: (m.temas.find(t => t.k === 'altas') || {}).meses || 3 });
-    if (r.error) err = msgErr(r.error); else datos = r.data;
-  } else err = 'Tu usuario no tiene un vendedor asignado: pedile a Mati que lo vincule.';
+  const nav = el('nav', 'mat-nav'); caja.append(nav);
+  const topNav = () => { let t = 0; for (const q of ['header', '#tabs']) { const x = document.querySelector(q); if (x) { const r = x.getBoundingClientRect(); if (r.top < 60 && r.bottom > t && r.bottom < 300) t = r.bottom; } } nav.style.top = Math.round(t) + 'px'; };
+  topNav(); addEventListener('resize', topNav);
+
+  const r = await sb.rpc('matinal_general', { p_desde: per.desde, p_hasta: per.hasta, p_fecha: m.fecha, p_meses: (m.temas.find(t => t.k === 'altas') || {}).meses || 3 });
+  const datos = r.error ? null : r.data, err = r.error ? msgErr(r.error) : '';
   const [arch, nts] = await Promise.all([
     sb.from('matinal_archivos').select('*').eq('matinal_id', m.id).order('subido_en'),
     esJefe ? sb.from('matinal_notas').select('*').eq('matinal_id', m.id).order('creada_en') : Promise.resolve({ data: [] })
@@ -182,18 +192,20 @@ async function matReunion() {
   mat.archivos = arch.data || []; mat.notas = nts.data || [];
   await matFirmar();
 
-  for (const t of MAT_TEMAS) {
-    const e = m.temas.find(x => x.k === t.k);
-    if (!t.ob && !(e && e.on)) continue;
-    const card = el('section', 'card mat-card'); card.append(el('h3', null, t.n));
-    if (err && ['pedidos', 'entregas', 'ruta', 'altas'].includes(t.k)) card.append(el('p', 'hint', err));
-    else matCuerpo(card, t, e || {}, datos, ayer);
-    if (esJefe) card.append(matNotaBox(t.k));
-    caja.append(card);
-  }
+  activos.forEach((t, i) => {
+    const e = m.temas.find(x => x.k === t.k) || {}, sec = el('section', 'mat-slide'); sec.id = 'mat-s-' + t.k;
+    const cab = el('div', 'mat-slide-cab'); cab.append(el('span', 'mat-num', String(i + 1)), el('h3', null, t.n));
+    sec.append(cab);
+    const body = el('div', 'mat-slide-body'); sec.append(body);
+    if (['pedidos', 'entregas', 'ruta', 'altas'].includes(t.k) && !datos) body.append(el('p', 'hint', err));
+    else matCuerpo(body, t, e, datos, per, miId);
+    caja.append(sec);
+    const b = el('button', null, t.n.replace(/ del día anterior| del día/, '')); b.type = 'button';
+    b.addEventListener('click', () => sec.scrollIntoView({ behavior: 'smooth', block: 'start' })); nav.append(b);
+  });
   if (esJefe) {
     const bees = mat.archivos.filter(a => a.tema === 'bees');
-    if (bees.length) { const c = el('section', 'card'); c.append(el('h3', null, 'Archivos de Bees')); c.append(matArchivosLinks(bees)); caja.append(c); }
+    if (bees.length) { const c = el('section', 'mat-slide'); c.append(el('div', 'mat-slide-cab', ''), matArchivosLinks(bees)); c.firstChild.append(el('h3', null, 'Archivos de Bees')); caja.append(c); }
     caja.append(matPendientes());
   }
   return caja;
@@ -224,52 +236,121 @@ function matTabla(cols, filas) {
   const w = el('div', 'mat-scroll'); w.append(t); return w;
 }
 
-function matCuerpo(card, t, e, d, ayer) {
-  if (t.k === 'avance') {
-    card.append(el('p', 'hint', 'Cómo venís en el mes: bultos, kilos y clientes contra el objetivo.'));
-    const b = el('button', 'btn', 'Ver el avance en Resumen'); b.type = 'button'; b.addEventListener('click', () => irA('res')); card.append(b);
-  } else if (t.k === 'pedidos' && d) {
-    const tot = d.pedidos.reduce((s, x) => s + Number(x.importe || 0), 0);
-    card.append(el('p', 'hint', `Pedidos cargados el ${matFecha(ayer)}${d.pedidos.length ? ` · ${d.pedidos.length} pedidos · ${matPlata(tot)}` : ''}`));
-    if (!d.pedidos.length) card.append(el('p', null, 'No hay pedidos pendientes cargados ese día.'));
-    else card.append(matTabla(['Cliente', 'Bultos', 'Importe', 'Entrega'], d.pedidos.map(x => [x.cliente || x.id_cliente, x.bultos, matPlata(x.importe), x.fecha_entrega || ''])));
-  } else if (t.k === 'entregas' && d) {
-    card.append(el('p', 'hint', 'Lo entregado y lo no entregado lo ves en la app de logística.'));
-    const a = el('a', 'btn', 'Abrir la app de logística'); a.href = MAT_LOGISTICA; a.target = '_blank'; a.rel = 'noopener noreferrer'; card.append(a);
-    card.append(el('h4', null, `Facturado el ${matFecha(ayer)}`));
-    if (!d.facturado.length) card.append(el('p', null, 'No hay facturación ese día.'));
-    else card.append(matTabla(['Cliente', 'Bultos', 'Importe'], d.facturado.map(x => [x.cliente || x.id_cliente, x.bultos, matPlata(x.importe)])));
-  } else if (t.k === 'ruta' && d) {
-    if (!d.ruta.length) card.append(el('p', null, 'No hay clientes en tu ruta de hoy.'));
-    else {
-      card.append(el('p', 'hint', `${d.ruta.length} clientes para visitar · primero los que hace más que no compran`));
-      const orden = [...d.ruta].sort((a, b) => (b.dias_sin_comprar ?? 9999) - (a.dias_sin_comprar ?? 9999));
-      card.append(matTabla(['Cliente', 'Ruta', 'Última compra', 'Días sin comprar'], orden.map(x => [x.cliente || x.id_cliente, x.descripcion || '', x.ultima_compra || 'sin compras (últimos 2 meses)', x.dias_sin_comprar ?? ''])));
-    }
-  } else if (t.k === 'altas' && d) {
-    const a = d.altas;
-    card.append(el('p', 'hint', `Altas desde ${a.desde}: ${a.altas} · ya compraron ${a.compraron}`));
-    if (a.detalle.length) card.append(matTabla(['Cliente', 'Alta', 'Compró'], a.detalle.map(x => [x.cliente, x.alta, x.compro ? 'Sí' : 'No'])));
+const matSuma = (l, k) => l.reduce((s, x) => s + (Number(x[k]) || 0), 0);
+
+// Un bloque por vendedor (todos, porque la reunión es general). El del usuario va abierto y marcado. Mati puede anotar en cada uno.
+function matPorVendedor(body, datos, tema, miId, resumen, contenido) {
+  const lista = el('div', 'mat-vends');
+  for (const v of datos) {
+    const d = el('details', 'mat-vend' + (v.id === miId ? ' mio' : '')); d.open = v.id === miId;
+    const s = el('summary'); s.append(el('b', null, v.nombre + (v.id === miId ? ' (vos)' : '')), el('span', null, resumen(v)));
+    d.append(s);
+    const c = el('div', 'mat-vend-c'); contenido(c, v); d.append(c);
+    if (esJefe) d.append(matNotaBox(tema, v.id, v.nombre));
+    lista.append(d);
+  }
+  body.append(lista);
+}
+
+function matCuerpo(body, t, e, datos, per, miId) {
+  if (t.k === 'avance') { matAvance(body); return; }
+  if (t.k === 'pedidos') {
+    const todos = datos.flatMap(v => v.pedidos);
+    body.append(el('p', 'mat-lead', `Pedidos cargados ${matEtiquetaPeriodo(per)}, todavía sin facturar`));
+    body.append(matChips([['Pedidos', todos.length], ['Bultos', Math.round(matSuma(todos, 'bultos'))], ['Importe', matPlata(matSuma(todos, 'importe'))]]));
+    const multi = per.desde !== per.hasta;
+    matPorVendedor(body, datos, t.k, miId, v => `${v.pedidos.length} pedidos · ${matPlata(matSuma(v.pedidos, 'importe'))}`, (c, v) => {
+      if (!v.pedidos.length) c.append(el('p', 'hint', 'Sin pedidos en el período.'));
+      else c.append(matTabla([...(multi ? ['Día'] : []), 'Cliente', 'Bultos', 'Importe', 'Entrega'], v.pedidos.map(x => [...(multi ? [matDiaCorto(x.fecha_pedido)] : []), x.cliente || x.id_cliente, x.bultos, matPlata(x.importe), x.fecha_entrega || ''])));
+    });
+  } else if (t.k === 'entregas') {
+    body.append(el('p', 'mat-lead', `Entregado y no entregado ${matEtiquetaPeriodo(per)}`));
+    const a = el('a', 'btn', 'Abrir la app de logística'); a.href = MAT_LOGISTICA; a.target = '_blank'; a.rel = 'noopener noreferrer'; body.append(a);
+    const todos = datos.flatMap(v => v.facturado);
+    body.append(el('p', 'mat-lead', 'Facturado en el período'), matChips([['Clientes', todos.length], ['Bultos', Math.round(matSuma(todos, 'bultos'))], ['Importe', matPlata(matSuma(todos, 'importe'))]]));
+    const multi = per.desde !== per.hasta;
+    matPorVendedor(body, datos, t.k, miId, v => `${v.facturado.length} clientes · ${matPlata(matSuma(v.facturado, 'importe'))}`, (c, v) => {
+      if (!v.facturado.length) c.append(el('p', 'hint', 'Sin facturación en el período.'));
+      else c.append(matTabla([...(multi ? ['Día'] : []), 'Cliente', 'Bultos', 'Importe'], v.facturado.map(x => [...(multi ? [matDiaCorto(x.fecha)] : []), x.cliente || x.id_cliente, x.bultos, matPlata(x.importe)])));
+    });
+  } else if (t.k === 'ruta') {
+    body.append(el('p', 'mat-lead', `Ruta de hoy, ${matFecha(mat.actual.fecha)}`));
+    matPorVendedor(body, datos, t.k, miId, v => `${v.ruta.length} clientes · ${v.ruta.filter(x => x.dias_sin_comprar == null || x.dias_sin_comprar > 30).length} hace +30 días sin comprar`, (c, v) => {
+      if (!v.ruta.length) { c.append(el('p', 'hint', 'No tiene clientes en la ruta de hoy.')); return; }
+      const orden = [...v.ruta].sort((a, b) => (b.dias_sin_comprar ?? 9999) - (a.dias_sin_comprar ?? 9999));
+      c.append(matTabla(['Cliente', 'Ruta', 'Última compra', 'Días sin comprar'], orden.map(x => [x.cliente || x.id_cliente, x.descripcion || '', x.ultima_compra || 'sin compras (últimos 2 meses)', x.dias_sin_comprar ?? ''])));
+    });
+  } else if (t.k === 'altas') {
+    const meses = e.meses || 3;
+    body.append(el('p', 'mat-lead', `Altas de los últimos ${meses} meses y cuántas ya compraron`));
+    matPorVendedor(body, datos, t.k, miId, v => `${v.altas.altas} altas · ${v.altas.compraron} compraron`, (c, v) => {
+      if (!v.altas.detalle.length) c.append(el('p', 'hint', 'Sin altas en el período.'));
+      else c.append(matTabla(['Cliente', 'Alta', 'Compró'], v.altas.detalle.map(x => [x.cliente, x.alta, x.compro ? 'Sí' : 'No'])));
+    });
   } else {
-    if (e.txt) card.append(el('p', 'mat-txt', e.txt));
+    if (e.txt) body.append(el('p', 'mat-txt', e.txt));
     const fs = mat.archivos.filter(a => a.tema === t.k);
-    if (fs.length) card.append(matArchivosLinks(fs));
-    if (!e.txt && !fs.length) card.append(el('p', 'hint', 'Mati no cargó nada para este tema.'));
+    if (fs.length) body.append(matArchivosLinks(fs));
+    if (!e.txt && !fs.length) body.append(el('p', 'hint', 'Mati no cargó nada para este tema.'));
   }
 }
 
+function matChips(pares) {
+  const c = el('div', 'mat-chips');
+  for (const [et, v] of pares) { const x = el('div', 'mat-chip'); x.append(el('small', null, et), el('b', null, String(v))); c.append(x); }
+  return c;
+}
+
+// Avance de objetivos del mes: mismos números que la solapa Resumen, pero acá, dentro de la presentación.
+async function matAvance(body) {
+  body.append(el('p', 'hint', 'Cargando el avance…'));
+  await cargarFeriados();
+  const mes = primerDia(new Date(mat.actual.fecha + 'T12:00:00')), info = infoMes(mes), n = v => Math.max(0, Number(v) || 0);
+  const r = await sb.rpc('tablero_publico', { desde: iso(info.ini), hasta: iso(info.fin) });
+  body.replaceChildren();
+  if (r.error) { body.append(el('p', 'hint', msgErr(r.error))); return; }
+  const filas = (r.data || []).map(f => ({ ...f, kg_total: n(f.kg_total), kg_nestle: n(f.kg_nestle), kg_otros: n(f.kg_otros) }));
+  const tot = { kg: 0, nes: 0, otr: 0, ccc: 0, objKg: 0, objNes: 0, objOtr: 0, objCcc: 0 };
+  for (const f of filas) {
+    tot.kg += f.kg_total; tot.nes += f.kg_nestle; tot.otr += f.kg_otros; tot.ccc += n(f.clientes_con_compra);
+    tot.objKg += n(f.obj_kg); tot.objNes += n(f.obj_kg_nestle); tot.objOtr += n(f.obj_kg_otros); if (!esSupervisor(f)) tot.objCcc += objetivoClientes(f);
+  }
+  const pr = (a, o) => { const p = proyectar(a, info); return { pct: o > 0 ? a / o * 100 : null, est: p != null && o > 0 ? estadoDe(p / o * 100) : null }; };
+  const T = pr(tot.kg, tot.objKg), N = pr(tot.nes, tot.objNes), O = pr(tot.otr, tot.objOtr);
+  const cccPct = tot.objCcc > 0 ? tot.ccc / tot.objCcc * 100 : null, pc = proyectar(tot.ccc, info), cccEst = cccPct == null || pc == null ? null : estadoDe(pc / tot.objCcc * 100);
+  body.append(el('p', 'mat-lead', `${NOMBRE_MES(mes)} ${mes.getFullYear()} · día hábil ${info.trab} de ${info.habiles}${info.restantes ? ` · quedan ${info.restantes}` : ''}`));
+  const K = el('section', 'kcards'); K.append(
+    tarjeta('Total kg', kgTxt(tot.kg), T.pct, [tot.objKg > 0 ? `Objetivo ${kgTxt(tot.objKg)}` : 'Sin objetivo cargado'], '', T.est),
+    tarjeta('Nestlé · kg', kgTxt(tot.nes), N.pct, [tot.objNes > 0 ? `Objetivo ${kgTxt(tot.objNes)}` : 'Sin objetivo cargado'], '', N.est),
+    tarjeta('Purina + Hileret · kg', kgTxt(tot.otr), O.pct, [tot.objOtr > 0 ? `Objetivo ${kgTxt(tot.objOtr)}` : 'Sin objetivo cargado'], '', O.est),
+    tarjeta('Clientes con compra', nf0.format(tot.ccc), cccPct, [tot.objCcc > 0 ? `Objetivo ${nf0.format(tot.objCcc)} clientes` : 'Sin objetivo'], '', cccEst));
+  body.append(K);
+  const dos = el('div', 'mat-dos'), A = el('div', 'panel'), B = el('div', 'panel');
+  A.append(el('h4', null, 'Kilos por vendedor')); B.append(el('h4', null, 'Clientes con compra por vendedor'));
+  const kg = filas.filter(f => !esSupervisor(f)).map(f => { const a = f.kg_total, o = n(f.obj_kg), p = proyectar(a, info); return { f, a, o, pct: o > 0 ? a / o * 100 : null, est: p != null && o > 0 ? estadoDe(p / o * 100) : null }; }).sort((x, y) => (y.pct ?? -1) - (x.pct ?? -1));
+  const maxA = Math.max(1, ...kg.map(i => i.a)), bk = el('div', 'tbarras');
+  for (const i of kg) bk.append(filaBarra(i.f.nombre, i.pct, valorFila(i.est, kgTxt(i.a)), `Real ${kgTxt(i.a)} · ${i.o > 0 ? `Objetivo ${kgTxt(i.o)} (${nf0.format(i.pct)}% logrado)` : 'sin objetivo cargado'}`, i.a / maxA * 100, i.est || undefined));
+  A.append(bk);
+  const cc = filas.filter(f => !esSupervisor(f) && (n(f.cartera) > 0 || n(f.clientes_con_compra) > 0)).map(f => { const o = objetivoClientes(f), real = n(f.clientes_con_compra), p = proyectar(real, info); return { f, o, real, pct: o > 0 ? real / o * 100 : null, est: o > 0 && p != null ? estadoDe(p / o * 100) : null }; }).sort((x, y) => (y.pct ?? -1) - (x.pct ?? -1));
+  const bc = el('div', 'tbarras');
+  for (const i of cc) bc.append(filaBarra(i.f.nombre, i.pct, valorFila(i.est, `${nf0.format(i.real)} clientes`), `${nf0.format(i.real)} de ${nf0.format(i.o)} de objetivo`, 0, i.est || undefined));
+  B.append(bc); dos.append(A, B); body.append(dos);
+}
+
 /* ---------- Notas de Mati ---------- */
-function matNotaBox(tema) {
-  const caja = el('div', 'mat-notas');
-  for (const n of mat.notas.filter(x => x.tema === tema && x.id_vendedor === mat.vend)) caja.append(matNotaFila(n, false));
-  const f = el('div', 'mat-fila'), t = el('input'); t.type = 'text'; t.placeholder = `Anotar algo de ${matNombreVend(mat.vend)} para hablar después`;
+function matNotaBox(tema, idVend, nombre) {
+  const caja = el('div', 'mat-notas'), lista = el('div');
+  for (const n of mat.notas.filter(x => x.tema === tema && x.id_vendedor === idVend)) lista.append(matNotaFila(n, false));
+  const f = el('div', 'mat-fila'), t = el('input'); t.type = 'text'; t.placeholder = `Anotar algo de ${nombre} para hablar después`;
   const b = el('button', 'btn sec', '＋ Anotar'); b.type = 'button';
   b.addEventListener('click', async () => {
     if (!t.value.trim()) return;
-    const { error } = await sb.from('matinal_notas').insert({ matinal_id: mat.actual.id, id_vendedor: mat.vend, tema, texto: t.value.trim() });
-    if (error) { alert(msgErr(error)); return; } await matRender();
+    const { data, error } = await sb.from('matinal_notas').insert({ matinal_id: mat.actual.id, id_vendedor: idVend, tema, texto: t.value.trim() }).select().single();
+    if (error) { alert(msgErr(error)); return; }
+    mat.notas.push(data); lista.append(matNotaFila(data, false)); t.value = '';
+    const viejo = document.querySelector('.mat-pend'); if (viejo) viejo.replaceWith(matPendientes());
   });
-  f.append(t, b); caja.append(f); return caja;
+  f.append(t, b); caja.append(lista, f); return caja;
 }
 
 function matNotaFila(n, conNombre) {

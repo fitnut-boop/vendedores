@@ -61,62 +61,62 @@ create policy matinal_obj_leer   on storage.objects for select to authenticated 
 create policy matinal_obj_subir  on storage.objects for insert to authenticated with check (bucket_id = 'matinal' and es_jefe());
 create policy matinal_obj_borrar on storage.objects for delete to authenticated using (bucket_id = 'matinal' and es_jefe());
 
--- Datos propios de un vendedor para la reunión. Un vendedor solo pide los suyos; un jefe, los de cualquiera.
---   p_dia   = día anterior (pedidos y facturación) · p_fecha = día de la reunión (ruta del día)
-create or replace function matinal_datos(p_vendedor integer, p_dia date, p_fecha date, p_meses integer default 3)
-returns jsonb language plpgsql stable security definer set search_path = public as $$
-declare
-  mi integer; ped jsonb; fac jsonb; rut jsonb; alt jsonb; dsem text;
+-- Datos de TODOS los vendedores para la reunion (la matinal es general: estan todos presentes).
+-- p_desde/p_hasta = pedidos y facturado del periodo (lunes: desde el viernes) - p_fecha = dia de la reunion (ruta del dia)
+drop function if exists matinal_datos(integer, date, date, integer);
+
+create or replace function _matinal_datos(p_vendedor integer, p_desde date, p_hasta date, p_fecha date, p_meses integer)
+returns jsonb language plpgsql stable security definer set search_path = public as $f$
+declare ped jsonb; fac jsonb; rut jsonb; alt jsonb; dsem text;
 begin
-  if not es_vendedor() then raise exception 'Ingresá con tu usuario'; end if;
-  select id_vendedor into mi from perfiles where id = auth.uid();
-  if not es_jefe() and (mi is null or mi <> p_vendedor) then raise exception 'Solo podés ver tus propios datos'; end if;
-
-  -- Pedidos cargados ese día que todavía no se facturaron (Chess)
-  select coalesce(jsonb_agg(to_jsonb(x) order by x.importe desc), '[]'::jsonb) into ped from (
-    select pp.id_pedido, pp.id_cliente, coalesce(nullif(c.fantasia, ''), c.razon) as cliente,
-           round(sum(pp.bultos), 1) as bultos, round(sum(pp.importe)) as importe, min(pp.fecha_entrega) as fecha_entrega
+  select coalesce(jsonb_agg(to_jsonb(x) order by x.fecha_pedido, x.importe desc), '[]'::jsonb) into ped from (
+    select pp.id_pedido, pp.fecha_pedido, pp.id_cliente, coalesce(nullif(c.fantasia,''), c.razon) as cliente,
+           round(sum(pp.bultos),1) as bultos, round(sum(pp.importe)) as importe, min(pp.fecha_entrega) as fecha_entrega
     from pedidos_pend pp left join clientes c on c.n = pp.id_cliente
-    where pp.id_vendedor = p_vendedor and pp.fecha_pedido = p_dia
-    group by pp.id_pedido, pp.id_cliente, c.fantasia, c.razon) x;
+    where pp.id_vendedor = p_vendedor and pp.fecha_pedido between p_desde and p_hasta
+    group by pp.id_pedido, pp.fecha_pedido, pp.id_cliente, c.fantasia, c.razon) x;
 
-  -- Facturado ese día
-  select coalesce(jsonb_agg(to_jsonb(x) order by x.importe desc), '[]'::jsonb) into fac from (
-    select vd.id_cliente, coalesce(nullif(c.fantasia, ''), c.razon) as cliente,
-           round(sum(vd.bultos), 1) as bultos, round(sum(vd.importe)) as importe
+  select coalesce(jsonb_agg(to_jsonb(x) order by x.fecha, x.importe desc), '[]'::jsonb) into fac from (
+    select vd.fecha, vd.id_cliente, coalesce(nullif(c.fantasia,''), c.razon) as cliente,
+           round(sum(vd.bultos),1) as bultos, round(sum(vd.importe)) as importe
     from ventas_dia vd left join clientes c on c.n = vd.id_cliente
-    where vd.id_vendedor = p_vendedor and vd.fecha = p_dia
-    group by vd.id_cliente, c.fantasia, c.razon) x;
+    where vd.id_vendedor = p_vendedor and vd.fecha between p_desde and p_hasta
+    group by vd.fecha, vd.id_cliente, c.fantasia, c.razon) x;
 
-  -- Ruta del día: clientes de las rutas que se visitan ese día de la semana (Chess: 2 = lunes … 7 = sábado)
   dsem := (extract(isodow from p_fecha)::int + 1)::text;
   select coalesce(jsonb_agg(to_jsonb(x) order by x.descripcion, x.dias_sin_comprar desc nulls first), '[]'::jsonb) into rut from (
-    select ru.descripcion, rc.id_cliente, coalesce(nullif(c.fantasia, ''), c.razon) as cliente,
-           (select max(vd.fecha) from ventas_dia vd where vd.id_cliente = rc.id_cliente) as ultima_compra,
-           (p_fecha - (select max(vd.fecha) from ventas_dia vd where vd.id_cliente = rc.id_cliente)) as dias_sin_comprar
+    with ult as (select vd.id_cliente, max(vd.fecha) as f from ventas_dia vd group by vd.id_cliente)
+    select ru.descripcion, rc.id_cliente, coalesce(nullif(c.fantasia,''), c.razon) as cliente,
+           u.f as ultima_compra, (p_fecha - u.f) as dias_sin_comprar
     from rutas ru
     join ruta_clientes rc on rc.id_sucursal = ru.id_sucursal and rc.id_fuerza = ru.id_fuerza and rc.id_modo = ru.id_modo and rc.id_ruta = ru.id_ruta
     left join clientes c on c.n = rc.id_cliente
-    where ru.id_vendedor = p_vendedor and not coalesce(ru.anulada, false)
-      and dsem = any (regexp_split_to_array(coalesce(ru.dias_visita, ''), '[,\s]+'))) x;
+    left join ult u on u.id_cliente = rc.id_cliente
+    where ru.id_vendedor = p_vendedor and not coalesce(ru.anulada,false)
+      and dsem = any (regexp_split_to_array(coalesce(ru.dias_visita,''), '[,\s]+'))) x;
 
-  -- Altas del período (por defecto 3 meses) y cuántas ya compraron
-  select jsonb_build_object(
-    'desde', (p_fecha - make_interval(months => p_meses))::date,
-    'altas', count(*),
+  select jsonb_build_object('desde', (p_fecha - make_interval(months => p_meses))::date, 'altas', count(*),
     'compraron', count(*) filter (where exists (select 1 from ventas_dia vd where vd.id_cliente = a.n and vd.id_vendedor = p_vendedor)),
     'detalle', coalesce(jsonb_agg(jsonb_build_object('cliente', a.nombre, 'alta', a.fecha_alta,
         'compro', exists (select 1 from ventas_dia vd where vd.id_cliente = a.n and vd.id_vendedor = p_vendedor)) order by a.fecha_alta desc), '[]'::jsonb))
   into alt from (
-    select c.n, coalesce(nullif(c.fantasia, ''), c.razon) as nombre, c.fecha_alta
-    from clientes c
+    select c.n, coalesce(nullif(c.fantasia,''), c.razon) as nombre, c.fecha_alta from clientes c
     where c.fecha_alta >= (p_fecha - make_interval(months => p_meses))::date
-      and c.n in (select rc.id_cliente from ruta_clientes rc join rutas ru
-                  on ru.id_sucursal = rc.id_sucursal and ru.id_fuerza = rc.id_fuerza and ru.id_modo = rc.id_modo and ru.id_ruta = rc.id_ruta
-                  where ru.id_vendedor = p_vendedor and not coalesce(ru.anulada, false))) a;
+      and c.n in (select rc.id_cliente from ruta_clientes rc join rutas ru on ru.id_sucursal = rc.id_sucursal and ru.id_fuerza = rc.id_fuerza and ru.id_modo = rc.id_modo and ru.id_ruta = rc.id_ruta
+                  where ru.id_vendedor = p_vendedor and not coalesce(ru.anulada,false))) a;
 
   return jsonb_build_object('pedidos', ped, 'facturado', fac, 'ruta', rut, 'altas', alt);
-end $$;
+end $f$;
+revoke execute on function _matinal_datos(integer, date, date, date, integer) from public, anon, authenticated;
 
-revoke execute on function matinal_datos(integer, date, date, integer) from public, anon;
-grant  execute on function matinal_datos(integer, date, date, integer) to authenticated;
+create or replace function matinal_general(p_desde date, p_hasta date, p_fecha date, p_meses integer default 3)
+returns jsonb language plpgsql stable security definer set search_path = public as $f$
+declare r jsonb;
+begin
+  if not es_vendedor() then raise exception 'Ingresa con tu usuario'; end if;
+  select coalesce(jsonb_agg(jsonb_build_object('id', v.id, 'nombre', v.nombre_mostrar) || _matinal_datos(v.id, p_desde, p_hasta, p_fecha, p_meses) order by v.orden), '[]'::jsonb)
+  into r from vendedores_config v where v.en_tablero and v.nombre_mostrar !~* '^supervisor';
+  return r;
+end $f$;
+revoke execute on function matinal_general(date, date, date, integer) from public, anon;
+grant execute on function matinal_general(date, date, date, integer) to authenticated;

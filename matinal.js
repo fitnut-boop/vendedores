@@ -176,6 +176,11 @@ function matArchivosBox(tema) {
       if (up.error) { alert(up.error.message); continue; }
       const { data, error } = await sb.from('matinal_archivos').insert({ matinal_id: mat.actual.id, tema, nombre: f.name, ruta, mime: f.type }).select().single();
       if (!error) mat.archivos.push(data);
+      if (tema === 'bees' && typeof beesProcesar === 'function') {
+        const msg = el('div', 'mat-bees-msg', 'Leyendo ' + f.name + '…'); caja.append(msg);
+        try { msg.textContent = await beesProcesar(f, mat.actual.fecha.slice(0, 7)); msg.classList.add('ok'); }
+        catch (e) { msg.textContent = '⚠ ' + f.name + ': ' + e.message; msg.classList.add('mal'); }
+      }
     }
     inp.value = ''; pintar();
   });
@@ -273,7 +278,9 @@ async function matReunion() {
   });
   if (esJefe) {
     const bees = mat.archivos.filter(a => a.tema === 'bees');
-    if (bees.length) { const c = el('section', 'mat-slide'); c.append(el('div', 'mat-slide-cab', ''), matArchivosLinks(bees)); c.firstChild.append(el('h3', null, 'Archivos de Bees')); caja.append(c); }
+    if (bees.length) {
+      const c = el('section', 'mat-slide'); c.append(el('div', 'mat-slide-cab', ''), await beesPanel(m.fecha.slice(0, 7), { ultimo: true }), matArchivosLinks(bees)); c.firstChild.append(el('h3', null, 'Bees: cómo venimos')); caja.append(c);
+    }
     caja.append(matPendientes());
     if (m.estado === 'activa') { const f = el('section', 'mat-cerrar-caja'); f.append(el('p', null, 'Cuando terminen la reunión, cerrala para guardar todo y recibir los pendientes por mail.'), matBotonCerrar(m, true)); caja.append(f); }
   }

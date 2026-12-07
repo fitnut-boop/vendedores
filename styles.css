@@ -1497,3 +1497,10 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .uno-perd-d.c{background:#fef3c7;color:#92400e}.uno-perd-d.m{background:#ffedd5;color:#c2410c}.uno-perd-d.g{background:#fee2e2;color:#b91c1c}
 .mat-falta{outline:2px solid #dc2626;border-radius:14px}
 .mat-form label[hidden]{display:none}
+
+/* Bees */
+.mat-bees-msg{margin-top:8px;font-size:13px;padding:8px 12px;border-radius:10px;background:#f1f5f9}
+.mat-bees-msg.ok{background:#dcfce7;color:#166534}.mat-bees-msg.mal{background:#fee2e2;color:#991b1b}
+.bees-panel{display:flex;flex-direction:column;gap:12px}
+.bees-hor{border:1px solid var(--line);border-radius:12px;padding:10px 14px;background:#fff}
+.bees-hor summary{cursor:pointer;font-weight:700}

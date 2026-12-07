@@ -335,19 +335,11 @@ function renderBarrasCcc() {
   $('#notaCcc').textContent = base ? `Real ÷ objetivo (${nf0.format(base[0])}% del padrón activo${otros.length ? '; ' + otros.join('; ') : ''}) · la línea marca el 100%` : 'Real ÷ objetivo · la línea marca el 100%';
 }
 
-/* ---------- Bees (boceto con datos de ejemplo) ---------- */
-function renderBees() {
-  const nombres = (resDatos?.filas.length ? resDatos.filas.map(f => f.nombre) : ['Javier', 'Virginia', 'Andrés', 'Germán', 'Brenda', 'Gabriela', 'Tomás']).filter(n => n !== 'Supervisor');
-  const ejemplo = [82, 64, 91, 55, 78, 70, 47], objetivo = 80;
-  const filas = nombres.map((n, i) => ({ n, p: ejemplo[i % ejemplo.length] }));
-  const prom = filas.reduce((s, f) => s + f.p, 0) / filas.length;
-  $('#beesCards').replaceChildren(
-    tarjeta('Pedidos cargados por Bees', `${nf0.format(prom)}%`, prom / objetivo * 100, [`Objetivo ${objetivo}% de los pedidos`, 'Dato de ejemplo']),
-    tarjeta('Clientes que piden por Bees', '412', 412 / 520 * 100, ['De 520 clientes activos', 'Dato de ejemplo']),
-    tarjeta('Pedidos del mes en Bees', '1.830', null, ['De 2.580 pedidos totales', 'Dato de ejemplo'], 'sin-medidor')
-  );
-  const cont = $('#beesBarras'); cont.replaceChildren();
-  for (const f of filas.sort((a, b) => b.p - a.p)) cont.append(filaBarra(f.n, f.p / objetivo * 100, `${f.p}%`, `${f.p}% de sus pedidos cargados por Bees (objetivo ${objetivo}%) · dato de ejemplo`));
+/* ---------- Bees (datos que sube Mati desde la matinal) ---------- */
+async function renderBees() {
+  const cont = $('#vistaBees'); cont.replaceChildren(el('p', 'hint', 'Cargando Bees…'));
+  const p = await beesPanel(iso(mesRes).slice(0, 7), { ultimo: true });
+  cont.replaceChildren(p);
 }
 
 /* ---------- Eventos ---------- */

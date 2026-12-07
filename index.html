@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0a1a3f">
 <title>App Vendedores</title>
-<link rel="stylesheet" href="styles.css?v=202612074000">
+<link rel="stylesheet" href="styles.css?v=202612074100">
 </head>
 <body>
 <header class="top">
@@ -121,7 +121,7 @@
     <div class="subtabs" role="tablist" aria-label="Vista del resumen">
       <button type="button" data-v="res" class="on">Resumen</button>
       <button type="button" data-v="cat">Categorías</button>
-      <button type="button" data-v="bees">Bees <small>boceto</small></button>
+      <button type="button" data-v="bees">Bees</button>
     </div>
   </section>
 
@@ -168,14 +168,7 @@
     <p id="catNota" class="hint"></p>
   </div>
 
-  <div id="vistaBees" hidden>
-    <div class="aviso-boceto"><b>Boceto con datos de ejemplo.</b> Así se va a ver Bees cuando tengamos la información. Los números de acá no son reales.</div>
-    <section class="kcards" id="beesCards"></section>
-    <section class="panel">
-      <div class="panel-cab"><div><h3>Pedidos cargados por Bees</h3><small>% de los pedidos de cada vendedor cargados en Bees · la línea marca el objetivo</small></div></div>
-      <div id="beesBarras" class="tbarras"></div>
-    </section>
-  </div>
+  <div id="vistaBees" hidden></div>
   <!-- Solo supervisor/jefes (Reconocimientos) y Brenda + supervisor/jefes (su métrica): al final del Resumen -->
   <section class="res-extra" id="resExtra">
     <details class="res-det" id="detRec" hidden>
@@ -482,7 +475,7 @@
 <script src="config.js?v=202612073400"></script>
 <script src="app.js?v=202612073400"></script>
 <script src="gestion.js?v=202612073400"></script>
-<script src="tablero.js?v=202612074000"></script>
+<script src="tablero.js?v=202612074100"></script>
 <script src="reconocimientos.js?v=202612073400"></script>
 <script src="concursos.js?v=202612073400"></script>
 <script src="lista.js?v=202612073400"></script>
@@ -494,7 +487,8 @@
 <script src="carpeta.js?v=202612073400"></script>
 <script src="escliente.js?v=202612073400"></script>
 <script src="pdv.js?v=202612073400"></script>
-<script src="matinal.js?v=202612074000"></script>
-<script src="unoauno.js?v=202612074000"></script>
+<script src="matinal.js?v=202612074100"></script>
+<script src="unoauno.js?v=202612074100"></script>
+<script src="bees.js?v=202612074100"></script>
 </body>
 </html>

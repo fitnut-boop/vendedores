@@ -397,15 +397,12 @@ function matResumenDia(caja, datos, per) {
   const dosCol = el('div', 'mat-res-cols');
   dosCol.append(matPanel('Kg pedidos por vendedor', null, matColumnas([...filas].sort((a, b) => b.kg - a.kg).map(f => ({ et: f.nombre, vals: [Math.round(f.kg)] })), ['#14306f'])));
   const org = {}; for (const f of filas) for (const k in f.origen) org[k] = (org[k] || 0) + f.origen[k];
-  dosCol.append(matPanel('¿Por dónde se cargaron los pedidos?', 'Bees, Vendo u oficina.', matTorta(Object.keys(org).sort().map(k => ({ et: k, v: org[k], color: MAT_ORIGEN_COL[k] || '#cbd5e1' })))));
+  dosCol.append(matPanel('¿Por dónde se cargaron los pedidos?', 'Bees o Vendo.', matTorta(Object.keys(org).sort().map(k => ({ et: k, v: org[k], color: MAT_ORIGEN_COL[k] || '#cbd5e1' })))));
   caja.append(dosCol);
   const conE = filas.filter(f => f.efi != null), rank = [...conE].sort((a, b) => b.efi - a.efi), top = el('div', 'panel mat-gpanel');
   top.append(el('h4', null, '🏆 Top 3 en eficiencia de visita'), el('small', 'hint', 'Clientes activos de la ruta del día que hicieron pedido ÷ clientes activos (según Chess).'));
   rank.slice(0, 3).forEach((f, i) => { const r = el('div', 'mat-top'), barra = el('div', 'mat-top-b'), rel = el('i'); rel.style.width = Math.min(100, f.efi) + '%'; barra.append(rel); r.append(el('b', null, `${i + 1}. ${f.nombre}`), barra, el('span', null, `${nf0.format(f.efi)}%`), el('small', null, `${f.con} con pedido / ${f.act} activos`)); top.append(r); });
   caja.append(top);
-  const ef = el('div', 'panel mat-gpanel'); ef.append(el('h4', null, 'Eficiencia de visita por vendedor'), el('small', 'hint', 'Verde desde 25%, amarillo desde 15%.'));
-  for (const f of rank) { const r = el('div', 'mat-top'), barra = el('div', 'mat-top-b'), rel = el('i'); rel.style.width = Math.min(100, f.efi) + '%'; rel.className = f.efi >= 25 ? 'ok' : f.efi >= 15 ? 'med' : 'mal'; barra.append(rel); r.append(el('b', null, f.nombre), barra, el('span', null, nf0.format(f.efi) + '%'), el('small', null, `${f.con} con pedido / ${f.act} activos`)); ef.append(r); }
-  if (conE.length) caja.append(ef);
 }
 function matCuerpo(body, t, e, datos, per, miId, av, extra) {
   if (t.k === 'avance') { if (matEsPrimera(mat.actual)) body.append(el('p', 'hint', 'Primera reunión del mes: se muestra el cierre del mes anterior.')); matAvance(body, av); return; }
@@ -417,7 +414,7 @@ function matCuerpo(body, t, e, datos, per, miId, av, extra) {
     const multi = per.desde !== per.hasta;
     matPorVendedor(body, datos, t.k, miId, v => `${v.pedidos.length} pedidos · ${nf0.format(matSuma(v.pedidos, 'kg'))} kg`, (c, v) => {
       if (!v.pedidos.length) { c.append(el('p', 'hint', 'Sin pedidos en el período.')); return; }
-      const org = { BEES: 'est-parc', Vendo: 'est-hoy', Oficina: 'est-pend' }, enDia = v.pedidos.filter(x => x.corresponde).length;
+      const org = { BEES: 'est-parc', Vendo: 'est-hoy' }, enDia = v.pedidos.filter(x => x.corresponde).length;
       const cnt = k => v.pedidos.filter(x => x.origen === k).length;
       const filasT = v.pedidos.map(x => { const e = matEstadoLog(x.estado_log, x.detalle_log), h = matHora(x.cargado); return [...(multi ? [matDiaCorto(x.fecha_pedido)] : []), x.id_cliente, x.cliente || '', x.origen ? { t: x.origen, c: 'mat-est2 ' + (org[x.origen] || 'est-pend') } : '—', x.hora || '—', nf1.format(Number(x.kg) || 0),
         x.corresponde ? { t: 'SÍ', c: 'mat-si' } : { t: 'NO' + (x.ruta_dias ? ` (ruta ${x.ruta_dias.split(',').join('/')})` : ' (sin ruta ese día)'), c: 'mat-no' },
@@ -425,7 +422,7 @@ function matCuerpo(body, t, e, datos, per, miId, av, extra) {
       const tot = c0 => ({ t: c0, c: 'mat-tot' });
       filasT.push([...(multi ? [tot('')] : []), tot('TOTAL'), tot(`${v.pedidos.length} pedidos`), tot(''), tot(''), tot(nf1.format(matSuma(v.pedidos, 'kg'))), tot(`${enDia} de ${v.pedidos.length} en su día`), tot(''), tot('')]);
       c.append(matTabla([...(multi ? ['Día'] : []), 'N° cliente', 'Razón social', 'Origen', 'Hora', 'Kg', '¿Corresponde el día?', 'Pago', 'Estado (según logística)'], filasT, true));
-      c.append(el('small', 'hint', `BEES ${cnt('BEES')} · Vendo ${cnt('Vendo')} · Oficina ${cnt('Oficina')}`));
+      c.append(el('small', 'hint', `BEES ${cnt('BEES')} · Vendo ${cnt('Vendo')}`));
     });
   } else if (t.k === 'entregas') {
     body.append(el('p', 'mat-lead', `Qué pasó con los pedidos ${matEtiquetaPeriodo(per)}`));

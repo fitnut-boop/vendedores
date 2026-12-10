@@ -27,7 +27,7 @@ function sincronizarLogistica() {
 
   const filas = j.pedidos.map(p => ({ pedido: p.pedido || '', dia: p.dia, cod: p.cod || '', cliente: p.cliente || '', vendedor: p.vendedor || '', transportista: p.transportista || '',
     factura: p.factura || '', importe: p.importe, pago: p.pago || '', estado: p.estado || '', detalle: p.detalle || '', cargado: p.cargado || null,
-    tarde: !!(p.horario && p.horario.tarde), nc: Number(p.nc) || 0 }));
+    tarde: !!(p.horario && p.horario.tarde), nc: Number(p.nc) || 0, raw: p }));
   const g = UrlFetchApp.fetch(SUPABASE_URL + '/rest/v1/rpc/logistica_importar', { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
     headers: { apikey: clave, Authorization: 'Bearer ' + clave }, payload: JSON.stringify({ token: token, filas: filas, p_desde: desde, p_hasta: hasta }) });
   if (g.getResponseCode() >= 300) throw new Error('logistica_importar: ' + g.getContentText());

@@ -73,10 +73,11 @@ function beesProcVisitas(rows) {
   const cuenta = {}; for (const r of filas) cuenta[r.fecha.slice(0, 7)] = (cuenta[r.fecha.slice(0, 7)] || 0) + 1;
   const mes = Object.keys(cuenta).sort((a, b) => cuenta[b] - cuenta[a])[0];
   filas = filas.filter(r => r.fecha.slice(0, 7) === mes);
-  const V = {}, H = {};
+  const V = {}, H = {}, DIAS = {};
   for (const r of filas) {
     const k = r.id != null ? String(r.id) : r.rep, v = V[k] || (V[k] = { id: r.id, rep: r.rep, plan: 0, gps2: 0, vis: 0, jus: 0, nov: 0, tt: 0, tef: 0, tfi: 0 });
     v.plan++; if (r.gps2) v.gps2++;
+    { const dd = DIAS[r.fecha] || (DIAS[r.fecha] = {}), kk = r.id != null ? String(r.id) : r.rep, x = dd[kk] || (dd[kk] = { plan: 0, vis: 0, jus: 0 }); x.plan++; if (r.estado.startsWith('visitado')) x.vis++; else if (r.estado.startsWith('justificado')) x.jus++; }
     if (r.estado.startsWith('visitado')) v.vis++; else if (r.estado.startsWith('justificado')) v.jus++; else if (r.estado.startsWith('no visitado')) v.nov++;
     v.tt += r.tt; v.tef += r.tt * (r.ef > 1 ? r.ef / 100 : r.ef); v.tfi += r.tt * (r.fi > 1 ? r.fi / 100 : r.fi);
     if (r.ini != null) { const d = (H[k] || (H[k] = { id: r.id, rep: r.rep, dias: {} })).dias; const x = d[r.fecha] || (d[r.fecha] = { ini: r.ini, fin: r.fin != null ? r.fin : r.ini }); x.ini = Math.min(x.ini, r.ini); if (r.fin != null) x.fin = Math.max(x.fin, r.fin); }
@@ -86,7 +87,7 @@ function beesProcVisitas(rows) {
     return { id: h.id, rep: h.rep, dias: dias.length, tarde: tarde.length, minTarde: tarde.length ? Math.round(tarde.reduce((s, [, x]) => s + (x.ini - 34200) / 60, 0) / tarde.length) : 0,
       temprano: temp.length, minTemp: temp.length ? Math.round(temp.reduce((s, [, x]) => s + (50400 - x.fin) / 60, 0) / temp.length) : 0 };
   });
-  return { mes, visitas: { v: Object.values(V), filas: filas.length, hasta: filas.map(r => r.fecha).sort().pop(), descartado }, horario };
+  return { mes, visitas: { v: Object.values(V), dias: DIAS, filas: filas.length, hasta: filas.map(r => r.fecha).sort().pop(), descartado }, horario };
 }
 function beesProcGps(rows) {
   const por = {}; let mes = null;

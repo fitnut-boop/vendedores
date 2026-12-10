@@ -370,13 +370,45 @@ function matEstadoLog(estado, detalle) {
   const mot = detalle ? ' · ' + detalle : '';
   return { entregado: ['Entregado', 'est-ok'], salio: ['En reparto', 'est-hoy'], cargado: ['Pedido cargado', 'est-pend'], parcial: ['Rechazo parcial' + mot, 'est-parc'], total: ['Rechazo total' + mot, 'est-mal'], noSalio: ['No salió', 'est-mal'] }[estado] || null;
 }
+/* Resumen gráfico del día anterior, antes del detalle por vendedor */
+async function matResumenDia(caja, datos, per) {
+  const dias = []; for (let d = new Date(per.desde + 'T12:00:00'); iso(d) <= per.hasta; d.setDate(d.getDate() + 1)) dias.push(iso(d));
+  let bees = null;
+  try { const r = await sb.from('bees_datos').select('datos').eq('mes', per.hasta.slice(0, 7)).maybeSingle(); bees = r.data && r.data.datos && r.data.datos.visitas && r.data.datos.visitas.dias || null; } catch (e) { /* sin Bees */ }
+  const filas = datos.map(v => {
+    const cli = new Set(v.pedidos.map(p => p.id_cliente)).size;
+    let visit = 0, hay = false;
+    if (bees) for (const f of dias) { const x = bees[f] && bees[f][String(v.id)]; if (x) { hay = true; visit += x.vis; } }
+    return { nombre: v.nombre, ped: v.pedidos.length, cli, bultos: Math.round(matSuma(v.pedidos, 'bultos')), visit: hay ? visit : null, efi: hay && visit > 0 ? cli / visit * 100 : null };
+  });
+  const T = k => filas.reduce((s, f) => s + (f[k] || 0), 0), conV = filas.filter(f => f.visit != null);
+  const visT = conV.reduce((s, f) => s + f.visit, 0), cliV = conV.reduce((s, f) => s + f.cli, 0), efiT = visT > 0 ? cliV / visT * 100 : null;
+  caja.append(matChips([['Pedidos cargados', nf0.format(T('ped'))], ['Clientes con pedido', nf0.format(T('cli'))], ['Bultos', nf0.format(T('bultos'))], ['Eficiencia de venta', efiT == null ? '—' : nf0.format(efiT) + '%']]));
+  const dosCol = el('div', 'mat-res-cols');
+  dosCol.append(matPanel('Pedidos cargados por vendedor', null, matColumnas([...filas].sort((a, b) => b.ped - a.ped).map(f => ({ et: f.nombre, vals: [f.ped] })), ['#14306f'])));
+  const rank = [...conV].filter(f => f.efi != null).sort((a, b) => b.efi - a.efi).slice(0, 3);
+  const top = el('div', 'panel mat-gpanel'); top.append(el('h4', null, '🏆 Top 3 en eficiencia'));
+  if (!rank.length) top.append(el('small', 'hint', bees ? 'Bees todavía no cargó las visitas de ese día (tarda ~3 días). Cuando estén, acá aparece el top.' : 'Para ver la eficiencia hay que subir el archivo "Visitas por PDV" de Bees.'));
+  else {
+    top.append(el('small', 'hint', 'Clientes con pedido ÷ clientes visitados.'));
+    rank.forEach((f, i) => { const r = el('div', 'mat-top'); const barra = el('div', 'mat-top-b'), rel = el('i'); rel.style.width = Math.min(100, f.efi) + '%'; barra.append(rel);
+      r.append(el('b', null, `${i + 1}. ${f.nombre}`), barra, el('span', null, `${nf0.format(f.efi)}%`), el('small', null, `${f.cli} con pedido / ${f.visit} visitados`)); top.append(r); });
+  }
+  dosCol.append(top); caja.append(dosCol);
+  if (conV.length) {
+    const ef = el('div', 'panel mat-gpanel'); ef.append(el('h4', null, 'Eficiencia de venta por vendedor'), el('small', 'hint', 'Clientes con pedido ÷ clientes visitados. Verde desde 60%, amarillo desde 35%.'));
+    for (const f of [...conV].sort((a, b) => (b.efi || 0) - (a.efi || 0))) { const r = el('div', 'mat-top'); const barra = el('div', 'mat-top-b'), rel = el('i'); rel.style.width = Math.min(100, f.efi || 0) + '%'; rel.className = f.efi >= 60 ? 'ok' : f.efi >= 35 ? 'med' : 'mal'; barra.append(rel);
+      r.append(el('b', null, f.nombre), barra, el('span', null, f.efi == null ? '—' : nf0.format(f.efi) + '%'), el('small', null, `${f.cli} con pedido / ${f.visit} visitados`)); ef.append(r); }
+    caja.append(ef);
+  }
+}
 function matCuerpo(body, t, e, datos, per, miId, av, extra) {
   if (t.k === 'avance') { if (matEsPrimera(mat.actual)) body.append(el('p', 'hint', 'Primera reunión del mes: se muestra el cierre del mes anterior.')); matAvance(body, av); return; }
   if (t.k === 'reconocimientos') { matReconocimientos(body, av, e); return; }
   if (t.k === 'pedidos') {
     const todos = datos.flatMap(v => v.pedidos);
     body.append(el('p', 'mat-lead', `Pedidos cargados ${matEtiquetaPeriodo(per)}, todavía sin facturar`));
-    body.append(matChips([['Pedidos', todos.length], ['Bultos', Math.round(matSuma(todos, 'bultos'))]]));
+    const resumen = el('div', 'mat-resumen'); body.append(resumen); matResumenDia(resumen, datos, per);
     const multi = per.desde !== per.hasta;
     matPorVendedor(body, datos, t.k, miId, v => `${v.pedidos.length} pedidos · ${Math.round(matSuma(v.pedidos, 'bultos'))} bultos`, (c, v) => {
       if (!v.pedidos.length) c.append(el('p', 'hint', 'Sin pedidos en el período.'));

@@ -759,6 +759,7 @@ function irA(clave) {
   document.querySelectorAll('#tabs button[data-tab]').forEach(x => { x.classList.toggle('on', x.dataset.tab === clave); x.toggleAttribute('aria-current', x.dataset.tab === clave); });
   document.querySelectorAll('main[id^="tab-"]').forEach(m => { m.hidden = m.id !== 'tab-' + clave; });
   scrollTo(0, 0);
+  try { sessionStorage.setItem('tabActual', clave); } catch (e) {}
   document.dispatchEvent(new CustomEvent('tabcambio', { detail: clave }));
 }
 document.querySelectorAll('#tabs button[data-tab]').forEach(b => b.addEventListener('click', () => {
@@ -870,7 +871,10 @@ $('#fCuentas').addEventListener('change', e => onFile(e.target, (rows_, f) => {
 /* ================= inicio ================= */
 (async () => {
   await initAuth();
-  irA(innerWidth >= 1024 ? 'res' : 'cot');   // en la compu abre el resumen; en el celular, el cotizador
+  // Al refrescar vuelve a la solapa donde estabas (si tiene acceso); si no, en la compu abre el resumen y en el celular el cotizador
+  let guardada = null; try { guardada = sessionStorage.getItem('tabActual'); } catch (e) {}
+  const btnG = guardada && document.querySelector(`#tabs button[data-tab="${guardada}"]`);
+  irA(btnG && !btnG.hidden && !btnG.classList.contains('bloqueada') ? guardada : (innerWidth >= 1024 ? 'res' : 'cot'));
   await loadData();
   restore();
   cargarStock(); setInterval(cargarStock, 5 * 60 * 1000);

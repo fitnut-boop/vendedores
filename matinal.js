@@ -37,6 +37,7 @@ async function cargarMatinal() {
   mat.uno = (m.data || []).filter(x => x.tipo === 'uno_a_uno'); mat.lista = (m.data || []).filter(x => x.tipo !== 'uno_a_uno'); mat.vendedores = (v.data || []).filter(x => !/supervisor/i.test(x.nombre_mostrar));
   if (!mat.vend) mat.vend = esJefe ? (mat.vendedores[0]?.id ?? null) : perfilActual.idVendedor;
   const todas = [...mat.lista, ...mat.uno];
+  if (!mat.actual) { let g = null; try { g = sessionStorage.getItem('matActual'); } catch (e) {} mat.actual = todas.find(x => x.id === g) || null; if (mat.actual && mat.actual.estado === 'borrador') mat.editando = true; }
   if (!mat.actual || !todas.find(x => x.id === mat.actual.id)) mat.actual = mat.lista.find(x => x.estado === 'activa') || (esJefe ? null : mat.lista[0]) || null;
   else mat.actual = todas.find(x => x.id === mat.actual.id);
   await matRender();
@@ -44,6 +45,7 @@ async function cargarMatinal() {
 
 async function matRender() {
   const cont = $('#matCont'); cont.replaceChildren();
+  try { if (mat.actual) sessionStorage.setItem('matActual', mat.actual.id); } catch (e) {}
   if (esJefe) cont.append(matPanelJefe());
   if (!mat.actual) { if (!esJefe) cont.append(el('p', 'hint', 'Todavía no hay una matinal activa. Cuando se autorice la vas a ver acá.')); return; }
   if (mat.actual.tipo === 'uno_a_uno') { cont.append(esJefe ? await matUnoReunion() : el('p', 'hint', 'Esta reunión es privada.')); return; }

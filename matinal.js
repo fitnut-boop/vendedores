@@ -391,7 +391,7 @@ function matCuerpo(body, t, e, datos, per, miId, av, extra) {
       else if (x.estado === 'total') r = ['Rechazo total' + mot, 'est-mal', 0, 'rt'];
       else if (x.estado === 'noSalio') r = ['No salió (no se facturó)', 'est-mal', 0, 'ns'];
       else r = [x.estado || 'Sin dato', 'est-pend', 4, 'otro'];
-      return { dia: x.dia, cliente: x.cliente, imp: x.importe, est: r[0], c: r[1], o: r[2], g: r[3] };
+      return { dia: x.dia, cliente: x.cliente, imp: x.importe, pago: x.pago || '', est: r[0], c: r[1], o: r[2], g: r[3] };
     }).sort((a, b) => a.o - b.o || b.imp - a.imp);
     const estados = v => real ? estadosL(v) : [
       // reuniones guardadas antes del cambio: sin estado por pedido, se agrega lo facturado del período
@@ -414,7 +414,7 @@ function matCuerpo(body, t, e, datos, per, miId, av, extra) {
     matPorVendedor(body, datos, t.k, miId, v => { const l = estados(v); return real ? `${l.filter(x => x.c === 'est-ok' || x.c === 'est-okt').length} entregados · ${l.filter(x => x.c === 'est-mal' || x.c === 'est-parc').length} con problemas · ${l.length} en total` : `${l.filter(x => x.c === 'est-ok').length} facturados · ${l.filter(x => x.c === 'est-mal').length} con entrega vencida`; }, (c, v) => {
       const l = estados(v);
       if (!l.length) c.append(el('p', 'hint', 'Sin pedidos ni facturación en el período.'));
-      else c.append(matTabla([...(multi ? ['Día'] : []), 'Cliente', 'Estado', 'Importe'], l.map(x => [...(multi ? [matDiaCorto(x.dia)] : []), x.cliente, { t: x.est, c: 'mat-est2 ' + x.c }, matPlata(x.imp)])));
+      else c.append(matTabla([...(multi ? ['Día'] : []), 'Cliente', 'Estado', 'Importe', ...(real ? ['Pago'] : [])], l.map(x => [...(multi ? [matDiaCorto(x.dia)] : []), x.cliente, { t: x.est, c: 'mat-est2 ' + x.c }, matPlata(x.imp), ...(real ? [x.pago ? { t: x.pago, c: 'mat-est2 ' + (/contado/i.test(x.pago) ? 'est-ok' : 'est-parc') } : '—'] : [])])));
     });
   } else if (t.k === 'ruta') {
     body.append(el('p', 'mat-lead', `Ruta de hoy, ${matFecha(mat.actual.fecha)}`));

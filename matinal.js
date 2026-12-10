@@ -365,41 +365,47 @@ function matPorVendedor(body, datos, tema, miId, resumen, contenido) {
   body.append(lista);
 }
 
+const matPagoCls = p => (/contado|efectivo/i.test(p) ? 'est-ok' : /transf/i.test(p) ? 'est-hoy' : 'est-parc');
 function matEstadoLog(estado, detalle) {
   const mot = detalle ? ' · ' + detalle : '';
   return { entregado: ['Entregado', 'est-ok'], salio: ['En reparto', 'est-hoy'], cargado: ['Pedido cargado', 'est-pend'], parcial: ['Rechazo parcial' + mot, 'est-parc'], total: ['Rechazo total' + mot, 'est-mal'], noSalio: ['No salió', 'est-mal'] }[estado] || null;
 }
-/* Resumen gráfico del día anterior, antes del detalle por vendedor */
-async function matResumenDia(caja, datos, per) {
-  const dias = []; for (let d = new Date(per.desde + 'T12:00:00'); iso(d) <= per.hasta; d.setDate(d.getDate() + 1)) dias.push(iso(d));
-  let bees = null;
-  try { const r = await sb.from('bees_datos').select('datos').eq('mes', per.hasta.slice(0, 7)).maybeSingle(); bees = r.data && r.data.datos && r.data.datos.visitas && r.data.datos.visitas.dias || null; } catch (e) { /* sin Bees */ }
+/* Resumen del día anterior, antes del detalle por vendedor. La eficiencia sale de Chess: clientes activos de las rutas del día vs. los que hicieron pedido */
+const MAT_ORIGEN_COL = { BEES: '#f59e0b', Vendo: '#14306f', Oficina: '#94a3b8' };
+function matTorta(items) {
+  const tot = items.reduce((s, i) => s + i.v, 0), box = el('div', 'mat-torta');
+  if (!tot) { box.append(el('small', 'hint', 'Sin pedidos.')); return box; }
+  const R = 60, C = 2 * Math.PI * R, ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'); svg.setAttribute('viewBox', '0 0 160 160'); svg.setAttribute('class', 'mat-torta-svg');
+  let off = 0;
+  for (const i of items.filter(x => x.v > 0)) { const c = document.createElementNS(ns, 'circle'), len = i.v / tot * C; c.setAttribute('cx', 80); c.setAttribute('cy', 80); c.setAttribute('r', R); c.setAttribute('fill', 'none'); c.setAttribute('stroke', i.color); c.setAttribute('stroke-width', 34); c.setAttribute('stroke-dasharray', `${len} ${C - len}`); c.setAttribute('stroke-dashoffset', -off); c.setAttribute('transform', 'rotate(-90 80 80)'); svg.append(c); off += len; }
+  const leg = el('div', 'mat-torta-leg');
+  for (const i of items) { const f = el('div'); const p = el('i'); p.style.background = i.color; f.append(p, el('span', null, `${i.et}: ${i.v} (${nf0.format(i.v / tot * 100)}%)`)); leg.append(f); }
+  box.append(svg, leg); return box;
+}
+function matResumenDia(caja, datos, per) {
   const filas = datos.map(v => {
-    const cli = new Set(v.pedidos.map(p => p.id_cliente)).size;
-    let visit = 0, hay = false;
-    if (bees) for (const f of dias) { const x = bees[f] && bees[f][String(v.id)]; if (x) { hay = true; visit += x.vis; } }
-    return { nombre: v.nombre, ped: v.pedidos.length, cli, bultos: Math.round(matSuma(v.pedidos, 'bultos')), visit: hay ? visit : null, efi: hay && visit > 0 ? cli / visit * 100 : null };
+    const e = v.efi || {}, act = Number(e.activos) || 0, con = Number(e.con_pedido) || 0;
+    return { id: v.id, nombre: v.nombre, ped: v.pedidos.length, cli: new Set(v.pedidos.map(p => p.id_cliente)).size, kg: matSuma(v.pedidos, 'kg'), act, con, efi: act > 0 ? con / act * 100 : null, pos: e.posicion, de: e.de, origen: v.pedidos.reduce((o, p) => { const k = p.origen || 'Sin dato'; o[k] = (o[k] || 0) + 1; return o; }, {}) };
   });
-  const T = k => filas.reduce((s, f) => s + (f[k] || 0), 0), conV = filas.filter(f => f.visit != null);
-  const visT = conV.reduce((s, f) => s + f.visit, 0), cliV = conV.reduce((s, f) => s + f.cli, 0), efiT = visT > 0 ? cliV / visT * 100 : null;
-  caja.append(matChips([['Pedidos cargados', nf0.format(T('ped'))], ['Clientes con pedido', nf0.format(T('cli'))], ['Bultos', nf0.format(T('bultos'))], ['Eficiencia de venta', efiT == null ? '—' : nf0.format(efiT) + '%']]));
+  const T = k => filas.reduce((s, f) => s + (f[k] || 0), 0), act = T('act'), efiT = act > 0 ? T('con') / act * 100 : null;
+  caja.append(matChips([['Pedidos cargados', nf0.format(T('ped'))], ['Clientes con pedido', nf0.format(T('con'))], ['Kg pedidos', nf0.format(T('kg'))], ['Eficiencia de visita', efiT == null ? '—' : nf0.format(efiT) + '%']]));
+  if (!esJefe) {
+    const f = filas[0]; if (!f) return;
+    const p = el('p', 'mat-lead'); p.textContent = f.efi == null ? 'No hay clientes activos en tus rutas de ese día.' : `Tu eficiencia de visita: ${nf0.format(f.efi)}% (${f.con} de ${f.act} clientes activos de tu ruta). ${f.pos ? `Estás en el puesto ${f.pos} de ${f.de}.` : ''}`;
+    caja.append(p); return;
+  }
   const dosCol = el('div', 'mat-res-cols');
-  dosCol.append(matPanel('Pedidos cargados por vendedor', null, matColumnas([...filas].sort((a, b) => b.ped - a.ped).map(f => ({ et: f.nombre, vals: [f.ped] })), ['#14306f'])));
-  const rank = [...conV].filter(f => f.efi != null).sort((a, b) => b.efi - a.efi).slice(0, 3);
-  const top = el('div', 'panel mat-gpanel'); top.append(el('h4', null, '🏆 Top 3 en eficiencia'));
-  if (!rank.length) top.append(el('small', 'hint', bees ? 'Bees todavía no cargó las visitas de ese día (tarda ~3 días). Cuando estén, acá aparece el top.' : 'Para ver la eficiencia hay que subir el archivo "Visitas por PDV" de Bees.'));
-  else {
-    top.append(el('small', 'hint', 'Clientes con pedido ÷ clientes visitados.'));
-    rank.forEach((f, i) => { const r = el('div', 'mat-top'); const barra = el('div', 'mat-top-b'), rel = el('i'); rel.style.width = Math.min(100, f.efi) + '%'; barra.append(rel);
-      r.append(el('b', null, `${i + 1}. ${f.nombre}`), barra, el('span', null, `${nf0.format(f.efi)}%`), el('small', null, `${f.cli} con pedido / ${f.visit} visitados`)); top.append(r); });
-  }
-  dosCol.append(top); caja.append(dosCol);
-  if (conV.length) {
-    const ef = el('div', 'panel mat-gpanel'); ef.append(el('h4', null, 'Eficiencia de venta por vendedor'), el('small', 'hint', 'Clientes con pedido ÷ clientes visitados. Verde desde 60%, amarillo desde 35%.'));
-    for (const f of [...conV].sort((a, b) => (b.efi || 0) - (a.efi || 0))) { const r = el('div', 'mat-top'); const barra = el('div', 'mat-top-b'), rel = el('i'); rel.style.width = Math.min(100, f.efi || 0) + '%'; rel.className = f.efi >= 60 ? 'ok' : f.efi >= 35 ? 'med' : 'mal'; barra.append(rel);
-      r.append(el('b', null, f.nombre), barra, el('span', null, f.efi == null ? '—' : nf0.format(f.efi) + '%'), el('small', null, `${f.cli} con pedido / ${f.visit} visitados`)); ef.append(r); }
-    caja.append(ef);
-  }
+  dosCol.append(matPanel('Kg pedidos por vendedor', null, matColumnas([...filas].sort((a, b) => b.kg - a.kg).map(f => ({ et: f.nombre, vals: [Math.round(f.kg)] })), ['#14306f'])));
+  const org = {}; for (const f of filas) for (const k in f.origen) org[k] = (org[k] || 0) + f.origen[k];
+  dosCol.append(matPanel('¿Por dónde se cargaron los pedidos?', 'Bees, Vendo u oficina.', matTorta(Object.keys(org).sort().map(k => ({ et: k, v: org[k], color: MAT_ORIGEN_COL[k] || '#cbd5e1' })))));
+  caja.append(dosCol);
+  const conE = filas.filter(f => f.efi != null), rank = [...conE].sort((a, b) => b.efi - a.efi), top = el('div', 'panel mat-gpanel');
+  top.append(el('h4', null, '🏆 Top 3 en eficiencia de visita'), el('small', 'hint', 'Clientes activos de la ruta del día que hicieron pedido ÷ clientes activos (según Chess).'));
+  rank.slice(0, 3).forEach((f, i) => { const r = el('div', 'mat-top'), barra = el('div', 'mat-top-b'), rel = el('i'); rel.style.width = Math.min(100, f.efi) + '%'; barra.append(rel); r.append(el('b', null, `${i + 1}. ${f.nombre}`), barra, el('span', null, `${nf0.format(f.efi)}%`), el('small', null, `${f.con} con pedido / ${f.act} activos`)); top.append(r); });
+  caja.append(top);
+  const ef = el('div', 'panel mat-gpanel'); ef.append(el('h4', null, 'Eficiencia de visita por vendedor'), el('small', 'hint', 'Verde desde 25%, amarillo desde 15%.'));
+  for (const f of rank) { const r = el('div', 'mat-top'), barra = el('div', 'mat-top-b'), rel = el('i'); rel.style.width = Math.min(100, f.efi) + '%'; rel.className = f.efi >= 25 ? 'ok' : f.efi >= 15 ? 'med' : 'mal'; barra.append(rel); r.append(el('b', null, f.nombre), barra, el('span', null, nf0.format(f.efi) + '%'), el('small', null, `${f.con} con pedido / ${f.act} activos`)); ef.append(r); }
+  if (conE.length) caja.append(ef);
 }
 function matCuerpo(body, t, e, datos, per, miId, av, extra) {
   if (t.k === 'avance') { if (matEsPrimera(mat.actual)) body.append(el('p', 'hint', 'Primera reunión del mes: se muestra el cierre del mes anterior.')); matAvance(body, av); return; }
@@ -409,9 +415,17 @@ function matCuerpo(body, t, e, datos, per, miId, av, extra) {
     body.append(el('p', 'mat-lead', `Pedidos cargados ${matEtiquetaPeriodo(per)}, todavía sin facturar`));
     const resumen = el('div', 'mat-resumen'); body.append(resumen); matResumenDia(resumen, datos, per);
     const multi = per.desde !== per.hasta;
-    matPorVendedor(body, datos, t.k, miId, v => `${v.pedidos.length} pedidos · ${Math.round(matSuma(v.pedidos, 'bultos'))} bultos`, (c, v) => {
-      if (!v.pedidos.length) c.append(el('p', 'hint', 'Sin pedidos en el período.'));
-      else c.append(matTabla([...(multi ? ['Día'] : []), 'Cliente', 'Bultos', 'Pago', 'Estado (según logística)', 'Entrega'], v.pedidos.map(x => { const e = matEstadoLog(x.estado_log, x.detalle_log), h = matHora(x.cargado); return [...(multi ? [matDiaCorto(x.fecha_pedido)] : []), x.cliente || x.id_cliente, x.bultos, x.pago ? { t: x.pago, c: 'mat-est2 ' + (/contado/i.test(x.pago) ? 'est-ok' : 'est-parc') } : '—', e ? { t: e[0] + (h ? ' · ' + h + ' hs' : ''), c: 'mat-est2 ' + e[1] } : '—', x.fecha_entrega || '']; })));
+    matPorVendedor(body, datos, t.k, miId, v => `${v.pedidos.length} pedidos · ${nf0.format(matSuma(v.pedidos, 'kg'))} kg`, (c, v) => {
+      if (!v.pedidos.length) { c.append(el('p', 'hint', 'Sin pedidos en el período.')); return; }
+      const org = { BEES: 'est-parc', Vendo: 'est-hoy', Oficina: 'est-pend' }, enDia = v.pedidos.filter(x => x.corresponde).length;
+      const cnt = k => v.pedidos.filter(x => x.origen === k).length;
+      const filasT = v.pedidos.map(x => { const e = matEstadoLog(x.estado_log, x.detalle_log), h = matHora(x.cargado); return [...(multi ? [matDiaCorto(x.fecha_pedido)] : []), x.id_cliente, x.cliente || '', x.origen ? { t: x.origen, c: 'mat-est2 ' + (org[x.origen] || 'est-pend') } : '—', x.hora || '—', nf1.format(Number(x.kg) || 0),
+        x.corresponde ? { t: 'SÍ', c: 'mat-si' } : { t: 'NO' + (x.ruta_dias ? ` (ruta ${x.ruta_dias.split(',').join('/')})` : ' (sin ruta ese día)'), c: 'mat-no' },
+        x.pago ? { t: x.pago, c: 'mat-est2 ' + matPagoCls(x.pago) } : '—', e ? { t: e[0] + (h ? ' · ' + h + ' hs' : ''), c: 'mat-est2 ' + e[1] } : '—']; });
+      const tot = c0 => ({ t: c0, c: 'mat-tot' });
+      filasT.push([...(multi ? [tot('')] : []), tot('TOTAL'), tot(`${v.pedidos.length} pedidos`), tot(''), tot(''), tot(nf1.format(matSuma(v.pedidos, 'kg'))), tot(`${enDia} de ${v.pedidos.length} en su día`), tot(''), tot('')]);
+      c.append(matTabla([...(multi ? ['Día'] : []), 'N° cliente', 'Razón social', 'Origen', 'Hora', 'Kg', '¿Corresponde el día?', 'Pago', 'Estado (según logística)'], filasT, true));
+      c.append(el('small', 'hint', `BEES ${cnt('BEES')} · Vendo ${cnt('Vendo')} · Oficina ${cnt('Oficina')}`));
     });
   } else if (t.k === 'entregas') {
     body.append(el('p', 'mat-lead', `Qué pasó con los pedidos ${matEtiquetaPeriodo(per)}`));
@@ -429,7 +443,7 @@ function matCuerpo(body, t, e, datos, per, miId, av, extra) {
       else if (x.estado === 'total') r = ['Rechazo total' + mot, 'est-mal', 0, 'rt'];
       else if (x.estado === 'noSalio') r = ['No salió (no se facturó)', 'est-mal', 0, 'ns'];
       else r = [x.estado || 'Sin dato', 'est-pend', 4, 'otro'];
-      return { dia: x.dia, cliente: x.cliente, imp: x.importe, pago: x.pago || '', hora: matHora(x.cargado), est: r[0], c: r[1], o: r[2], g: r[3] };
+      return { dia: x.dia, cliente: x.cliente, imp: x.importe, pago: x.pago || '', hora: matHora(x.cargado), transp: x.transportista || '', est: r[0], c: r[1], o: r[2], g: r[3] };
     }).sort((a, b) => a.o - b.o || b.imp - a.imp);
     const estados = v => real ? estadosL(v) : [
       // reuniones guardadas antes del cambio: sin estado por pedido, se agrega lo facturado del período
@@ -452,7 +466,7 @@ function matCuerpo(body, t, e, datos, per, miId, av, extra) {
     matPorVendedor(body, datos, t.k, miId, v => { const l = estados(v); return real ? `${l.filter(x => x.c === 'est-ok' || x.c === 'est-okt').length} entregados · ${l.filter(x => x.c === 'est-mal' || x.c === 'est-parc').length} con problemas · ${l.length} en total` : `${l.filter(x => x.c === 'est-ok').length} facturados · ${l.filter(x => x.c === 'est-mal').length} con entrega vencida`; }, (c, v) => {
       const l = estados(v);
       if (!l.length) c.append(el('p', 'hint', 'Sin pedidos ni facturación en el período.'));
-      else c.append(matTabla([...(multi ? ['Día'] : []), 'Cliente', 'Estado', ...(real ? ['Hora', 'Pago'] : [])], l.map(x => [...(multi ? [matDiaCorto(x.dia)] : []), x.cliente, { t: x.est, c: 'mat-est2 ' + x.c }, ...(real ? [x.hora ? x.hora + ' hs' : '—', x.pago ? { t: x.pago, c: 'mat-est2 ' + (/contado/i.test(x.pago) ? 'est-ok' : 'est-parc') } : '—'] : [])])));
+      else c.append(matTabla([...(multi ? ['Día'] : []), 'Cliente', 'Estado', ...(real ? ['Hora', 'Transportista', 'Pago'] : [])], l.map(x => [...(multi ? [matDiaCorto(x.dia)] : []), x.cliente, { t: x.est, c: 'mat-est2 ' + x.c }, ...(real ? [x.hora ? x.hora + ' hs' : '—', x.transp || '—', x.pago ? { t: x.pago, c: 'mat-est2 ' + matPagoCls(x.pago) } : '—'] : [])]), true));
     });
   } else if (t.k === 'ruta') {
     body.append(el('p', 'mat-lead', `Ruta de hoy, ${matFecha(mat.actual.fecha)}`));
@@ -557,6 +571,19 @@ function matAvance(body, av) {
   const D = el('div', 'panel'); D.append(el('h4', null, `Detalle por vendedor${av.prev ? ` · mes anterior al día ${av.prev.dia}` : ''}`));
   D.append(matTabla(['Vendedor', 'Kg total', 'Objetivo', 'Logrado', 'Estado', 'Mes anterior', 'Variación', 'Nestlé kg', 'Nestlé %', 'Purina+Hileret kg', 'P+H %', 'Clientes con compra', 'Objetivo clientes', 'CCC %', 'Altas'], detalle, true));
   body.append(D);
+  const CP = el('div', 'panel'); CP.append(el('h4', null, 'Avance por categoría'), el('small', 'hint', 'Kilos acumulados y proyección al cierre contra el objetivo de cada categoría.')); body.append(CP);
+  matAvanceCategorias(CP, info);
+}
+async function matAvanceCategorias(caja, info) {
+  try {
+    const { data, error } = await sb.rpc('categorias_avance', { desde: iso(info.ini), hasta: iso(info.fin) });
+    if (error) { caja.append(el('p', 'hint', msgErr(error))); return; }
+    const filas = (data || []).filter(c => c.categoria).map(c => catFila(c, info)).sort((a, b) => (a.pct ?? 999) - (b.pct ?? 999));
+    if (!filas.length || filas.every(f => !f.acum)) { caja.append(el('p', 'hint', 'Todavía no hay ventas por categoría en este mes.')); return; }
+    const tot = catSuma(filas, 'Total', info), est = p => (p == null ? '—' : p >= 100 ? { t: 'En ritmo', c: 'mat-est2 est-ok' } : { t: 'Atrasado', c: 'mat-est2 est-mal' });
+    const f2 = f => [f.total ? f.cat : catNom(f.cat), kgTxt(f.acum), f.obj != null ? kgTxt(f.obj) : '—', f.pct == null ? '—' : nf0.format(f.pct) + '%', est(f.pct)];
+    caja.append(matTabla(['Categoría', 'Kg acumulados', 'Objetivo', 'Proyección vs objetivo', 'Estado'], [...filas.map(f2), f2(tot)]));
+  } catch (e) { caja.append(el('p', 'hint', 'No se pudo cargar el avance por categoría.')); }
 }
 
 /* ---------- Notas de Mati ---------- */

@@ -311,6 +311,7 @@ async function syncPedidos(chess: Chess, db: any) {
         const bultos = num(it.cantBultos) ?? 0, unidades = num(it.cantUnidades) ?? 0;
         const fila = { id_pedido: String(p.idPedido), linea: num(it.idLineaDetalle) ?? 0, fecha_pedido: dia, fecha_entrega: txt(p.fechaEntrega).slice(0, 10),
           id_vendedor: num(p.idVendedor), id_cliente: num(p.idCliente), id_articulo: num(it.idArticulo), bultos, unidades,
+          origen: /^bees$/i.test(txt(p.origen)) ? 'BEES' : /^[0-9a-f]{12,}$/i.test(txt(p.origen)) ? 'Vendo' : 'Oficina', hora: txt(p.fechaHoraModificacion || p.fechaHoraEmision).slice(11, 16),
           importe: Math.round((num(it.precioUnitario) ?? 0) * bultos * (1 - (num(it.bonificacion) ?? 0) / 100) * 100) / 100 };
         if (!fact && dias.includes(dia)) filas.push(fila);
         todas.push({ ...fila, facturado: fact });

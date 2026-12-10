@@ -1516,3 +1516,8 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .mat-top-b i.ok{background:#16a34a}.mat-top-b i.med{background:#f59e0b}.mat-top-b i.mal{background:#dc2626}
 .mat-top span{font-weight:700}
 .mat-resumen .mat-cols{padding-top:20px}
+.mat-si{color:#15803d;font-weight:700}.mat-no{color:#b91c1c;font-weight:700}.mat-tabla td.mat-tot{background:#e2e8f0;font-weight:700;color:#1e3a6e}
+.mat-torta{display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding:8px 0}
+.mat-torta-svg{width:150px;height:150px}
+.mat-torta-leg{display:flex;flex-direction:column;gap:6px}
+.mat-torta-leg div{display:flex;align-items:center;gap:8px}.mat-torta-leg i{width:12px;height:12px;border-radius:3px;display:inline-block}

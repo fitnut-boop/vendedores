@@ -373,7 +373,7 @@ function matCuerpo(body, t, e, datos, per, miId, av, extra) {
     const multi = per.desde !== per.hasta;
     matPorVendedor(body, datos, t.k, miId, v => `${v.pedidos.length} pedidos · ${matPlata(matSuma(v.pedidos, 'importe'))}`, (c, v) => {
       if (!v.pedidos.length) c.append(el('p', 'hint', 'Sin pedidos en el período.'));
-      else c.append(matTabla([...(multi ? ['Día'] : []), 'Cliente', 'Bultos', 'Importe', 'Entrega'], v.pedidos.map(x => [...(multi ? [matDiaCorto(x.fecha_pedido)] : []), x.cliente || x.id_cliente, x.bultos, matPlata(x.importe), x.fecha_entrega || ''])));
+      else c.append(matTabla([...(multi ? ['Día'] : []), 'Cliente', 'Bultos', 'Importe', 'Pago', 'Entrega'], v.pedidos.map(x => [...(multi ? [matDiaCorto(x.fecha_pedido)] : []), x.cliente || x.id_cliente, x.bultos, matPlata(x.importe), x.pago ? { t: x.pago, c: 'mat-est2 ' + (/contado/i.test(x.pago) ? 'est-ok' : 'est-parc') } : '—', x.fecha_entrega || ''])));
     });
   } else if (t.k === 'entregas') {
     body.append(el('p', 'mat-lead', `Qué pasó con los pedidos ${matEtiquetaPeriodo(per)}`));

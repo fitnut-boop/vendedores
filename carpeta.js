@@ -101,7 +101,7 @@ function pintarCarpeta() {
     const g = el('div', 'carp-top-grid');
     top4.forEach((c, i) => {
       const d = el('button', 'carp-topc'); d.type = 'button';
-      d.append(el('small', null, '★ ' + (i + 1)), el('b', null, c.razon), el('span', null, `${nf1.format(c.kg)} kg · ${(c.categorias || []).length} categ. · ${plata2(c.importe)}`));
+      d.append(el('small', null, '★ ' + (i + 1)), el('b', null, c.razon), el('span', null, `${nf1.format(c.kg)} kg · ${(c.categorias || []).length} categ.`));
       d.addEventListener('click', () => { carp.abierto = c.id; carp.filtro = 'todos'; carp.busca = ''; pintarCarpeta(); document.getElementById('cli-' + c.id)?.scrollIntoView({ block: 'center' }); });
       g.append(d);
     });
@@ -182,7 +182,7 @@ function pintarLista() {
     const fila = el('button', 'carp-fila'); fila.type = 'button';
     const nom = el('div', 'carp-nom'); nom.append(el('b', null, c.razon), el('small', null, `N° ${c.id}${c.fantasia && c.fantasia !== c.razon ? ' · ' + c.fantasia : ''}`));
     const comp = (c.categorias || []).filter(x => universo.includes(x)).length;
-    fila.append(el('i', 'carp-mk ' + (c.compro ? 'si' : 'no'), carp.orden === 'cerca' ? String(n) : c.compro ? '✓' : '✗'), nom, el('span', 'carp-monto', c.compro ? plata2(c.importe) : '—'));
+    fila.append(el('i', 'carp-mk ' + (c.compro ? 'si' : 'no'), carp.orden === 'cerca' ? String(n) : c.compro ? '✓' : '✗'), nom, el('span', 'carp-monto', c.compro ? `${nf1.format(c.kg)} kg` : '—'));
     const extra = el('div', 'carp-extra');
     extra.append(el('span', 'carp-cat', `${comp} de ${universo.length} categ.`));
     if (dist.has(c.id)) extra.append(el('span', 'carp-dist', distTxt(dist.get(c.id))));
@@ -218,7 +218,7 @@ function detalleCliente(c, universo) {
     for (const l of c.compras) { const f = el('div', 'carp-linea'); f.append(el('span', null, l.desc), el('small', null, l.cat || ''), el('b', null, `${nf1.format(l.bultos)} bultos`)); x.append(f); }
   };
   tarj('mes', 'Compró en el mes', c.compro ? 'Sí' : 'No', c.compro ? `Última compra: ${fechaCorta(c.ultima)}` : 'A recuperar en la próxima visita', c.compro ? 'verde' : 'rojo', compras);
-  tarj('kg', 'Kilos del mes', `${nf1.format(c.kg)} kg`, `${plata2(c.importe)} facturados`, 'gris', compras);
+  tarj('kg', 'Kilos del mes', `${nf1.format(c.kg)} kg`, 'Facturados en el mes', 'gris', compras);
   tarj('cat', 'Categorías', `${universo.length - faltan.length} de ${universo.length}`, faltan.length ? `Le faltan ${faltan.length}` : 'Mix completo', faltan.length ? 'amarillo' : 'verde', x => {
     const g = el('div', 'carp-cats');
     for (const u of universo) g.append(el('span', 'carp-cat-chip ' + (compradas.has(u) ? 'si' : 'no'), (compradas.has(u) ? '✓ ' : '✗ ') + u));

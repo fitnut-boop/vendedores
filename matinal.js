@@ -23,6 +23,7 @@ const mat = { lista: [], uno: [], actual: null, archivos: [], notas: [], vendedo
 
 const matFecha = s => new Date(s + 'T12:00:00').toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' });
 const matAyer = f => { const d = new Date(f + 'T12:00:00'); d.setDate(d.getDate() - 1); return iso(d); };
+const matHora = t => (t ? new Date(t).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'America/Argentina/Buenos_Aires' }) : '');
 const matPlata = n => '$' + Math.round(n || 0).toLocaleString('es-AR');
 const matNombreVend = id => id == null ? 'General' : (mat.vendedores.find(v => v.id === id) || {}).nombre_mostrar || ('Vendedor ' + id);
 
@@ -365,17 +366,21 @@ function matPorVendedor(body, datos, tema, miId, resumen, contenido) {
   body.append(lista);
 }
 
+function matEstadoLog(estado, detalle) {
+  const mot = detalle ? ' · ' + detalle : '';
+  return { entregado: ['Entregado', 'est-ok'], salio: ['En reparto', 'est-hoy'], cargado: ['Pedido cargado', 'est-pend'], parcial: ['Rechazo parcial' + mot, 'est-parc'], total: ['Rechazo total' + mot, 'est-mal'], noSalio: ['No salió', 'est-mal'] }[estado] || null;
+}
 function matCuerpo(body, t, e, datos, per, miId, av, extra) {
   if (t.k === 'avance') { if (matEsPrimera(mat.actual)) body.append(el('p', 'hint', 'Primera reunión del mes: se muestra el cierre del mes anterior.')); matAvance(body, av); return; }
   if (t.k === 'reconocimientos') { matReconocimientos(body, av, e); return; }
   if (t.k === 'pedidos') {
     const todos = datos.flatMap(v => v.pedidos);
     body.append(el('p', 'mat-lead', `Pedidos cargados ${matEtiquetaPeriodo(per)}, todavía sin facturar`));
-    body.append(matChips([['Pedidos', todos.length], ['Bultos', Math.round(matSuma(todos, 'bultos'))], ['Importe', matPlata(matSuma(todos, 'importe'))]]));
+    body.append(matChips([['Pedidos', todos.length], ['Bultos', Math.round(matSuma(todos, 'bultos'))]]));
     const multi = per.desde !== per.hasta;
-    matPorVendedor(body, datos, t.k, miId, v => `${v.pedidos.length} pedidos · ${matPlata(matSuma(v.pedidos, 'importe'))}`, (c, v) => {
+    matPorVendedor(body, datos, t.k, miId, v => `${v.pedidos.length} pedidos · ${Math.round(matSuma(v.pedidos, 'bultos'))} bultos`, (c, v) => {
       if (!v.pedidos.length) c.append(el('p', 'hint', 'Sin pedidos en el período.'));
-      else c.append(matTabla([...(multi ? ['Día'] : []), 'Cliente', 'Bultos', 'Importe', 'Pago', 'Entrega'], v.pedidos.map(x => [...(multi ? [matDiaCorto(x.fecha_pedido)] : []), x.cliente || x.id_cliente, x.bultos, matPlata(x.importe), x.pago ? { t: x.pago, c: 'mat-est2 ' + (/contado/i.test(x.pago) ? 'est-ok' : 'est-parc') } : '—', x.fecha_entrega || ''])));
+      else c.append(matTabla([...(multi ? ['Día'] : []), 'Cliente', 'Bultos', 'Pago', 'Estado (según logística)', 'Entrega'], v.pedidos.map(x => { const e = matEstadoLog(x.estado_log, x.detalle_log), h = matHora(x.cargado); return [...(multi ? [matDiaCorto(x.fecha_pedido)] : []), x.cliente || x.id_cliente, x.bultos, x.pago ? { t: x.pago, c: 'mat-est2 ' + (/contado/i.test(x.pago) ? 'est-ok' : 'est-parc') } : '—', e ? { t: e[0] + (h ? ' · ' + h + ' hs' : ''), c: 'mat-est2 ' + e[1] } : '—', x.fecha_entrega || '']; })));
     });
   } else if (t.k === 'entregas') {
     body.append(el('p', 'mat-lead', `Qué pasó con los pedidos ${matEtiquetaPeriodo(per)}`));
@@ -393,7 +398,7 @@ function matCuerpo(body, t, e, datos, per, miId, av, extra) {
       else if (x.estado === 'total') r = ['Rechazo total' + mot, 'est-mal', 0, 'rt'];
       else if (x.estado === 'noSalio') r = ['No salió (no se facturó)', 'est-mal', 0, 'ns'];
       else r = [x.estado || 'Sin dato', 'est-pend', 4, 'otro'];
-      return { dia: x.dia, cliente: x.cliente, imp: x.importe, pago: x.pago || '', est: r[0], c: r[1], o: r[2], g: r[3] };
+      return { dia: x.dia, cliente: x.cliente, imp: x.importe, pago: x.pago || '', hora: matHora(x.cargado), est: r[0], c: r[1], o: r[2], g: r[3] };
     }).sort((a, b) => a.o - b.o || b.imp - a.imp);
     const estados = v => real ? estadosL(v) : [
       // reuniones guardadas antes del cambio: sin estado por pedido, se agrega lo facturado del período
@@ -416,7 +421,7 @@ function matCuerpo(body, t, e, datos, per, miId, av, extra) {
     matPorVendedor(body, datos, t.k, miId, v => { const l = estados(v); return real ? `${l.filter(x => x.c === 'est-ok' || x.c === 'est-okt').length} entregados · ${l.filter(x => x.c === 'est-mal' || x.c === 'est-parc').length} con problemas · ${l.length} en total` : `${l.filter(x => x.c === 'est-ok').length} facturados · ${l.filter(x => x.c === 'est-mal').length} con entrega vencida`; }, (c, v) => {
       const l = estados(v);
       if (!l.length) c.append(el('p', 'hint', 'Sin pedidos ni facturación en el período.'));
-      else c.append(matTabla([...(multi ? ['Día'] : []), 'Cliente', 'Estado', 'Importe', ...(real ? ['Pago'] : [])], l.map(x => [...(multi ? [matDiaCorto(x.dia)] : []), x.cliente, { t: x.est, c: 'mat-est2 ' + x.c }, matPlata(x.imp), ...(real ? [x.pago ? { t: x.pago, c: 'mat-est2 ' + (/contado/i.test(x.pago) ? 'est-ok' : 'est-parc') } : '—'] : [])])));
+      else c.append(matTabla([...(multi ? ['Día'] : []), 'Cliente', 'Estado', ...(real ? ['Hora', 'Pago'] : [])], l.map(x => [...(multi ? [matDiaCorto(x.dia)] : []), x.cliente, { t: x.est, c: 'mat-est2 ' + x.c }, ...(real ? [x.hora ? x.hora + ' hs' : '—', x.pago ? { t: x.pago, c: 'mat-est2 ' + (/contado/i.test(x.pago) ? 'est-ok' : 'est-parc') } : '—'] : [])])));
     });
   } else if (t.k === 'ruta') {
     body.append(el('p', 'mat-lead', `Ruta de hoy, ${matFecha(mat.actual.fecha)}`));
@@ -436,10 +441,10 @@ function matCuerpo(body, t, e, datos, per, miId, av, extra) {
       };
       sub('Hace mucho que no nos compran', 'Clientes de la ruta de hoy sin compras hace más de 30 días.', ['Cliente', 'Última compra', 'Días sin comprar'],
         R.inactivos.map(x => [x.cliente || x.id_cliente, x.ultima_compra || 'sin compras desde octubre', x.dias_sin_comprar ?? '']));
-      sub('Grandes clientes que todavía no compraron este mes', 'Compraron fuerte en meses anteriores y este mes todavía no.', ['Cliente', 'Compró antes', 'Última compra'],
-        R.grandes.map(x => [x.cliente || x.id_cliente, matPlata(x.importe_anterior), x.ultima_compra || '']));
-      sub('Cuentas corrientes a revisar', 'Clientes de la ruta con deuda vencida.', ['Cliente', 'Vencido', 'Saldo', 'Antigüedad', 'Última gestión'],
-        R.cuentas.map(x => [x.cliente || x.id_cliente, matPlata(x.vencido), matPlata(x.saldo), x.antiguedad != null ? x.antiguedad + ' días' : '', x.ultima_gestion || 'sin gestión']));
+      sub('Grandes clientes que todavía no compraron este mes', 'Compraron fuerte en meses anteriores y este mes todavía no.', ['Cliente', 'Última compra'],
+        R.grandes.map(x => [x.cliente || x.id_cliente, x.ultima_compra || '']));
+      sub('Cuentas corrientes a revisar', 'Clientes de la ruta con deuda vencida.', [...['Cliente'], ...(esJefe ? ['Vencido', 'Saldo'] : []), 'Antigüedad', 'Última gestión'],
+        R.cuentas.map(x => [x.cliente || x.id_cliente, ...(esJefe ? [matPlata(x.vencido), matPlata(x.saldo)] : []), x.antiguedad != null ? x.antiguedad + ' días' : '', x.ultima_gestion || 'sin gestión']));
       c.append(tabs, ...paneles);
     });
     if (esJefe) matCompromisosJefe(body, mat.actual.fecha); else if (miId != null) matCompromiso(body, mat.actual.fecha, miId);

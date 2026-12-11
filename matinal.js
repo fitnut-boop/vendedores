@@ -365,7 +365,11 @@ function matPorVendedor(body, datos, tema, miId, resumen, contenido) {
   body.append(lista);
 }
 
-const matPagoCls = p => (/contado|efectivo/i.test(p) ? 'est-ok' : /transf/i.test(p) ? 'est-hoy' : 'est-parc');
+const matPagoCls = p => (/contado|efectivo/i.test(p) ? 'est-ok' : /transf/i.test(p) ? 'est-hoy' : /mixto/i.test(p) ? 'est-pend' : 'est-parc');
+// Forma de pago y hora reales, los que marcó el repartidor en la app de logística (si no hay, lo que dice Chess)
+const MAT_PAGO = { contado: 'Efectivo', transferencia: 'Transferencia', ctacte: 'Cuenta corriente', mixto: 'Mixto' };
+const matPagoTxt = (det, chess) => (det && MAT_PAGO[det.pago]) || (chess === 'Contado' ? 'Efectivo' : chess || '');
+const matHoraDet = det => (det ? matHora(det.llegada || det.salida) : '');
 function matEstadoLog(estado, detalle) {
   const mot = detalle ? ' · ' + detalle : '';
   return { entregado: ['Entregado', 'est-ok'], salio: ['En reparto', 'est-hoy'], cargado: ['Pedido cargado', 'est-pend'], parcial: ['Rechazo parcial' + mot, 'est-parc'], total: ['Rechazo total' + mot, 'est-mal'], noSalio: ['No salió', 'est-mal'] }[estado] || null;
@@ -416,9 +420,9 @@ function matCuerpo(body, t, e, datos, per, miId, av, extra) {
       if (!v.pedidos.length) { c.append(el('p', 'hint', 'Sin pedidos en el período.')); return; }
       const org = { BEES: 'est-parc', Vendo: 'est-hoy' }, enDia = v.pedidos.filter(x => x.corresponde).length;
       const cnt = k => v.pedidos.filter(x => x.origen === k).length;
-      const filasT = v.pedidos.map(x => { const e = matEstadoLog(x.estado_log, x.detalle_log), h = matHora(x.cargado); return [...(multi ? [matDiaCorto(x.fecha_pedido)] : []), x.id_cliente, x.cliente || '', x.origen ? { t: x.origen, c: 'mat-est2 ' + (org[x.origen] || 'est-pend') } : '—', x.hora || '—', nf1.format(Number(x.kg) || 0),
+      const filasT = v.pedidos.map(x => { const e = matEstadoLog(x.estado_log, x.detalle_log), h = matHoraDet(x.det), pg = matPagoTxt(x.det, x.pago); return [...(multi ? [matDiaCorto(x.fecha_pedido)] : []), x.id_cliente, x.cliente || '', x.origen ? { t: x.origen, c: 'mat-est2 ' + (org[x.origen] || 'est-pend') } : '—', x.hora || '—', nf1.format(Number(x.kg) || 0),
         x.corresponde ? { t: 'SÍ', c: 'mat-si' } : { t: 'NO' + (x.ruta_dias ? ` (ruta ${x.ruta_dias.split(',').join('/')})` : ' (sin ruta ese día)'), c: 'mat-no' },
-        x.pago ? { t: x.pago, c: 'mat-est2 ' + matPagoCls(x.pago) } : '—', e ? { t: e[0] + (h ? ' · ' + h + ' hs' : ''), c: 'mat-est2 ' + e[1] } : '—']; });
+        pg ? { t: pg, c: 'mat-est2 ' + matPagoCls(pg) } : '—', e ? { t: e[0] + (h ? ' · ' + h + ' hs' : ''), c: 'mat-est2 ' + e[1] } : '—']; });
       const tot = c0 => ({ t: c0, c: 'mat-tot' });
       filasT.push([...(multi ? [tot('')] : []), tot('TOTAL'), tot(`${v.pedidos.length} pedidos`), tot(''), tot(''), tot(nf1.format(matSuma(v.pedidos, 'kg'))), tot(`${enDia} de ${v.pedidos.length} en su día`), tot(''), tot('')]);
       c.append(matTabla([...(multi ? ['Día'] : []), 'N° cliente', 'Razón social', 'Origen', 'Hora', 'Kg', '¿Corresponde el día?', 'Pago', 'Estado (según logística)'], filasT, true));
@@ -440,7 +444,7 @@ function matCuerpo(body, t, e, datos, per, miId, av, extra) {
       else if (x.estado === 'total') r = ['Rechazo total' + mot, 'est-mal', 0, 'rt'];
       else if (x.estado === 'noSalio') r = ['No salió (no se facturó)', 'est-mal', 0, 'ns'];
       else r = [x.estado || 'Sin dato', 'est-pend', 4, 'otro'];
-      return { dia: x.dia, cliente: x.cliente, imp: x.importe, pago: x.pago || '', hora: matHora(x.cargado), transp: x.transportista || '', est: r[0], c: r[1], o: r[2], g: r[3] };
+      return { dia: x.dia, cliente: x.cliente, imp: x.importe, pago: matPagoTxt(x.det, x.pago), hora: matHoraDet(x.det), transp: x.transportista || '', est: r[0], c: r[1], o: r[2], g: r[3] };
     }).sort((a, b) => a.o - b.o || b.imp - a.imp);
     const estados = v => real ? estadosL(v) : [
       // reuniones guardadas antes del cambio: sin estado por pedido, se agrega lo facturado del período

@@ -74,3 +74,35 @@ do $b$ declare d text; d2 text; a integer; z integer; nuevo text; begin
   if d2 = d then raise exception 'no cambio nada'; end if;
   execute d2;
 end $b$;
+
+-- Ajuste: una ruta quincenal / cada N semanas solo cuenta en la semana del ciclo que le toca (igual que la solapa Rutas)
+create or replace function _ruta_toca(per integer, sem integer, d date)
+returns boolean language sql immutable as $f$
+  select coalesce(per, 1) <= 1 or coalesce(sem, 1) = ((extract(week from d)::int - 1) % per) + 1;
+$f$;
+
+create or replace function _matinal_efi(p_vendedor integer, p_desde date, p_hasta date)
+returns jsonb language sql stable security definer set search_path = public as $f$
+  select jsonb_build_object(
+    'activos', coalesce((select sum(n) from (
+        select (select count(distinct rc.id_cliente) from rutas ru
+                join ruta_clientes rc on rc.id_sucursal = ru.id_sucursal and rc.id_fuerza = ru.id_fuerza and rc.id_modo = ru.id_modo and rc.id_ruta = ru.id_ruta
+                where ru.id_vendedor = p_vendedor and not coalesce(ru.anulada, false) and _ruta_toca(ru.periodicidad, ru.semana, d::date)
+                  and (extract(isodow from d)::int + 1)::text = any (regexp_split_to_array(coalesce(ru.dias_visita, ''), '[,\s]+'))) as n
+        from generate_series(p_desde, p_hasta, interval '1 day') d) s), 0),
+    'con_pedido', (select count(*) from (
+        select distinct pd.fecha_pedido, pd.id_cliente from pedidos_dia pd
+        where pd.id_vendedor = p_vendedor and pd.fecha_pedido between p_desde and p_hasta
+          and exists (select 1 from rutas ru
+                join ruta_clientes rc on rc.id_sucursal = ru.id_sucursal and rc.id_fuerza = ru.id_fuerza and rc.id_modo = ru.id_modo and rc.id_ruta = ru.id_ruta
+                where ru.id_vendedor = p_vendedor and not coalesce(ru.anulada, false) and rc.id_cliente = pd.id_cliente and _ruta_toca(ru.periodicidad, ru.semana, pd.fecha_pedido)
+                  and (extract(isodow from pd.fecha_pedido)::int + 1)::text = any (regexp_split_to_array(coalesce(ru.dias_visita, ''), '[,\s]+')))) q));
+$f$;
+revoke execute on function _matinal_efi(integer, date, date) from public, anon, authenticated;
+
+do $b$ declare d text; d2 text; begin
+  d := pg_get_functiondef('_matinal_datos(integer,date,date,date,integer)'::regprocedure);
+  d2 := replace(d, 'and (extract(isodow from pp.fecha_pedido)::int + 1)::text = any', 'and _ruta_toca(ru.periodicidad, ru.semana, pp.fecha_pedido) and (extract(isodow from pp.fecha_pedido)::int + 1)::text = any');
+  if d2 = d then raise exception 'sin cambios'; end if;
+  execute d2;
+end $b$;

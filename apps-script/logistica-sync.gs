@@ -25,9 +25,30 @@ function sincronizarLogistica() {
   const j = JSON.parse(r.getContentText() || '{}');
   if (!j.ok || !Array.isArray(j.pedidos)) throw new Error('Seguimiento: ' + (j.error || r.getResponseCode()));
 
+  // Lo que marcaron los repartidores en la app (hora de llegada, hora de salida y como pago), igual que la lupa de la app de logistica
+  const det = {};
+  try {
+    const hd = { Authorization: 'Bearer ' + sesion.token }, norm = c => String(c || '').replace(/^0+/, '');
+    const rr = JSON.parse(UrlFetchApp.fetch(LOGISTICA_URL + '/api/repartos', { muteHttpExceptions: true, headers: hd }).getContentText() || '{}');
+    const fechaRep = f => { const m = String(f || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); if (!m) return String(f || ''); const d = new Date(Date.UTC(+m[3], +m[2] - 1, +m[1] + 1)); while (d.getUTCDay() === 0 || d.getUTCDay() === 6) d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); };
+    const reps = (rr.repartos || []).filter(x => x.datos && x.datos.reparto && !x.datos.precarga && fechaRep(x.datos.fecha) >= desde).map(x => ({ clave: x.clave, reparto: norm(x.datos.reparto) }));
+    const ENT = {};
+    for (let i = 0; i < reps.length; i += 30) {
+      const ch = reps.slice(i, i + 30).map(r => r.clave);
+      const e = JSON.parse(UrlFetchApp.fetch(LOGISTICA_URL + '/api/entregas?claves=' + encodeURIComponent(ch.join(',')), { muteHttpExceptions: true, headers: hd }).getContentText() || '{}');
+      Object.assign(ENT, e.porClave || {});
+    }
+    j.pedidos.forEach(p => {
+      const r = reps.find(x => x.reparto === String(p.planilla || '')); if (!r) return;
+      const E = ENT[r.clave] || {}, k = Object.keys(E).find(c => norm(c) === norm(p.cod)), d = k ? E[k] : null;
+      if (d && (d.pago || d.llegada || d.salida)) det[p.pedido] = { pago: d.pago || null, llegada: d.llegada || null, salida: d.salida || null };
+    });
+    Logger.log('Entregas con detalle de la app: ' + Object.keys(det).length + ' de ' + j.pedidos.length);
+  } catch (e) { Logger.log('Detalle de entregas: ' + e); }
+
   const filas = j.pedidos.map(p => ({ pedido: p.pedido || '', dia: p.dia, cod: p.cod || '', cliente: p.cliente || '', vendedor: p.vendedor || '', transportista: p.transportista || '',
     factura: p.factura || '', importe: p.importe, pago: p.pago || '', estado: p.estado || '', detalle: p.detalle || '', cargado: p.cargado || null,
-    tarde: !!(p.horario && p.horario.tarde), nc: Number(p.nc) || 0, raw: p }));
+    tarde: !!(p.horario && p.horario.tarde), nc: Number(p.nc) || 0, raw: Object.assign({}, p, { det: det[p.pedido] || null }) }));
   const g = UrlFetchApp.fetch(SUPABASE_URL + '/rest/v1/rpc/logistica_importar', { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
     headers: { apikey: clave, Authorization: 'Bearer ' + clave }, payload: JSON.stringify({ token: token, filas: filas, p_desde: desde, p_hasta: hasta }) });
   if (g.getResponseCode() >= 300) throw new Error('logistica_importar: ' + g.getContentText());
@@ -47,9 +68,9 @@ function sincronizarLogistica() {
   }
 }
 
-// Programa la copia cada 30 minutos y la hace ahora mismo
+// Programa la copia una vez por dia, a las 7:30 (antes de la matinal), y la hace ahora mismo
 function instalarDisparadorLogistica() {
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'sincronizarLogistica').forEach(t => ScriptApp.deleteTrigger(t));
-  ScriptApp.newTrigger('sincronizarLogistica').timeBased().everyMinutes(30).create();
+  ScriptApp.newTrigger('sincronizarLogistica').timeBased().everyDays(1).atHour(7).nearMinute(30).inTimezone('America/Argentina/Buenos_Aires').create();
   sincronizarLogistica();
 }

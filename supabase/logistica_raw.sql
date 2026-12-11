@@ -10,3 +10,12 @@ do $b$ declare d text; d2 text; begin
   execute d2;
 end $b$;
 select 'ok';
+
+-- _matinal_datos: sumar el detalle de la entrega (pago real, hora de llegada y de salida) a pedidos y entregas
+do $b$ declare d text; d2 text; begin
+  d := pg_get_functiondef('_matinal_datos(integer,date,date,date,integer)'::regprocedure);
+  d2 := regexp_replace(d, 'max\(lp\.cargado\) as cargado', 'max(lp.cargado) as cargado, (array_agg(lp.raw->''det''))[1] as det');
+  d2 := regexp_replace(d2, 'lp\.tarde,\s*lp\.nc', 'lp.tarde, lp.nc, lp.raw->''det'' as det');
+  if d2 = d or position('as det' in d2) = 0 then raise exception 'sin cambios'; end if;
+  execute d2;
+end $b$;

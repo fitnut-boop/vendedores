@@ -1539,3 +1539,6 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .mat-pod.p2 .mat-pod-base{height:64px;background:linear-gradient(#cbd5e1,#94a3b8)}
 .mat-pod.p3 .mat-pod-base{height:44px;background:linear-gradient(#e0a070,#b4713c)}
 .mat-comp-fila label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:#475569;font-weight:700;flex:1;min-width:150px}
+
+/* Pedido al proveedor debajo del stock del cotizador */
+.o-ped{display:block;font-size:12px;font-weight:500;margin-top:1px;color:#475569}

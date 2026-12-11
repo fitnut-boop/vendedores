@@ -547,16 +547,39 @@ async function cargarStock() {
   const { data, error } = await sb.rpc('stock_cotizador');
   if (error || !data) return;
   stockMap = Object.fromEntries(data.map(x => [x.codigo, { estado: x.estado, bultos: x.bultos == null ? null : Number(x.bultos) }]));
+  try {   // lo pedido al proveedor y el lead time (si todavía no existe en la base, el cotizador sigue mostrando solo el stock)
+    const p = await sb.rpc('pedidos_proveedor_cotizador');
+    if (!p.error && Array.isArray(p.data)) pedidoMap = Object.fromEntries(p.data.map(x => [x.codigo, { bultos: Number(x.bultos) || 0, ultimo: x.ultimo_pedido, fact: Number(x.facturado_bultos) || 0, fechaFact: x.fecha_factura, dias: x.dias == null ? null : Number(x.dias) }]));
+  } catch (e) { /* sin datos de pedidos */ }
   rows.forEach(r => r.refresh());
+}
+let pedidoMap = {};   // { codigo: { bultos pedidos sin recibir, ultimo pedido, bultos facturados, fecha de factura, lead time en días } }
+const fFecha = iso => iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) : '';
+const sumarDiasIso = (iso, d) => { const x = new Date(iso + 'T12:00:00'); x.setDate(x.getDate() + d); return x.toISOString().slice(0, 10); };
+// Qué se le pidió al proveedor (solo Nestlé por ahora): se muestra debajo del estado del stock
+function infoPedido(it, sinStock) {
+  if (!/nestl/i.test(it.prov || '') || !Object.keys(pedidoMap).length) return '';
+  const p = pedidoMap[it.c] || { bultos: 0, fact: 0 };
+  const llega = p.ultimo && p.dias ? sumarDiasIso(p.ultimo, p.dias) : '';
+  const hoy = new Date().toISOString().slice(0, 10);
+  const aprox = llega ? (llega >= hoy ? ` · llega aprox. el ${fFecha(llega)}` : ' · ya debería haber llegado, consultá') : '';
+  if (sinStock) {
+    if (p.fact > 0) return `Pedido y facturado (${bul(p.fact)}): ingresa en hasta 1 semana`;
+    if (p.bultos > 0) return `Pedido a Nestlé: ${bul(p.bultos)}${p.ultimo ? ' · último pedido el ' + fFecha(p.ultimo) : ''}${aprox}`;
+    return 'No pedido a Nestlé';
+  }
+  if (p.bultos > 0 || p.fact > 0) return `Pedido a Nestlé: ${bul(Math.max(p.bultos, p.fact))} más${p.fact > 0 ? ' (ya facturado)' : aprox}`;
+  return 'Sin pedido adicional';
 }
 function infoStock(it, pedidos) {
   const s = stockMap[it.c];
   if (!s) return null;
   const hay = s.bultos != null;
-  if (s.estado === 'sin') return { est: 'sin', txt: '✗ Sin stock' };
-  if (hay && pedidos > s.bultos + 0.0001) return { est: 'poco', txt: `⚠ Pedís ${nf2(pedidos)} y hay ${bul(s.bultos)}` };
-  if (s.estado === 'poco') return { est: 'poco', txt: hay ? `⚠ Pocas unidades: ${bul(s.bultos)}` : '⚠ Pocas unidades' };
-  return { est: 'ok', txt: hay ? `✓ Hay stock (${bul(s.bultos)})` : '✓ Disponible' };
+  if (s.estado === 'sin') return { est: 'sin', txt: '✗ Sin stock', ped: infoPedido(it, true) };
+  const ped = infoPedido(it, false);
+  if (hay && pedidos > s.bultos + 0.0001) return { est: 'poco', txt: `⚠ Pedís ${nf2(pedidos)} y hay ${bul(s.bultos)}`, ped };
+  if (s.estado === 'poco') return { est: 'poco', txt: hay ? `⚠ Pocas unidades: ${bul(s.bultos)}` : '⚠ Pocas unidades', ped };
+  return { est: 'ok', txt: hay ? `✓ Hay stock (${bul(s.bultos)})` : '✓ Disponible', ped };
 }
 const nf2 = n => new Intl.NumberFormat('es-AR', { maximumFractionDigits: 1 }).format(n);
 const bul = n => `${nf2(n)} ${Math.abs(n - 1) < 0.001 ? 'bulto' : 'bultos'}`;
@@ -570,7 +593,7 @@ function addRow(init = {}) {
     <div data-l="Bultos"><input class="i-bul" type="number" inputmode="decimal" min="0" step="any" aria-label="Bultos"></div>
     <div data-l="Unidades"><input class="i-uni" type="number" inputmode="decimal" min="0" step="any" aria-label="Unidades"></div>
     <div class="c-bon" data-l="Bonif. %"><input class="i-bon" type="number" inputmode="decimal" min="0" max="100" step="any" placeholder="0" aria-label="Bonificación %"></div>
-    <div class="c-price" data-l="Precio lista (fijo)"><span><span class="o-price">—</span><small class="o-unit"></small><small class="o-stock"></small></span></div>
+    <div class="c-price" data-l="Precio lista (fijo)"><span><span class="o-price">—</span><small class="o-unit"></small><small class="o-stock"></small><small class="o-ped"></small></span></div>
     <div class="c-total" data-l="Precio c/IVA"><b class="o-total">—</b></div>
     <div class="c-del"><button type="button" aria-label="Quitar fila">×</button></div>`;
   const q = s => $(s, el);
@@ -595,6 +618,7 @@ function addRow(init = {}) {
       q('.o-total').textContent = it && it[seg] > 0 ? money(c.total) : '—';
       const st = q('.o-stock'), info = it ? infoStock(it, qty(iBul.value) + qty(iUni.value) / it.u) : null;
       st.textContent = info ? info.txt : ''; st.className = 'o-stock' + (info ? ' st-' + info.est : '');
+      const pd = q('.o-ped'); pd.textContent = info && info.ped ? info.ped : ''; pd.className = 'o-ped' + (info && info.ped ? ' st-' + info.est : '');
       totals(); save();
     }
   };

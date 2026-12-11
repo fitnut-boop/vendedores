@@ -1549,3 +1549,15 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .row .c-ped.st-poco{background:#fff4e0;color:#8a5200}
 .row .c-ped.st-ok{background:#e7f6ee;color:#146c43}
 .row .c-ped::before{content:'📦 '}
+
+/* Pedidos cargados (Vendedores) */
+.ped-filtros{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 0 12px}
+.ped-filtros .mes{margin:0}
+.ped-filtros input[type=date]{border:0;background:transparent;font-weight:700;font-size:15px;color:var(--ink);padding:4px 6px}
+.ped-filtros select{padding:10px 12px;border:1px solid var(--line);border-radius:12px;font-size:14px;background:#fff}
+.ped-filtros .mes button:disabled{opacity:.35}
+#pedKpis{margin-bottom:14px}
+#pedKpis .kcard{display:flex;flex-direction:column;gap:4px;padding:12px 14px}
+#pedKpis .kcard small{font-size:12px;color:var(--muted);font-weight:600}
+#pedKpis .kcard b{font-size:22px;color:var(--ink)}
+.ped-filtros select{flex:1 1 180px}

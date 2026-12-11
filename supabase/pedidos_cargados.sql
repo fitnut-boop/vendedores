@@ -1,0 +1,3 @@
+-- Vendedores > Pedidos cargados: pedidos de un día (kg, origen, hora). El jefe ve todos (o filtra un vendedor); el vendedor solo los suyos.
+-- La función pedidos_cargados(p_fecha date, p_vendedor integer default null) está creada en la base (security definer, solo usuarios logueados;
+-- si no es jefe ignora p_vendedor y usa el vendedor de su perfil). No devuelve importes.

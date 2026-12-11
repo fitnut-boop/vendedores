@@ -31,9 +31,10 @@ async function pedCargar() {
   if (!filas.length) { lista.append(el('p', 'hint', `No hay pedidos cargados el ${pedTituloDia(ped.fecha)}.`)); return; }
   const porV = new Map();
   filas.forEach(x => { if (!porV.has(x.id_vendedor)) porV.set(x.id_vendedor, { nombre: x.vendedor, f: [] }); porV.get(x.id_vendedor).f.push(x); });
-  const una = porV.size === 1;
+  const una = porV.size === 1 && !esJefe;
   for (const g of porV.values()) {
-    const box = una ? el('div') : el('details', 'mat-vend'); if (!una) { box.open = true; box.append(el('summary', null, `${g.nombre} · ${g.f.length} pedidos · ${nf0.format(g.f.reduce((s, x) => s + (Number(x.kg) || 0), 0))} kg`)); }
+    const box = el('details', 'mat-vend');   // todo cerrado: se abre el que se quiere consultar
+    box.append(el('summary', null, `${una ? 'Mis pedidos' : g.nombre} · ${g.f.length} pedidos · ${nf0.format(g.f.reduce((s, x) => s + (Number(x.kg) || 0), 0))} kg`));
     const filasT = g.f.map(x => [x.hora || '—', x.id_cliente, x.cliente || '', { t: /bees/i.test(x.origen || '') ? 'BEES' : 'Vendo', c: 'mat-est2 ' + (/bees/i.test(x.origen || '') ? 'est-pend' : 'est-ok') }, nf1.format(Number(x.kg) || 0), x.facturado ? { t: 'Facturado', c: 'mat-si' } : 'Sin facturar']);
     const tot = t => ({ t, c: 'mat-tot' });
     filasT.push([tot('TOTAL'), tot(''), tot(`${g.f.length} pedidos`), tot(''), tot(nf1.format(g.f.reduce((s, x) => s + (Number(x.kg) || 0), 0))), tot('')]);

@@ -45,3 +45,10 @@ language sql stable security definer set search_path = public as $f$
 $f$;
 revoke execute on function pedidos_proveedor_cotizador() from public;
 grant execute on function pedidos_proveedor_cotizador() to anon, authenticated;
+
+-- Segunda parte (ya ejecutada): lo facturado por el proveedor y todavía sin ingresar
+alter table pedidos_proveedor add column if not exists facturado_bultos numeric not null default 0;
+alter table pedidos_proveedor add column if not exists fecha_factura date;
+-- pedidos_proveedor_importar: ahora inserta también facturado_bultos (x->>'fb') y fecha_factura (x->>'ff'), y guarda las filas con bultos > 0 o facturado > 0
+-- pedidos_proveedor_cotizador: devuelve además facturado_bultos y fecha_factura
+-- (las funciones completas viven en la base; el código que las llama está en app-compras/PedidosCotizador.gs)

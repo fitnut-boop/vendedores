@@ -472,6 +472,7 @@ function matCuerpo(body, t, e, datos, per, miId, av, extra) {
   if (t.k === 'avance') { if (matEsPrimera(mat.actual)) body.append(el('p', 'hint', 'Primera reunión del mes: se muestra el cierre del mes anterior.')); matAvance(body, av); return; }
   if (t.k === 'reconocimientos') { matReconocimientos(body, av, e); return; }
   if (t.k === 'compromiso') {
+    matCumplimiento(body, mat.actual.fecha);
     body.append(el('p', 'mat-lead', `Compromiso del ${matFecha(mat.actual.fecha)}`));
     if (esJefe) matCompromisosJefe(body, mat.actual.fecha); else if (miId != null) { body.append(el('p', 'hint', 'Todos los que estamos en la matinal cargamos el compromiso: así queda registrada tu asistencia.')); matCompromiso(body, mat.actual.fecha, miId); }
     return;
@@ -948,4 +949,22 @@ async function matCompromisosJefe(body, fecha) {
     const b = el('button', 'btn sec', 'Actualizar'); b.type = 'button'; b.onclick = pintar; caja.append(b);
   };
   await pintar();
+}
+
+// Cumplimiento del compromiso de la matinal anterior: verde si llegó, rojo si no (kg y clientes con compra)
+async function matCumplimiento(body, fecha) {
+  const caja = el('section', 'mat-comp'); body.append(caja);
+  const q = await sb.rpc('compromiso_cumplimiento', { p_fecha: fecha });
+  if (q.error) { caja.append(el('p', 'hint', msgErr(q.error))); return; }
+  const r = q.data || {}, filas = r.filas || [];
+  if (!r.fecha) return;
+  caja.append(el('h4', null, `✅ Cumplimiento del compromiso del ${matFecha(r.fecha)}`));
+  if (!filas.length) { caja.append(el('p', 'hint', 'No hay compromisos cargados ese día.')); return; }
+  const cel = (logrado, comp, unid) => {
+    if (!comp) return { t: '—' };
+    const ok = Number(logrado) >= Number(comp);
+    return { t: `${nf0.format(logrado)} / ${nf0.format(comp)}${unid}`, c: 'mat-est2 ' + (ok ? 'est-ok' : 'est-mal') };
+  };
+  caja.append(matTabla(['Vendedor', 'Kg (vendido / compromiso)', 'Clientes con compra'],
+    filas.map(f => [f.nombre, cel(f.kg_vendido, f.kg_compromiso, ' kg'), cel(f.clientes_logrados, f.clientes_compromiso, '')])));
 }

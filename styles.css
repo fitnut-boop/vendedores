@@ -1543,7 +1543,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .mat-comp-fila label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:#475569;font-weight:700;flex:1;min-width:150px}
 
 /* Pedido al proveedor debajo del stock del cotizador */
-.row .c-ped{grid-column:1/-1;border-radius:8px;padding:7px 10px;font-size:13px;font-weight:600;line-height:1.3;background:#eef2f7;color:#334155}
+.row .c-ped{grid-column:1/-1;width:100%;box-sizing:border-box;margin-top:6px;border-radius:10px;padding:11px 16px;font-size:14px;font-weight:600;line-height:1.5;white-space:normal;background:#eef2f7;color:#334155}
 .row .c-ped[hidden]{display:none}
 .row .c-ped.st-sin{background:#fdecea;color:#912018}
 .row .c-ped.st-poco{background:#fff4e0;color:#8a5200}

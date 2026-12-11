@@ -593,9 +593,10 @@ function addRow(init = {}) {
     <div data-l="Bultos"><input class="i-bul" type="number" inputmode="decimal" min="0" step="any" aria-label="Bultos"></div>
     <div data-l="Unidades"><input class="i-uni" type="number" inputmode="decimal" min="0" step="any" aria-label="Unidades"></div>
     <div class="c-bon" data-l="Bonif. %"><input class="i-bon" type="number" inputmode="decimal" min="0" max="100" step="any" placeholder="0" aria-label="Bonificación %"></div>
-    <div class="c-price" data-l="Precio lista (fijo)"><span><span class="o-price">—</span><small class="o-unit"></small><small class="o-stock"></small><small class="o-ped"></small></span></div>
+    <div class="c-price" data-l="Precio lista (fijo)"><span><span class="o-price">—</span><small class="o-unit"></small><small class="o-stock"></small></span></div>
     <div class="c-total" data-l="Precio c/IVA"><b class="o-total">—</b></div>
-    <div class="c-del"><button type="button" aria-label="Quitar fila">×</button></div>`;
+    <div class="c-del"><button type="button" aria-label="Quitar fila">×</button></div>
+    <div class="c-ped" hidden><span class="o-ped"></span></div>`;
   const q = s => $(s, el);
   const iCode = q('.i-code'), iDesc = q('.i-desc'), iBul = q('.i-bul'), iUni = q('.i-uni'), iBon = q('.i-bon');
 
@@ -618,7 +619,7 @@ function addRow(init = {}) {
       q('.o-total').textContent = it && it[seg] > 0 ? money(c.total) : '—';
       const st = q('.o-stock'), info = it ? infoStock(it, qty(iBul.value) + qty(iUni.value) / it.u) : null;
       st.textContent = info ? info.txt : ''; st.className = 'o-stock' + (info ? ' st-' + info.est : '');
-      const pd = q('.o-ped'); pd.textContent = info && info.ped ? info.ped : ''; pd.className = 'o-ped' + (info && info.ped ? ' st-' + info.est : '');
+      const pd = q('.o-ped'), cp = q('.c-ped'); pd.textContent = info && info.ped ? info.ped : ''; cp.hidden = !(info && info.ped); cp.className = 'c-ped' + (info && info.ped ? ' st-' + info.est : '');
       totals(); save();
     }
   };

@@ -47,19 +47,25 @@ async function cargarReconocimientos() {
   const rank = Object.fromEntries(CATS.map(c => [c.k, ranking(c.k)]));
 
   // ----- Podio (avance total; si todavía no hay objetivos, por kilos vendidos) -----
-  const conObj = false;   // el podio muestra solo los kilos reales vendidos hasta ahora
-  const podioLista = [...datos].sort((a, b) => b.kg - a.kg);
+  // Podio integrado: promedio de tres indicadores: avance de kilos (real ÷ objetivo), cobertura de clientes con compra (real ÷ objetivo)
+  // y altas (contra el que más altas hizo, porque no tienen objetivo). Si a alguien le falta un indicador, se promedian los que tiene.
+  const maxAltas = Math.max(0, ...datos.map(d => d.altas));
+  datos.forEach(d => {
+    const partes = [d.total, d.ccc, maxAltas > 0 ? d.altas / maxAltas * 100 : null].filter(v => v != null);
+    d.puntaje = partes.length ? partes.reduce((s, v) => s + v, 0) / partes.length : 0;
+  });
+  const podioLista = [...datos].sort((a, b) => b.puntaje - a.puntaje);
   const top = podioLista.slice(0, 3);
   if (top.length) {
     const p = el('section', 'podio');
-    p.append(el('div', 'podio-tit', 'Podio del mes · kilos vendidos hasta ahora'));
+    p.append(el('div', 'podio-tit', 'Podio del mes · kilos, clientes con compra y altas'));
     const fila = el('div', 'podio-fila');
     const orden = [top[1], top[0], top[2]], pos = [1, 0, 2];   // 2°, 1°, 3°
     orden.forEach((d, i) => {
       if (!d) return;
       const c = el('div', 'podio-col pos' + (pos[i] + 1));
       c.append(avatar(d, 'av-podio'), el('b', 'podio-nom', d.nombre),
-        el('span', 'podio-pct', conObj ? `${nf0.format(d.total)}%` : kgTxt(d.kg)), el('small', null, conObj ? `${kgTxt(d.kg)} vendidos` : ''),
+        el('span', 'podio-pct', `${nf0.format(d.puntaje)} pts`), el('small', null, `${d.total != null ? nf0.format(d.total) + '% kg' : '—'} · ${d.ccc != null ? nf0.format(d.ccc) + '% cli.' : '—'} · ${nf0.format(d.altas)} altas`),
         el('div', 'podio-base', medalla(pos[i])));
       fila.append(c);
     });

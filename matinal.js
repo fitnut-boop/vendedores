@@ -10,7 +10,8 @@ const MAT_TEMAS = [
   { k: 'stock', ico: '📦', n: 'Stock', ayuda: 'Productos con muchos días de stock que hay que salir a vender y los de pocos días, para cuidar la venta.', archivos: true, texto: true },
   { k: 'altas', ico: '🆕', n: 'Análisis de altas', ayuda: 'Clientes dados de alta en el plazo elegido y cuántos ya compraron, de cada vendedor.', meses: true },
   { k: 'concursos', ico: '🏆', n: 'Concursos', ayuda: 'La información que va a aparecer en la reunión.', archivos: true, texto: true },
-  { k: 'nuevos', ico: '✨', n: 'Nuevos productos', ayuda: 'Subí la foto de cada producto nuevo y, si querés, un comentario debajo de cada una.', archivos: true }
+  { k: 'nuevos', ico: '✨', n: 'Nuevos productos', ayuda: 'Subí la foto de cada producto nuevo y, si querés, un comentario debajo de cada una.', archivos: true },
+  { k: 'compromiso', ico: '🎯', n: 'Compromiso del día', ob: true }
 ];
 // ¿Es la primera reunión del mes? (la que se hace con el cierre del mes anterior)
 const matEsPrimera = m => !mat.lista.some(x => x.id !== m.id && x.fecha.slice(0, 7) === m.fecha.slice(0, 7) && (x.fecha < m.fecha || (x.fecha === m.fecha && x.creada_en < m.creada_en)));
@@ -31,7 +32,7 @@ async function cargarMatinal() {
   const est = $('#matEstado'); est.textContent = '';
   if (!sb || !perfilActual) { est.textContent = 'Ingresá con tu usuario para ver la matinal.'; return; }
   const [m, v] = await Promise.all([
-    sb.from('matinales').select('id,tipo,fecha,estado,temas,creada_por,creada_en,activada_en,snapshot_en,id_vendedor').order('fecha', { ascending: false }).order('creada_en', { ascending: false }).limit(80),
+    sb.from('matinales').select('id,tipo,fecha,estado,temas,creada_por,creada_en,activada_en,snapshot_en,id_vendedor,pagina_liberada').order('fecha', { ascending: false }).order('creada_en', { ascending: false }).limit(80),
     sb.from('vendedores_config').select('id,nombre_mostrar').eq('en_tablero', true).order('orden')
   ]);
   if (m.error) { est.textContent = msgErr(m.error); return; }
@@ -227,10 +228,13 @@ function matEtiquetaPeriodo(p) {
 async function matReunion() {
   const m = mat.actual, caja = el('div', 'mat-reu'), miId = perfilActual.idVendedor; let per = matPeriodo(m.fecha), snap = null;
   if (m.estado === 'cerrada') { const q = await sb.rpc('matinal_snapshot', { p_id: m.id }); snap = q.data || null; if (snap) per = snap.periodo; }
-  const activos = MAT_TEMAS.filter(t => (matOb(t, m) || (m.temas.find(x => x.k === t.k) || {}).on) && (!['avance', 'reconocimientos'].includes(t.k) || esJefe));
+  // Paneles: Mati los ve todos y va liberando uno por uno; los vendedores ven solo los que Mati ya liberó (en la reunión cerrada, todos)
+  const todosT = MAT_TEMAS.filter(t => matOb(t, m) || (m.temas.find(x => x.k === t.k) || {}).on);
+  const lib = m.estado === 'cerrada' ? 999 : (Number(m.pagina_liberada) || 1);
+  const activos = todosT.filter(t => esJefe || (!['avance', 'reconocimientos'].includes(t.k) && todosT.indexOf(t) < lib));
 
   const port = el('section', 'mat-portada');
-  port.append(el('small', null, m.tipo === 'matinal' ? 'Matinal' : 'Vespertina'), el('h2', null, matFecha(m.fecha)), el('p', null, `${activos.length} temas · deslizá hacia abajo para seguir la reunión`));
+  port.append(el('small', null, m.tipo === 'matinal' ? 'Matinal' : 'Vespertina'), el('h2', null, matFecha(m.fecha)), el('p', null, esJefe ? `${activos.length} paneles · arrancá por el avance y tocá “Siguiente” para mostrarle el próximo panel a los vendedores` : 'Cada panel aparece acá cuando Mati lo abre en la reunión'));
   if (esJefe) {
     const fila = el('div', 'mat-fila');
     const ed = el('button', 'btn sec', 'Editar temas'); ed.type = 'button'; ed.addEventListener('click', () => { mat.editando = true; matRender(); });
@@ -266,6 +270,15 @@ async function matReunion() {
   // Javi (id 1) solo viene a las reuniones de los lunes
   if (datos && new Date(m.fecha + 'T12:00:00').getDay() !== 1) datos = datos.filter(v => v.id !== 1);
   if (!esJefe && datos) datos = datos.filter(v => v.id === miId);
+  const paginas = [];   // { t, sec, btn }
+  let cur = 0;
+  const mostrar = (i, sinScroll) => {
+    cur = i; paginas.forEach((p, j) => { p.sec.hidden = j !== i; p.btn.classList.toggle('on', j === i); });
+    try { sessionStorage.setItem('matPag_' + m.id, String(i)); } catch (e) {}
+    barra && barra.actualizar && barra.actualizar();
+    if (!sinScroll) scrollTo({ top: Math.max(0, caja.getBoundingClientRect().top + scrollY - 90), behavior: 'smooth' });
+  };
+  const barra = el('div', 'mat-lib'); barra.hidden = true;
   activos.forEach((t, i) => {
     const e = m.temas.find(x => x.k === t.k) || {}, sec = el('section', 'mat-slide'); sec.id = 'mat-s-' + t.k;
     const cab = el('div', 'mat-slide-cab'); cab.append(el('span', 'mat-num', String(i + 1)), el('h3', null, t.n));
@@ -273,16 +286,59 @@ async function matReunion() {
     const body = el('div', 'mat-slide-body'); sec.append(body);
     if (['pedidos', 'entregas', 'ruta', 'altas'].includes(t.k) && !datos) body.append(el('p', 'hint', err));
     else matCuerpo(body, t, e, datos, per, miId, av, extra);
-    if (esJefe) { const cm = matNotaBox(t.k, null, t.n); cm.classList.add('mat-coment'); sec.append(el('h4', 'mat-coment-t', '📝 Comentarios de este apartado'), cm); }
-    caja.append(sec);
-    const b = el('button', null, t.n.replace(/ del día anterior| del día/, '')); b.type = 'button';
-    b.addEventListener('click', () => sec.scrollIntoView({ behavior: 'smooth', block: 'start' })); nav.append(b);
+    if (esJefe && t.k !== 'compromiso') { const cm = matNotaBox(t.k, null, t.n); cm.classList.add('mat-coment'); sec.append(el('h4', 'mat-coment-t', '📝 Comentarios de este apartado'), cm); }
+    sec.hidden = true; caja.append(sec);
+    const b = el('button', null, (t.ico ? t.ico + ' ' : '') + t.n.replace(/ del día anterior| del día/, '')); b.type = 'button';
+    if (esJefe && todosT.indexOf(t) < lib && m.estado === 'activa') b.classList.add('lib');
+    b.addEventListener('click', () => mostrar(i)); nav.append(b); paginas.push({ t, sec, btn: b });
   });
   if (esJefe) {
     const bees = mat.archivos.filter(a => a.tema === 'bees');
     if (bees.length) {
-      const c = el('section', 'mat-slide'); c.append(el('div', 'mat-slide-cab', ''), await beesPanel(m.fecha.slice(0, 7), { ultimo: true }), matArchivosLinks(bees)); c.firstChild.append(el('h3', null, 'Bees: cómo venimos')); caja.append(c);
+      const c = el('section', 'mat-slide'); c.hidden = true; c.append(el('div', 'mat-slide-cab', ''), await beesPanel(m.fecha.slice(0, 7), { ultimo: true }), matArchivosLinks(bees)); c.firstChild.append(el('h3', null, 'Bees: cómo venimos')); caja.append(c);
+      const b = el('button', null, '🐝 Bees'); b.type = 'button'; b.addEventListener('click', () => mostrar(paginas.length)); nav.append(b); paginas.push({ t: { k: 'bees' }, sec: c, btn: b });
     }
+  }
+  if (!paginas.length) caja.append(el('p', 'mat-espera', '⏳ Mati todavía no abrió el primer panel. En cuanto avance en la reunión, lo vas a ver acá.'));
+  // Barra de Mati: pasar al siguiente panel y mostrárselo a los vendedores
+  const AVISOS = { pedidos: 'Recordales a los vendedores que ahora ven en su celular el detalle de sus pedidos cargados.', entregas: 'Avisales que ahora ven en su celular cómo salieron sus pedidos.', ruta: 'Avisales que ahora ven en su celular los clientes de su ruta de hoy.', compromiso: 'Avisales que ahora tienen que cargar su compromiso: así queda registrada su asistencia.' };
+  if (esJefe && m.estado === 'activa') {
+    caja.insertBefore(barra, caja.querySelector('.mat-slide'));
+    barra.actualizar = () => {
+      const sig = paginas[cur + 1], sigT = sig && sig.t.k !== 'bees' ? sig.t : null;
+      const vis = todosT.slice(0, Number(m.pagina_liberada) || 1).filter(t => !['avance', 'reconocimientos'].includes(t.k)).pop();
+      barra.replaceChildren(el('small', null, `Los vendedores están viendo hasta: ${vis ? vis.n : 'ningún panel todavía'}`));
+      if (sigT) {
+        const bn = el('button', 'btn', `Siguiente: ${sigT.n} ▸`); bn.type = 'button';
+        bn.onclick = async () => {
+          const nuevo = todosT.indexOf(sigT) + 1;
+          if (nuevo > (Number(m.pagina_liberada) || 1)) {
+            bn.disabled = true; const q = await sb.from('matinales').update({ pagina_liberada: nuevo }).eq('id', m.id);
+            if (q.error) { alert(msgErr(q.error)); bn.disabled = false; return; }
+            m.pagina_liberada = nuevo; paginas.forEach(pg => pg.btn.classList.toggle('lib', pg.t.k !== 'bees' && todosT.indexOf(pg.t) < nuevo));
+          }
+          mostrar(cur + 1);
+          const aviso = AVISOS[sigT.k]; if (aviso) { const av2 = el('div', 'mat-aviso', '📣 ' + aviso); caja.insertBefore(av2, caja.querySelector('.mat-slide:not([hidden])')); setTimeout(() => av2.remove(), 15000); }
+        };
+        barra.append(bn);
+      }
+    };
+    barra.hidden = false;
+  }
+  let ini = 0;
+  if (esJefe) { try { ini = Math.min(paginas.length - 1, Math.max(0, Number(sessionStorage.getItem('matPag_' + m.id)) || 0)); } catch (e) { ini = 0; } }
+  else ini = paginas.length - 1;
+  if (paginas.length) mostrar(ini, true);
+  // Los vendedores consultan cada tanto si Mati liberó un panel nuevo
+  clearInterval(window.__matPoll);
+  if (!esJefe && m.estado === 'activa') {
+    window.__matPoll = setInterval(async () => {
+      if (!document.body.contains(caja)) { clearInterval(window.__matPoll); return; }
+      const q = await sb.from('matinales').select('pagina_liberada,estado').eq('id', m.id).maybeSingle();
+      if (q.data && (q.data.pagina_liberada !== m.pagina_liberada || q.data.estado !== m.estado)) { clearInterval(window.__matPoll); m.pagina_liberada = q.data.pagina_liberada; m.estado = q.data.estado; matRender(); }
+    }, 12000);
+  }
+  if (esJefe) {
     caja.append(matPendientes());
     if (m.estado === 'activa') { const f = el('section', 'mat-cerrar-caja'); f.append(el('p', null, 'Cuando terminen la reunión, cerrala para guardar todo y recibir los pendientes por mail.'), matBotonCerrar(m, true)); caja.append(f); }
   }
@@ -398,19 +454,28 @@ function matResumenDia(caja, datos, per) {
     const p = el('p', 'mat-lead'); p.textContent = f.efi == null ? 'No hay clientes activos en tus rutas de ese día.' : `Tu eficiencia de visita: ${nf0.format(f.efi)}% (${f.con} de ${f.act} clientes activos de tu ruta). ${f.pos ? `Estás en el puesto ${f.pos} de ${f.de}.` : ''}`;
     caja.append(p); return;
   }
-  const dosCol = el('div', 'mat-res-cols');
-  dosCol.append(matPanel('Kg pedidos por vendedor', null, matColumnas([...filas].sort((a, b) => b.kg - a.kg).map(f => ({ et: f.nombre, vals: [Math.round(f.kg)] })), ['#14306f'])));
   const org = {}; for (const f of filas) for (const k in f.origen) org[k] = (org[k] || 0) + f.origen[k];
+  const rank = filas.filter(f => f.efi != null).sort((a, b) => b.efi - a.efi);
+  const dosCol = el('div', 'mat-res-cols');
+  const pod = el('div', 'panel mat-gpanel'); pod.append(el('h4', null, '🏆 Podio de eficiencia de visita'), el('small', 'hint', 'Clientes activos de la ruta del día que hicieron pedido ÷ clientes activos de esa ruta (según Chess).'));
+  const podio = el('div', 'mat-podio');
+  [[1, 'p2', '🥈'], [0, 'p1', '🥇'], [2, 'p3', '🥉']].forEach(([i, cls, medalla]) => {
+    const f = rank[i], c = el('div', 'mat-pod ' + cls);
+    if (f) c.append(el('span', 'mat-pod-med', medalla), el('b', null, f.nombre), el('strong', null, nf0.format(f.efi) + '%'), el('small', null, `${f.con} de ${f.act}`));
+    c.append(el('div', 'mat-pod-base', String(i + 1))); podio.append(c);
+  });
+  pod.append(podio); dosCol.append(pod);
   dosCol.append(matPanel('¿Por dónde se cargaron los pedidos?', 'Bees o Vendo.', matTorta(Object.keys(org).sort().map(k => ({ et: k, v: org[k], color: MAT_ORIGEN_COL[k] || '#cbd5e1' })))));
   caja.append(dosCol);
-  const conE = filas.filter(f => f.efi != null), rank = [...conE].sort((a, b) => b.efi - a.efi), top = el('div', 'panel mat-gpanel');
-  top.append(el('h4', null, '🏆 Top 3 en eficiencia de visita'), el('small', 'hint', 'Clientes activos de la ruta del día que hicieron pedido ÷ clientes activos (según Chess).'));
-  rank.slice(0, 3).forEach((f, i) => { const r = el('div', 'mat-top'), barra = el('div', 'mat-top-b'), rel = el('i'); rel.style.width = Math.min(100, f.efi) + '%'; barra.append(rel); r.append(el('b', null, `${i + 1}. ${f.nombre}`), barra, el('span', null, `${nf0.format(f.efi)}%`), el('small', null, `${f.con} con pedido / ${f.act} activos`)); top.append(r); });
-  caja.append(top);
 }
 function matCuerpo(body, t, e, datos, per, miId, av, extra) {
   if (t.k === 'avance') { if (matEsPrimera(mat.actual)) body.append(el('p', 'hint', 'Primera reunión del mes: se muestra el cierre del mes anterior.')); matAvance(body, av); return; }
   if (t.k === 'reconocimientos') { matReconocimientos(body, av, e); return; }
+  if (t.k === 'compromiso') {
+    body.append(el('p', 'mat-lead', `Compromiso del ${matFecha(mat.actual.fecha)}`));
+    if (esJefe) matCompromisosJefe(body, mat.actual.fecha); else if (miId != null) { body.append(el('p', 'hint', 'Todos los que estamos en la matinal cargamos el compromiso: así queda registrada tu asistencia.')); matCompromiso(body, mat.actual.fecha, miId); }
+    return;
+  }
   if (t.k === 'pedidos') {
     const todos = datos.flatMap(v => v.pedidos);
     body.append(el('p', 'mat-lead', `Pedidos cargados ${matEtiquetaPeriodo(per)}, todavía sin facturar`));
@@ -420,12 +485,12 @@ function matCuerpo(body, t, e, datos, per, miId, av, extra) {
       if (!v.pedidos.length) { c.append(el('p', 'hint', 'Sin pedidos en el período.')); return; }
       const org = { BEES: 'est-parc', Vendo: 'est-hoy' }, enDia = v.pedidos.filter(x => x.corresponde).length;
       const cnt = k => v.pedidos.filter(x => x.origen === k).length;
-      const filasT = v.pedidos.map(x => { const e = matEstadoLog(x.estado_log, x.detalle_log), h = matHoraDet(x.det), pg = matPagoTxt(x.det, x.pago); return [...(multi ? [matDiaCorto(x.fecha_pedido)] : []), x.id_cliente, x.cliente || '', x.origen ? { t: x.origen, c: 'mat-est2 ' + (org[x.origen] || 'est-pend') } : '—', x.hora || '—', nf1.format(Number(x.kg) || 0),
+      const filasT = v.pedidos.map(x => { return [...(multi ? [matDiaCorto(x.fecha_pedido)] : []), x.id_cliente, x.cliente || '', x.origen ? { t: x.origen, c: 'mat-est2 ' + (org[x.origen] || 'est-pend') } : '—', x.hora || '—', nf1.format(Number(x.kg) || 0),
         x.corresponde ? { t: 'SÍ', c: 'mat-si' } : { t: 'NO' + (x.ruta_dias ? ` (ruta ${x.ruta_dias.split(',').join('/')})` : ' (sin ruta ese día)'), c: 'mat-no' },
-        pg ? { t: pg, c: 'mat-est2 ' + matPagoCls(pg) } : '—', e ? { t: e[0] + (h ? ' · ' + h + ' hs' : ''), c: 'mat-est2 ' + e[1] } : '—']; });
+      ]; });
       const tot = c0 => ({ t: c0, c: 'mat-tot' });
-      filasT.push([...(multi ? [tot('')] : []), tot('TOTAL'), tot(`${v.pedidos.length} pedidos`), tot(''), tot(''), tot(nf1.format(matSuma(v.pedidos, 'kg'))), tot(`${enDia} de ${v.pedidos.length} en su día`), tot(''), tot('')]);
-      c.append(matTabla([...(multi ? ['Día'] : []), 'N° cliente', 'Razón social', 'Origen', 'Hora', 'Kg', '¿Corresponde el día?', 'Pago', 'Estado (según logística)'], filasT, true));
+      filasT.push([...(multi ? [tot('')] : []), tot('TOTAL'), tot(`${v.pedidos.length} pedidos`), tot(''), tot(''), tot(nf1.format(matSuma(v.pedidos, 'kg'))), tot(`${enDia} de ${v.pedidos.length} en su día`)]);
+      c.append(matTabla([...(multi ? ['Día'] : []), 'N° cliente', 'Razón social', 'Origen', 'Hora', 'Kg', '¿Corresponde el día?'], filasT, true));
       c.append(el('small', 'hint', `BEES ${cnt('BEES')} · Vendo ${cnt('Vendo')}`));
     });
   } else if (t.k === 'entregas') {
@@ -476,6 +541,24 @@ function matCuerpo(body, t, e, datos, per, miId, av, extra) {
       const R = N(v.ruta);
       if (!R) { c.append(el('p', 'hint', 'Esta reunión se guardó con el formato anterior de la ruta.')); return; }
       if (!R.total) { c.append(el('p', 'hint', 'No tiene clientes en la ruta de hoy.')); return; }
+      if (R.clientes) {
+        const cc = new Map((R.cuentas || []).map(x => [x.id_cliente, x]));
+        const FIL = [['todos', 'Todos', () => true], ['inactivo', 'Hace mucho que no nos compran', x => x.inactivo], ['grande', 'Grandes que todavía no compraron', x => x.grande], ['deuda', 'Cuenta corriente vencida', x => x.deuda], ['nomes', 'No compraron este mes', x => !x.compro_mes]];
+        const barra = el('div', 'mat-rtabs'), tabla = el('div'); let sel = 'todos';
+        const pintarR = () => {
+          const f = FIL.find(z => z[0] === sel), l = R.clientes.filter(f[2]);
+          if (sel === 'inactivo') l.sort((a, b) => (b.dias_sin_comprar ?? 1e9) - (a.dias_sin_comprar ?? 1e9));
+          const conVenc = esJefe && l.some(x => x.deuda && cc.get(x.id_cliente));
+          tabla.replaceChildren(l.length ? matTabla(['Cliente', 'Última compra', 'Días sin comprar', 'Situación', ...(conVenc ? ['Deuda vencida'] : [])], l.map(x => {
+            const s = [x.compro_mes ? 'Compró este mes' : 'No compró este mes', x.inactivo ? 'Hace mucho que no compra' : '', x.grande ? 'Grande sin comprar' : '', x.deuda ? 'Cta. cte. vencida' : ''].filter(Boolean);
+            const v = cc.get(x.id_cliente);
+            return [x.cliente || x.id_cliente, x.ultima_compra || 'sin compras', x.dias_sin_comprar ?? '—', { t: s.join(' · '), c: x.deuda ? 'mat-no' : x.compro_mes ? 'mat-si' : '' }, ...(conVenc ? [v ? matPlata(v.vencido) : ''] : [])];
+          })) : el('p', 'hint', 'Ninguno.'));
+          [...barra.children].forEach((b, j) => b.classList.toggle('on', FIL[j][0] === sel));
+        };
+        FIL.forEach(([k, t2, fn]) => { const b = el('button', 'mat-rtab'); b.type = 'button'; b.append(el('span', null, t2), el('b', null, String(R.clientes.filter(fn).length))); b.onclick = () => { sel = k; pintarR(); }; barra.append(b); });
+        c.append(el('small', 'hint', `Los ${R.clientes.length} clientes de la ruta de hoy. Tocá un filtro para ver solo algunos.`), barra, tabla); pintarR(); return;
+      }
       const tabs = el('div', 'mat-rtabs'), paneles = [];
       const sub = (titulo, ayuda, cols, filas) => {
         const i = paneles.length, btn = el('button', 'mat-rtab' + (i === 0 ? ' on' : ''));
@@ -493,7 +576,6 @@ function matCuerpo(body, t, e, datos, per, miId, av, extra) {
         R.cuentas.map(x => [x.cliente || x.id_cliente, ...(esJefe ? [matPlata(x.vencido), matPlata(x.saldo)] : []), x.antiguedad != null ? x.antiguedad + ' días' : '', x.ultima_gestion || 'sin gestión']));
       c.append(tabs, ...paneles);
     });
-    if (esJefe) matCompromisosJefe(body, mat.actual.fecha); else if (miId != null) matCompromiso(body, mat.actual.fecha, miId);
   } else if (t.k === 'altas') {
     const meses = e.meses || 3;
     body.append(el('p', 'mat-lead', `Altas de los últimos ${meses} meses y cuántas ya compraron`));
@@ -806,77 +888,64 @@ async function matRequerido(fecha, idV) {
   const fa = (a.data || []).find(x => x.id_vendedor === idV), fb = (b.data || []).find(x => x.id_vendedor === idV);
   const obj = Math.max(0, Number(fa && fa.obj_kg) || 0), hecho = Math.max(0, Number(fb && fb.kg_total) || 0), rest = Math.max(1, contarHabiles(ini, fin));
   const requerido = obj / rest;
-  return { obj, hecho, rest, requerido, minimo: Math.max(1, Math.ceil(requerido * 0.75)) };
+  const objC = fa ? Math.max(0, objetivoClientes(fa) || 0) : 0, hechoC = Math.max(0, Number(fb && fb.clientes_con_compra) || 0), reqC = objC > 0 ? Math.max(0, objC - hechoC) / rest : 0;
+  return { obj, hecho, rest, requerido, minimo: Math.max(1, Math.ceil(requerido * 0.75)), objC, hechoC, reqC, minC: Math.max(1, Math.ceil(reqC * 0.75)) };
 }
 
 function matCompromiso(body, fecha, idV) {
   const card = el('section', 'mat-comp'); body.append(card);
-  const sent = el('div', 'mat-comp-fin'); body.append(sent);
-  let datos = null, previo = null, avisado = false;
+  let datos = null, previo = null, previoC = null;
   const kgf = n => nf0.format(n) + ' kg';
   const pintar = () => {
     card.replaceChildren(el('h4', null, '🎯 Tu compromiso de hoy'));
     if (!datos) { card.append(el('p', 'hint', 'Calculando lo que hay que vender hoy…')); return; }
-    if (previo != null) {
-      card.append(el('p', 'mat-comp-ok', `Te comprometiste a vender ${kgf(previo)} hoy.`));
-    }
+    if (previo != null) card.append(el('p', 'mat-comp-ok', `Te comprometiste a vender ${kgf(previo)} y a lograr ${previoC != null ? previoC + ' clientes con compra' : 'clientes con compra (falta cargarlos)'} hoy.`));
     card.append(el('p', 'hint', datos.obj > 0
-      ? `Para llegar al objetivo del mes hay que vender ${kgf(datos.requerido)} por día (objetivo del mes ÷ ${datos.rest} días hábiles). Tu compromiso no puede ser menor a ${kgf(datos.minimo)} (el 75%).`
-      : 'No hay objetivo cargado para este mes. Elegí cuántos kilos te comprometés a vender hoy.'));
-    const fila = el('div', 'mat-comp-fila'), inp = el('input'); inp.type = 'number'; inp.min = String(datos.minimo); inp.step = '1'; inp.inputMode = 'numeric'; inp.placeholder = 'Kilos de hoy'; inp.value = previo != null ? String(previo) : '';
+      ? `Kilos: para llegar al objetivo del mes hay que vender ${kgf(datos.requerido)} por día. Mínimo ${kgf(datos.minimo)} (el 75%).`
+      : 'No hay objetivo de kilos cargado para este mes: elegí cuántos te comprometés a vender hoy.'));
+    card.append(el('p', 'hint', datos.objC > 0
+      ? `Clientes con compra: te faltan ${nf0.format(Math.max(0, datos.objC - datos.hechoC))} para el objetivo del mes, o sea ${nf1.format(datos.reqC)} por día. Mínimo ${datos.minC} (el 75%).`
+      : 'No hay objetivo de clientes cargado: elegí cuántos clientes distintos te comprometés a que compren hoy.'));
+    const fila = el('div', 'mat-comp-fila'), inp = el('input'), inc = el('input');
+    inp.type = 'number'; inp.min = String(datos.minimo); inp.step = '1'; inp.inputMode = 'numeric'; inp.placeholder = 'Kilos de hoy'; inp.value = previo != null ? String(previo) : '';
+    inc.type = 'number'; inc.min = String(datos.minC); inc.step = '1'; inc.inputMode = 'numeric'; inc.placeholder = 'Clientes con compra'; inc.value = previoC != null ? String(previoC) : '';
     const btn = el('button', 'btn', previo != null ? 'Actualizar compromiso' : 'Me comprometo'); btn.type = 'button';
     const msg = el('p', 'mat-comp-msg');
     btn.addEventListener('click', async () => {
-      const kg = Number(inp.value);
-      if (!kg || kg < datos.minimo) { msg.textContent = `El mínimo es ${kgf(datos.minimo)}.`; return; }
+      const kg = Number(inp.value), cl = Number(inc.value);
+      if (!kg || kg < datos.minimo) { msg.textContent = `Los kilos tienen que ser ${kgf(datos.minimo)} o más.`; return; }
+      if (!cl || cl < datos.minC) { msg.textContent = `Los clientes con compra tienen que ser ${datos.minC} o más.`; return; }
       btn.disabled = true; msg.textContent = '';
-      const r = await sb.rpc('compromiso_guardar', { p_fecha: fecha, p_vendedor: idV, p_kg: kg, p_requerido: Math.round(datos.requerido * 100) / 100 });
+      const r = await sb.rpc('compromiso_guardar', { p_fecha: fecha, p_vendedor: idV, p_kg: kg, p_requerido: Math.round(datos.requerido * 100) / 100, p_clientes: Math.round(cl), p_clientes_req: Math.round(datos.reqC * 100) / 100 });
       btn.disabled = false;
       if (r.error) { msg.textContent = msgErr(r.error); return; }
-      previo = kg; cerrarModal(); pintar();
+      previo = kg; previoC = Math.round(cl); pintar();
     });
-    fila.append(inp, btn); card.append(fila, msg);
-  };
-  // Ventana que salta al terminar de ver la ruta
-  let modal = null;
-  const cerrarModal = () => { if (modal) { modal.remove(); modal = null; } };
-  const abrirModal = () => {
-    if (modal || previo != null || !datos) return;
-    modal = el('div', 'mat-modal'); const caja = el('div', 'mat-modal-caja'); modal.append(caja);
-    caja.append(el('h3', null, '🎯 ¿Cuántos kilos te comprometés a vender hoy?'));
-    const inp = el('input'); inp.type = 'number'; inp.min = '1'; inp.step = '1'; inp.inputMode = 'numeric'; inp.placeholder = 'Kilos';
-    const msg = el('p', 'mat-comp-msg'), ok = el('button', 'btn', 'Me comprometo'); ok.type = 'button';
-    const enviar = async () => {
-      const kg = Number(inp.value);
-      if (!kg || kg < datos.minimo) { msg.textContent = `Es muy bajo: tiene que ser de ${kgf(datos.minimo)} o más.`; return; }
-      ok.disabled = true; const r = await sb.rpc('compromiso_guardar', { p_fecha: fecha, p_vendedor: idV, p_kg: kg, p_requerido: Math.round(datos.requerido * 100) / 100 });
-      ok.disabled = false; if (r.error) { msg.textContent = msgErr(r.error); return; }
-      previo = kg; cerrarModal(); pintar();
-    };
-    ok.addEventListener('click', enviar); inp.addEventListener('keydown', e => { if (e.key === 'Enter') enviar(); });
-    caja.append(inp, msg, ok);
-    document.body.append(modal); inp.focus();
+    const f1 = el('label', null, 'Kilos a vender hoy'), f2 = el('label', null, 'Clientes con compra hoy');
+    f1.append(inp); f2.append(inc); fila.append(f1, f2, btn); card.append(fila, msg);
   };
   pintar();
   (async () => {
     try {
-      const [d, q] = await Promise.all([matRequerido(fecha, idV), sb.from('compromisos_dia').select('kg_compromiso').eq('fecha', fecha).eq('id_vendedor', idV).maybeSingle()]);
-      datos = d; previo = q.data ? Number(q.data.kg_compromiso) : null; pintar();
-      if (previo == null && 'IntersectionObserver' in window) {
-        const io = new IntersectionObserver(es => { if (!avisado && es.some(x => x.isIntersecting)) { avisado = true; io.disconnect(); abrirModal(); } }, { threshold: 0.1 });
-        io.observe(sent);
-      }
+      const [d, q] = await Promise.all([matRequerido(fecha, idV), sb.from('compromisos_dia').select('kg_compromiso,clientes_compromiso').eq('fecha', fecha).eq('id_vendedor', idV).maybeSingle()]);
+      datos = d; previo = q.data ? Number(q.data.kg_compromiso) : null; previoC = q.data && q.data.clientes_compromiso != null ? Number(q.data.clientes_compromiso) : null; pintar();
     } catch (e) { card.append(el('p', 'hint', 'No se pudo calcular el compromiso de hoy.')); }
   })();
 }
 
 // Administración: quién se comprometió y con cuántos kilos
 async function matCompromisosJefe(body, fecha) {
-  const caja = el('section', 'mat-comp'); caja.append(el('h4', null, '🎯 Compromisos de hoy')); body.append(caja);
-  const q = await sb.from('compromisos_dia').select('id_vendedor,kg_compromiso,kg_requerido,kg_minimo,actualizado_en').eq('fecha', fecha);
-  if (q.error) { caja.append(el('p', 'hint', msgErr(q.error))); return; }
-  const por = new Map((q.data || []).map(x => [x.id_vendedor, x])), kgf = n => nf0.format(n) + ' kg';
-  const filas = mat.vendedores.filter(v => v.id !== 1 || new Date(fecha + 'T12:00:00').getDay() === 1).map(v => { const c = por.get(v.id); return [v.nombre_mostrar, c ? { t: kgf(c.kg_compromiso), c: 'mat-est2 est-ok' } : { t: 'Todavía no cargó', c: 'mat-est2 est-pend' }, c ? kgf(c.kg_requerido) : '', c ? kgf(c.kg_minimo) : '']; });
-  caja.append(el('small', 'hint', 'Los vendedores cargan su compromiso al terminar de ver su ruta. Queda guardado y se compara con lo que vendieron en el Excel de seguimiento.'));
-  caja.append(matTabla(['Vendedor', 'Compromiso', 'Hay que vender por día', 'Mínimo (75%)'], filas));
+  const caja = el('section', 'mat-comp'); body.append(caja);
+  const pintar = async () => {
+    caja.replaceChildren(el('h4', null, '🎯 Compromisos y asistencia de hoy'));
+    const q = await sb.from('compromisos_dia').select('id_vendedor,kg_compromiso,kg_requerido,kg_minimo,clientes_compromiso,actualizado_en').eq('fecha', fecha);
+    if (q.error) { caja.append(el('p', 'hint', msgErr(q.error))); return; }
+    const por = new Map((q.data || []).map(x => [x.id_vendedor, x])), kgf = n => nf0.format(n) + ' kg';
+    const vs = mat.vendedores.filter(v => v.id !== 1 || new Date(fecha + 'T12:00:00').getDay() === 1);
+    const filas = vs.map(v => { const c = por.get(v.id); return [v.nombre_mostrar, c ? { t: 'Presente', c: 'mat-est2 est-ok' } : { t: 'Todavía no cargó', c: 'mat-est2 est-pend' }, c ? kgf(c.kg_compromiso) : '', c && c.clientes_compromiso != null ? nf0.format(c.clientes_compromiso) + ' clientes' : (c ? 'falta' : ''), c ? kgf(c.kg_requerido) : '']; });
+    const pres = vs.filter(v => por.has(v.id)).length;
+    caja.append(el('small', 'hint', 'Cada vendedor presente carga su compromiso de kilos y de clientes con compra: así queda registrada su asistencia a la matinal.'), matChips([['Presentes (con compromiso)', `${pres} de ${vs.length}`]]), matTabla(['Vendedor', 'Asistencia', 'Compromiso de kg', 'Compromiso de clientes', 'Hay que vender por día'], filas));
+    const b = el('button', 'btn sec', 'Actualizar'); b.type = 'button'; b.onclick = pintar; caja.append(b);
+  };
+  await pintar();
 }

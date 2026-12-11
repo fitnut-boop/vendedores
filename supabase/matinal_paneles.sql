@@ -1,0 +1,41 @@
+-- Matinal por paneles + compromiso de clientes + ruta con todos los clientes (ejecutado en Supabase)
+-- 1) Panel que Mati liberó para los vendedores (cantidad de paneles visibles, en el orden de la reunión)
+alter table matinales add column if not exists pagina_liberada integer not null default 1;
+
+-- 2) Compromiso de clientes con compra, además del de kg
+alter table compromisos_dia add column if not exists clientes_compromiso integer;
+alter table compromisos_dia add column if not exists clientes_requerido numeric not null default 0;
+alter table compromisos_dia add column if not exists clientes_minimo integer not null default 0;
+drop function if exists compromiso_guardar(date, integer, numeric, numeric);
+create or replace function compromiso_guardar(p_fecha date, p_vendedor integer, p_kg numeric, p_requerido numeric, p_clientes integer default null, p_clientes_req numeric default 0)
+returns jsonb language plpgsql security definer set search_path = public as $f$
+declare mi integer; minimo numeric; previo numeric; prev_cli integer; min_cli integer; hoy date := (now() at time zone 'America/Argentina/Buenos_Aires')::date;
+begin
+  if auth.uid() is null then raise exception 'Ingresa con tu usuario'; end if;
+  select id_vendedor into mi from perfiles where id = auth.uid();
+  if not (es_jefe() or mi = p_vendedor) then raise exception 'Solo podes cargar tu propio compromiso'; end if;
+  if not es_jefe() and p_fecha < hoy then raise exception 'El compromiso de un dia que ya paso no se puede cargar'; end if;
+  minimo := ceil(greatest(coalesce(p_requerido, 0), 0) * 0.75);
+  if p_kg is null or p_kg <= 0 or p_kg < minimo then raise exception 'El compromiso no puede ser menor a % kg (el 75%% de lo que hay que vender por dia)', greatest(minimo, 1); end if;
+  min_cli := ceil(greatest(coalesce(p_clientes_req, 0), 0) * 0.75);
+  if p_clientes is not null and (p_clientes <= 0 or p_clientes < min_cli) then raise exception 'Los clientes con compra no pueden ser menos de % (el 75%% de lo que hay que lograr por dia)', greatest(min_cli, 1); end if;
+  select kg_compromiso, clientes_compromiso into previo, prev_cli from compromisos_dia where fecha = p_fecha and id_vendedor = p_vendedor;
+  if previo is not null and not es_jefe() and p_kg < previo then raise exception 'Ya te comprometiste con % kg: solo lo podes subir', previo; end if;
+  if prev_cli is not null and p_clientes is not null and not es_jefe() and p_clientes < prev_cli then raise exception 'Ya te comprometiste con % clientes: solo lo podes subir', prev_cli; end if;
+  insert into compromisos_dia (fecha, id_vendedor, kg_compromiso, kg_requerido, kg_minimo, clientes_compromiso, clientes_requerido, clientes_minimo, creado_por)
+  values (p_fecha, p_vendedor, p_kg, greatest(coalesce(p_requerido, 0), 0), minimo, p_clientes, greatest(coalesce(p_clientes_req, 0), 0), min_cli, auth.uid())
+  on conflict (fecha, id_vendedor) do update set kg_compromiso = excluded.kg_compromiso, kg_requerido = excluded.kg_requerido, kg_minimo = excluded.kg_minimo,
+    clientes_compromiso = coalesce(excluded.clientes_compromiso, compromisos_dia.clientes_compromiso), clientes_requerido = excluded.clientes_requerido, clientes_minimo = excluded.clientes_minimo, actualizado_en = now();
+  return jsonb_build_object('ok', true, 'kg', p_kg, 'minimo', minimo, 'clientes', p_clientes);
+end $f$;
+revoke execute on function compromiso_guardar(date, integer, numeric, numeric, integer, numeric) from public, anon;
+grant execute on function compromiso_guardar(date, integer, numeric, numeric, integer, numeric) to authenticated;
+
+-- 3) Ruta del dia: la ruta respeta la semana del ciclo y se devuelve la lista de TODOS los clientes (con marcas para los filtros)
+do $b$ declare d text; d2 text; begin
+  d := pg_get_functiondef('_matinal_datos(integer,date,date,date,integer)'::regprocedure);
+  d2 := replace(d, 'and dsem = any (regexp_split_to_array(coalesce(ru.dias_visita,''''), ''[,\s]+''))', 'and _ruta_toca(ru.periodicidad, ru.semana, p_fecha) and dsem = any (regexp_split_to_array(coalesce(ru.dias_visita,''''), ''[,\s]+''))');
+  d2 := replace(d2, '''total'', (select count(*) from base),', '''total'', (select count(*) from base), ''clientes'', (select coalesce(jsonb_agg(to_jsonb(x) order by x.cliente), ''[]''::jsonb) from (select b.cliente, b.id_cliente, b.ultima as ultima_compra, (p_fecha - b.ultima) as dias_sin_comprar, b.este_mes > 0 as compro_mes, (b.ultima is null or p_fecha - b.ultima > 30) as inactivo, (b.prev_imp > 0 and b.este_mes = 0) as grande, exists (select 1 from cuentas_corrientes cc where cc.tipo = ''CL'' and cc.codigo = b.id_cliente and coalesce(cc.vencido, 0) > 0) as deuda from base b) x),');
+  if d2 = d then raise exception 'no se pudo parchar'; end if;
+  execute d2;
+end $b$;

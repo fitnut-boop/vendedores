@@ -39,3 +39,6 @@ do $b$ declare d text; d2 text; begin
   if d2 = d then raise exception 'no se pudo parchar'; end if;
   execute d2;
 end $b$;
+
+-- La tabla matinales solo deja leer columnas permitidas: sumar la nueva
+grant select (pagina_liberada) on matinales to authenticated;

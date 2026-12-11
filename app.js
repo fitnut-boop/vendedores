@@ -558,8 +558,8 @@ const fFecha = iso => iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) : '';
 const sumarDiasIso = (iso, d) => { const x = new Date(iso + 'T12:00:00'); x.setDate(x.getDate() + d); return x.toISOString().slice(0, 10); };
 // Qué se le pidió al proveedor (solo Nestlé por ahora): se muestra debajo del estado del stock
 function infoPedido(it, sinStock) {
-  if (!/nestl/i.test(it.prov || '') || !Object.keys(pedidoMap).length) return '';
-  const p = pedidoMap[it.c] || { bultos: 0, fact: 0 };
+  const p = pedidoMap[it.c];   // solo están los artículos de Nestlé (los que figuran en el punto de pedido)
+  if (!p) return '';
   const llega = p.ultimo && p.dias ? sumarDiasIso(p.ultimo, p.dias) : '';
   const hoy = new Date().toISOString().slice(0, 10);
   const aprox = llega ? (llega >= hoy ? ` · llega aprox. el ${fFecha(llega)}` : ' · ya debería haber llegado, consultá') : '';

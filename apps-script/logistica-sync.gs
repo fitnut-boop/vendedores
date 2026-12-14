@@ -41,7 +41,16 @@ function sincronizarLogistica() {
     j.pedidos.forEach(p => {
       const r = reps.find(x => x.reparto === String(p.planilla || '')); if (!r) return;
       const E = ENT[r.clave] || {}, k = Object.keys(E).find(c => norm(c) === norm(p.cod)), d = k ? E[k] : null;
-      if (d && (d.pago || d.llegada || d.salida)) det[p.pedido] = { pago: d.pago || null, llegada: d.llegada || null, salida: d.salida || null };
+      if (d && (d.pago || d.llegada || d.salida || d.resultado)) {
+        det[p.pedido] = { pago: d.pago || null, llegada: d.llegada || null, salida: d.salida || null, resultado: d.resultado || null, motivo: d.motivo || null, comentario: d.comentario || null,
+          montoRechazado: d.montoRechazado || 0, montoFinal: d.montoFinal != null ? d.montoFinal : null };
+        // El rechazo lo marca el repartidor en el momento; la nota de credito llega recien con la liquidacion (4to dia). Igual que la app de logistica: manda lo que marco el repartidor.
+        if (d.resultado === 'total' || d.resultado === 'parcial') {
+          p.estado = d.resultado;
+          if (!p.detalle && d.motivo) p.detalle = String(d.motivo) + (d.comentario ? ' · ' + d.comentario : '');
+          if (!(Number(p.nc) > 0)) p.nc = d.resultado === 'total' ? (Number(p.importe) || 0) : (Number(d.montoRechazado) || 0);
+        }
+      }
     });
     Logger.log('Entregas con detalle de la app: ' + Object.keys(det).length + ' de ' + j.pedidos.length);
   } catch (e) { Logger.log('Detalle de entregas: ' + e); }

@@ -468,9 +468,9 @@ async function pdvRepositorio() {
   const q = await sb.rpc('pdv_repositorio', { p_mes: mes.value + '-01' });
   if (q.error) { est.textContent = /does not exist|schema cache/i.test(q.error.message) ? 'Todavía no está creado el repositorio. Avisá al administrador.' : msgErr(q.error); return; }
   const filas = q.data || [];
-  est.textContent = filas.length ? `${filas.length} ${filas.length === 1 ? 'archivo' : 'archivos'} en el mes${esJefe ? '' : ' (solo los tuyos)'}.` : 'No hay fotos cargadas en este mes.';
+  est.textContent = filas.length ? `${filas.length} ${filas.length === 1 ? 'archivo' : 'archivos'} en el mes.` : 'No hay fotos cargadas en este mes.';
   for (const m of filas) {
-    const src = sb.storage.from('pdv-fotos').getPublicUrl(m.ruta).data.publicUrl, w = el('figure');
+    const src = sb.storage.from('pdv-fotos').getPublicUrl(m.ruta).data.publicUrl, w = el('figure', 'pdv-mosaico');
     if (m.tipo === 'video') { const v = el('video', 'pdv-th'); v.src = src; v.controls = true; v.preload = 'metadata'; v.setAttribute('playsinline', ''); w.append(v); }
     else { const im = el('img', 'pdv-th'); im.src = src; im.alt = 'Foto'; im.loading = 'lazy'; im.addEventListener('click', () => pdvVerFoto(src)); w.append(im); }
     w.append(el('figcaption', null, `${new Date(m.fecha).toLocaleDateString('es-AR')} · ${m.cliente || 'N° ' + m.n}${m.categoria ? ' · ' + m.categoria : ''}${m.cargo ? ' · Cargó: ' + m.cargo : ''}`));

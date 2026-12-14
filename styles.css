@@ -1648,3 +1648,16 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .rut-anul{margin-top:16px;border:1px dashed #cbd5e1;border-radius:14px;padding:10px 14px;background:#fafafa}
 .rut-anul>summary{cursor:pointer;font-weight:700;color:#991b1b}
 .rut-card.anulado{border-left-color:#94a3b8;background:#f8fafc}
+/* Top 5 productos */
+.top-grid{display:grid;grid-template-columns:1fr;gap:18px;margin-top:8px}
+@media (min-width:900px){.top-grid{grid-template-columns:1fr 1fr}}
+.top-col h5{margin:0 0 8px;font-size:15px}
+.top-it{display:flex;align-items:center;gap:12px;padding:8px 10px;border:1px solid #e2e8f0;border-radius:14px;background:#fff;margin-bottom:8px}
+.top-n{width:26px;height:26px;border-radius:50%;background:#16306e;color:#fff;font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center;flex:none}
+.top-foto{width:56px;height:56px;border-radius:10px;border:1px solid #e2e8f0;background:#f8fafc;display:flex;align-items:center;justify-content:center;font-size:26px;flex:none;overflow:hidden}
+.top-foto img{width:100%;height:100%;object-fit:contain}
+.top-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.top-info b{font-size:14px;color:#0b2a6b;line-height:1.2}
+.top-bar{height:7px;border-radius:999px;background:#e8eef9;overflow:hidden}
+.top-bar i{display:block;height:100%;background:linear-gradient(90deg,#2456c8,#5b8def);border-radius:999px}
+.top-val{font-weight:800;color:#0f172a;white-space:nowrap;font-size:15px}

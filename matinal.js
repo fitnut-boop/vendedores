@@ -843,6 +843,7 @@ function matAltasGraficos(body, a) {
 function matStock(body, s) {
   if (!s) { body.append(el('p', 'hint', 'Todavía no llegan los datos de stock de la app de logística.')); return; }
   const cuando = s.actualizado ? new Date(s.actualizado).toLocaleString('es-AR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : '';
+  matTopProductos(body);
   body.append(el('p', 'mat-lead', `Stock actual${cuando ? ' · actualizado el ' + cuando : ''} · ${nf0.format(s.articulos)} artículos con stock`));
   const nf1 = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 1 });
   const dc = d => (d < 0 ? 'Vencido hace ' + (-d) + (d === -1 ? ' día' : ' días') : d === 0 ? 'Vence hoy' : 'Vence en ' + d + (d === 1 ? ' día' : ' días'));
@@ -880,7 +881,6 @@ function matStock(body, s) {
     t.onclick = () => elegir(g.k); tiles.append(t);
   }
   body.append(tiles, el('small', 'hint', 'Los días de stock se calculan con lo vendido (facturado) en los últimos 30 días.'), panel);
-  matTopProductos(body);
   elegir((G.find(g => g.l.length) || G[0]).k);
 }
 
@@ -1068,9 +1068,23 @@ async function matTopProductos(body, fecha) {
     cont.replaceChildren(el('p', 'hint', 'Cargando…'));
     const r = await sb.rpc('top_productos', { p_desde: modo === 'mes' ? ini : h30, p_hasta: f });
     if (r.error || !r.data) { cont.replaceChildren(el('p', 'hint', r.error ? msgErr(r.error) : 'Sin datos.')); return; }
-    const lista = (tit, arr, col) => { const c = el('div', 'mat-top'); c.append(el('h5', null, tit)); c.append(matTabla(['#', 'Producto', col.t], arr.map((x, i) => [String(i + 1), x.descripcion, col.f(x)]), true)); return c; };
-    const g = el('div', 'mat-top-grid');
-    g.append(lista('Por kilos', r.data.kg || [], { t: 'Kg', f: x => `${nf0.format(x.kg)} kg` }), lista('Por facturación (estimada)', r.data.fact || [], { t: 'Facturación', f: x => dinero(x.fact) }));
+    const FOTOS = new Set([146, 204, 441, 444, 461, 473, 489, 490, 550, 560, 564, 567, 657, 658, 659, 677, 693, 694, 695, 696, 697, 698, 703, 713, 741, 745, 780, 803, 845, 850, 851, 859]);
+    const lista = (tit, ico, arr, val, txt) => {
+      const c = el('div', 'top-col'), max = Math.max(1, ...arr.map(x => val(x)));
+      c.append(el('h5', null, ico + ' ' + tit));
+      arr.forEach((x, i) => {
+        const f = el('div', 'top-it'), foto = el('div', 'top-foto');
+        if (FOTOS.has(Number(x.id_articulo))) { const im = el('img'); im.src = 'fotos-pdv/' + x.id_articulo + '.jpg'; im.alt = ''; im.loading = 'lazy'; im.onerror = () => { foto.textContent = '📦'; im.remove(); }; foto.append(im); } else foto.textContent = '📦';
+        const info = el('div', 'top-info'), bar = el('div', 'top-bar'), rell = el('i'); rell.style.width = Math.max(4, val(x) / max * 100) + '%'; bar.append(rell);
+        info.append(el('b', null, x.descripcion), bar);
+        f.append(el('span', 'top-n', String(i + 1)), foto, info, el('span', 'top-val', txt(x)));
+        c.append(f);
+      });
+      if (!arr.length) c.append(el('p', 'hint', 'Sin datos.'));
+      return c;
+    };
+    const g = el('div', 'top-grid');
+    g.append(lista('Por kilos', '⚖️', r.data.kg || [], x => x.kg, x => `${nf0.format(x.kg)} kg`), lista('Por facturación (estimada)', '💲', r.data.fact || [], x => x.fact, x => dinero(x.fact)));
     cont.replaceChildren(g, el('small', 'hint', 'La facturación es una estimación: bultos vendidos × precio de lista General, sin bonificaciones.'));
   };
   await pintar();

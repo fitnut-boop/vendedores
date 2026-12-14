@@ -14,3 +14,4 @@ grant execute on function abm_padron() to authenticated;
 
 -- Vista del mes (matinal): padron dia a dia. padron_diario(fecha, altas, bajas, padron_fin) cargada desde Chess (solo conteos).
 -- abm_mes(p_fecha date) -> { actual, inicio, dias[] } (solo jefe).
+-- abm_mes ahora tambien devuelve por_vendedor (altas del mes y cuantas ya compraron).

@@ -253,7 +253,7 @@ async function matExtra(m) {
   const r = await sb.rpc('matinal_extra', { p_fecha: m.fecha, p_meses: (m.temas.find(t => t.k === 'altas') || {}).meses || 3 });
   if (r.error) return null;
   const ex = r.data || {};
-  if (on('altas')) { const [a, pd] = await Promise.all([sb.rpc('matinal_abm', { p_fecha: m.fecha }), sb.rpc('abm_mes', { p_fecha: m.fecha })]); if (!a.error) ex.abm = a.data; if (!pd.error) ex.padron = pd.data; }
+  if (on('altas')) { const [a, pd, pm] = await Promise.all([sb.rpc('matinal_abm', { p_fecha: m.fecha }), sb.rpc('abm_mes', { p_fecha: m.fecha }), sb.rpc('abm_padron')]); if (!a.error) ex.abm = a.data; if (!pd.error) ex.padron = pd.data; if (!pm.error) ex.meses = pm.data; }
   return ex;
 }
 
@@ -632,7 +632,7 @@ function matCuerpo(body, t, e, datos, per, miId, av, extra) {
     });
   } else if (t.k === 'altas') {
     const meses = e.meses || 3;
-    if (esJefe && extra && extra.abm) matAbm(body, extra.abm, extra.padron);
+    if (esJefe && extra && extra.abm) matAbm(body, extra.abm, extra.padron, extra.meses);
     body.append(el('p', 'mat-lead', `Detalle de altas de los últimos ${meses} meses y cuántas ya compraron`));
     matPorVendedor(body, datos, t.k, miId, v => `${v.altas.altas} altas · ${v.altas.compraron} compraron`, (c, v) => {
       if (!v.altas.detalle.length) c.append(el('p', 'hint', 'Sin altas en el período.'));
@@ -1059,23 +1059,49 @@ function matLinea(serie, color, o = {}) {
   return svg;
 }
 
-function matAbm(body, a, p) {
+// Barras hacia arriba (altas, verde) y hacia abajo (bajas, rojo) por período: serie = [{ et, up, down }]
+function matBarrasAB(serie) {
+  const W = 640, H = 300, pl = 10, pr = 10, pt = 22, pb = 54, NS = 'http://www.w3.org/2000/svg';
+  const mxU = Math.max(1, ...serie.map(x => x.up)), mxD = Math.max(1, ...serie.map(x => x.down)), tot = mxU + mxD;
+  const base = pt + (H - pt - pb) * mxU / tot, esc = (H - pt - pb) / tot, paso = (W - pl - pr) / serie.length, bw = Math.min(46, paso * 0.6);
+  const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('class', 'abm-linea');
+  const mk = (t, at, tx) => { const e = document.createElementNS(NS, t); for (const k in at) e.setAttribute(k, at[k]); if (tx != null) e.textContent = tx; svg.append(e); return e; };
+  mk('line', { x1: pl, x2: W - pr, y1: base, y2: base, stroke: '#94a3b8', 'stroke-width': 1.5 });
+  serie.forEach((x, i) => {
+    const cx = pl + paso * (i + 0.5), hu = x.up * esc, hd = x.down * esc, sal = x.up - x.down;
+    if (x.up) { mk('rect', { x: cx - bw / 2, y: base - hu, width: bw, height: hu, rx: 4, fill: '#10b981' }); mk('text', { x: cx, y: base - hu - 5, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 700, fill: '#047857' }, '+' + nf0.format(x.up)); }
+    if (x.down) { mk('rect', { x: cx - bw / 2, y: base, width: bw, height: hd, rx: 4, fill: '#dc2626' }); mk('text', { x: cx, y: base + hd + 14, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 700, fill: '#b91c1c' }, '−' + nf0.format(x.down)); }
+    mk('text', { x: cx, y: H - 24, 'text-anchor': 'middle', 'font-size': 12, fill: '#334155' }, x.et);
+    mk('text', { x: cx, y: H - 8, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 700, fill: sal >= 0 ? '#047857' : '#b91c1c' }, (sal > 0 ? '+' : sal < 0 ? '−' : '') + nf0.format(Math.abs(sal)));
+  });
+  return svg;
+}
+
+function matAbm(body, a, p, pm) {
   const sg = v => (v > 0 ? '+' : v < 0 ? '−' : '') + nf0.format(Math.abs(v));
-  const dias = p && p.dias ? p.dias : [];
-  if (dias.length) {
-    const mesN = matMesNombre(mat.actual.fecha.slice(0, 7)), n = dias.length;
-    const ini = p.inicio != null ? p.inicio : dias[0].padron_fin - dias[0].altas + dias[0].bajas;
-    const hoy = Number(p.actual) || dias[n - 1].padron_fin, alt = dias.reduce((x, d) => x + d.altas, 0), baj = dias.reduce((x, d) => x + d.bajas, 0), dif = hoy - ini, crece = dif >= 0;
-    const v = el('div', 'abm-veredicto ' + (dif === 0 ? '' : crece ? 'sube' : 'baja'));
-    v.append(el('span', 'abm-flecha', dif === 0 ? '▬' : crece ? '▲' : '▼'));
-    const tx = el('div'); tx.append(el('b', null, dif === 0 ? 'El padrón se mantiene' : crece ? 'El padrón está creciendo' : 'El padrón está decreciendo'),
-      el('span', null, `${mesN} arrancó con ${nf0.format(ini)} clientes y hoy hay ${nf0.format(hoy)} (${sg(dif)}): entraron ${nf0.format(alt)} y se dieron de baja ${nf0.format(baj)}.`));
+  const corto = ym => matMesNombre(ym).slice(0, 3), mesN = matMesNombre(mat.actual.fecha.slice(0, 7));
+  const serie = pm && pm.serie && pm.serie.length ? pm.serie.map(x => ({ ...x })) : [];
+  if (serie.length) {
+    serie[serie.length - 1].padron_fin = pm.actual;
+    const ult = serie[serie.length - 1], hace3 = serie[Math.max(0, serie.length - 4)], d3 = ult.padron_fin - hace3.padron_fin, crece = d3 >= 0;
+    const v = el('div', 'abm-veredicto ' + (crece ? 'sube' : 'baja'));
+    v.append(el('span', 'abm-flecha', crece ? '▲' : '▼'));
+    const tx = el('div'); tx.append(el('b', null, crece ? 'El padrón está creciendo' : 'El padrón está decreciendo'), el('span', null, `Hoy hay ${nf0.format(pm.actual)} clientes activos. En los últimos 3 meses ${crece ? 'ganamos' : 'perdimos'} ${nf0.format(Math.abs(d3))} (${sg(d3)}).`));
     v.append(tx); body.append(v);
-    body.append(matChips([['Arrancó el mes', nf0.format(ini)], ['🆕 Altas', '+' + nf0.format(alt)], ['⬇️ Bajas', '−' + nf0.format(baj)], ['Hoy', nf0.format(hoy)]]));
-    const serie = dias.map((d, i) => ({ et: String(Number(d.fecha.slice(8))), v: i === n - 1 ? hoy : d.padron_fin }));
-    body.append(matPanel(`Cómo se movió el padrón en ${mesN}`, 'Clientes activos día a día. Cada baja grande se ve como una caída.', matLinea(serie, '#14306f', { pocas: true, cadaEt: n > 16 ? 3 : 1 })));
-    body.append(el('small', 'hint', 'Altas y bajas según Chess (fecha de alta y de baja del cliente).'));
+    // 1) Altas hacia arriba, bajas hacia abajo, por mes
+    const p1 = matPanel('Altas y bajas por mes', 'Verde hacia arriba: clientes nuevos. Rojo hacia abajo: clientes dados de baja. Abajo de cada mes, el saldo.', matBarrasAB(serie.map(x => ({ et: corto(x.mes), up: x.altas, down: x.bajas }))));
+    body.append(p1);
   }
+  // 2) Altas del mes de cada vendedor
+  const pv = p && p.por_vendedor ? p.por_vendedor : [];
+  if (pv.length) {
+    const tot = pv.reduce((x, v) => x + v.altas, 0);
+    const p2 = matPanel(`Altas de ${mesN} por vendedor`, `${nf0.format(tot)} altas asignadas a un vendedor. Verde oscuro: ya compraron; claro: todavía no.`, matColumnas(pv.map(v => ({ et: v.nombre, vals: [v.compraron, v.altas - v.compraron] })), ['#059669', '#a7f3d0'], { apilado: true }));
+    p2.append(matLeyenda([['#059669', 'Ya compraron'], ['#a7f3d0', 'Todavía no compraron']])); body.append(p2);
+  }
+  // 3) Cómo varía el padrón (clientes activos a fin de cada mes)
+  if (serie.length) body.append(matPanel('Cómo varía el padrón', 'Clientes activos al final de cada mes. Punto verde: ese mes subió; rojo: bajó.', matLinea(serie.map(x => ({ et: corto(x.mes), v: x.padron_fin })), '#14306f')));
+  body.append(el('small', 'hint', 'Altas y bajas según Chess (fecha de alta y de baja del cliente). El mes en curso está incompleto.'));
   const det = el('details', 'mat-vend'); det.append(el('summary', null, 'Ver detalle por vendedor'));
   const neto = v => (v.altas + v.reactivados) - v.bajas;
   det.append(matTabla(['Vendedor', 'Altas (30 días)', 'Reactivados', 'Bajas (60+ días sin comprar)', 'Saldo'], (a.por_vendedor || []).map(v => [v.nombre, nf0.format(v.altas), nf0.format(v.reactivados), nf0.format(v.bajas), { t: sg(neto(v)), c: 'mat-est2 ' + (neto(v) > 0 ? 'est-ok' : neto(v) < 0 ? 'est-mal' : '') }])));

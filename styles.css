@@ -1573,3 +1573,9 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .pdv-mosaico{position:relative;margin:0;border-radius:14px;overflow:hidden;background:#0f172a;aspect-ratio:1/1;box-shadow:0 1px 3px rgba(10,26,63,.15)}
 .pdv-mosaico .pdv-th{width:100%;height:100%;object-fit:cover;border-radius:0}
 .pdv-mosaico figcaption{position:absolute;left:0;right:0;bottom:0;padding:22px 10px 8px;color:#fff;font-size:12px;line-height:1.3;text-align:left;margin:0;background:linear-gradient(transparent,rgba(0,0,0,.78))}
+/* Matinal: elegir fotos de ejecución del repositorio */
+.mat-pdv{margin-bottom:10px}
+.pdv-elegible{cursor:pointer;outline:3px solid transparent}
+.pdv-elegible.on{outline-color:#16a34a}
+.pdv-elegible .pdv-tilde{position:absolute;top:8px;right:8px;width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,.85);color:transparent;display:flex;align-items:center;justify-content:center;font-weight:800;border:2px solid #fff}
+.pdv-elegible.on .pdv-tilde{background:#16a34a;color:#fff}

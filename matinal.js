@@ -100,7 +100,7 @@ async function matEditor() {
   const { data: arch } = await sb.from('matinal_archivos').select('*').eq('matinal_id', m.id).order('subido_en');
   mat.archivos = arch || [];
   caja.append(el('h3', null, (m.tipo === 'matinal' ? 'Matinal ' : 'Vespertina ') + matFecha(m.fecha)));
-  caja.append(el('p', 'hint', 'Los temas obligatorios ya están incluidos. Podés elegir hasta 2 opcionales. Los vendedores la ven recién cuando la autorices.'));
+  caja.append(el('p', 'hint', 'Los temas obligatorios ya están incluidos. Podés elegir todos los opcionales que quieras. Los vendedores la ven recién cuando la autorices.'));
   const gOb = el('div', 'mat-grid'), gOp = el('div', 'mat-grid');
   caja.append(el('h4', 'mat-sec', 'Obligatorios'), gOb, el('h4', 'mat-sec', 'Opcionales'), gOp);
   const temas = MAT_TEMAS.map(t => ({ ...(m.temas.find(x => x.k === t.k) || { k: t.k, on: matOb(t, m), txt: '', meses: 3 }) }));
@@ -122,7 +122,7 @@ async function matEditor() {
     refs[t.k] = { cb, tx, me };
   }
   // Máximo 2 temas opcionales por reunión
-  const MAX_OP = 2, opc = MAT_TEMAS.filter(t => !matOb(t, m)), nOp = () => opc.filter(t => refs[t.k].cb.checked).length;
+  const MAX_OP = 99, opc = MAT_TEMAS.filter(t => !matOb(t, m)), nOp = () => opc.filter(t => refs[t.k].cb.checked).length;
   const aviso = el('p', 'mat-comp-msg'); gOp.before(aviso);
   for (const t of opc) refs[t.k].cb.addEventListener('change', () => {
     if (refs[t.k].cb.checked && nOp() > MAX_OP) { refs[t.k].cb.checked = false; refs[t.k].cb.dispatchEvent(new Event('change')); aviso.textContent = 'Podés elegir como máximo 2 temas opcionales. Sacá uno para poder elegir otro.'; } else aviso.textContent = '';
@@ -156,7 +156,8 @@ function matArchivosBox(tema) {
     for (const f of mat.archivos.filter(x => x.tema === tema)) {
       const r = el('div', 'mat-arch-it'), b = el('button', 'link', '✕ Quitar'); b.type = 'button';
       b.addEventListener('click', async () => {
-        await sb.storage.from('matinal').remove([f.ruta]); await sb.from('matinal_archivos').delete().eq('id', f.id);
+        if (!f.ruta.startsWith('pdv:')) await sb.storage.from('matinal').remove([f.ruta]);
+        await sb.from('matinal_archivos').delete().eq('id', f.id);
         mat.archivos = mat.archivos.filter(y => y.id !== f.id); pintar();
       });
       r.append(el('span', null, f.nombre), b);
@@ -187,7 +188,43 @@ function matArchivosBox(tema) {
     }
     inp.value = ''; pintar();
   });
-  caja.append(inp, lista); pintar(); return caja;
+  if (tema === 'ejecucion') caja.append(matElegirPdv(pintar));
+  caja.append(el('small', 'hint', tema === 'ejecucion' ? 'Además, podés subir otras fotos o videos:' : ''), inp, lista); pintar(); return caja;
+}
+
+// Ejecución: elegir entre las fotos que cargaron los vendedores en el Gestor de puntos de venta (repositorio del mes)
+function matElegirPdv(repintar) {
+  const caja = el('div', 'mat-pdv'), mes = el('input'); mes.type = 'month'; mes.value = pdvMesIso();
+  const lab = el('label', 'pdv-repo-mes', 'Fotos de ejecución de PDV · mes '); lab.append(mes);
+  const est = el('p', 'hint'), g = el('div', 'pdv-mosaicos');
+  caja.append(lab, est, g);
+  const cargar = async () => {
+    est.textContent = 'Cargando…'; g.replaceChildren();
+    const q = await sb.rpc('pdv_repositorio', { p_mes: mes.value + '-01' });
+    if (q.error) { est.textContent = msgErr(q.error); return; }
+    const filas = q.data || [];
+    est.textContent = filas.length ? 'Tocá las que querés mostrar en la reunión.' : 'No hay fotos de ejecución cargadas en este mes.';
+    for (const m of filas) {
+      const ruta = 'pdv:' + m.ruta, w = el('figure', 'pdv-mosaico pdv-elegible'), src = sb.storage.from('pdv-fotos').getPublicUrl(m.ruta).data.publicUrl;
+      if (m.tipo === 'video') { const v = el('video', 'pdv-th'); v.src = src; v.muted = true; v.preload = 'metadata'; w.append(v); } else { const im = el('img', 'pdv-th'); im.src = src; im.alt = ''; im.loading = 'lazy'; w.append(im); }
+      const nombre = `${m.cliente || 'N° ' + m.n}${m.categoria ? ' · ' + m.categoria : ''}${m.cargo ? ' · ' + m.cargo : ''}`;
+      w.append(el('figcaption', null, `${new Date(m.fecha).toLocaleDateString('es-AR')} · ${nombre}`));
+      const marca = el('span', 'pdv-tilde', '✓'); w.append(marca);
+      const hay = () => mat.archivos.find(a => a.tema === 'ejecucion' && a.ruta === ruta);
+      w.classList.toggle('on', !!hay());
+      w.addEventListener('click', async () => {
+        const ya = hay();
+        if (ya) { const r = await sb.from('matinal_archivos').delete().eq('id', ya.id); if (r.error) { alert(msgErr(r.error)); return; } mat.archivos = mat.archivos.filter(a => a.id !== ya.id); }
+        else {
+          const r = await sb.from('matinal_archivos').insert({ matinal_id: mat.actual.id, tema: 'ejecucion', nombre, ruta, mime: m.tipo === 'video' ? 'video/mp4' : 'image/jpeg', comentario: nombre }).select().single();
+          if (r.error) { alert(msgErr(r.error)); return; } mat.archivos.push(r.data);
+        }
+        w.classList.toggle('on', !!hay()); repintar();
+      });
+      g.append(w);
+    }
+  };
+  mes.addEventListener('change', cargar); cargar(); return caja;
 }
 
 /* ---------- La reunión (vendedor y Mati) ---------- */
@@ -361,7 +398,8 @@ function matBotonCerrar(m, grande) {
 }
 
 async function matFirmar() {
-  const rutas = mat.archivos.map(a => a.ruta); if (!rutas.length) return;
+  for (const a of mat.archivos) if (a.ruta.startsWith('pdv:')) mat.urls[a.ruta] = sb.storage.from('pdv-fotos').getPublicUrl(a.ruta.slice(4)).data.publicUrl;
+  const rutas = mat.archivos.map(a => a.ruta).filter(r => !r.startsWith('pdv:')); if (!rutas.length) return;
   const { data } = await sb.storage.from('matinal').createSignedUrls(rutas, 3600);
   for (const d of data || []) if (d.signedUrl) mat.urls[d.path] = d.signedUrl;
 }

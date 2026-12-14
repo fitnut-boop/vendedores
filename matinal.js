@@ -18,7 +18,9 @@ const matEsPrimera = m => !mat.lista.some(x => x.id !== m.id && x.fecha.slice(0,
 // Fecha con la que se calcula el avance: la primera reunión del mes muestra el cierre del mes anterior
 const matFechaAvance = m => (matEsPrimera(m) ? iso(new Date(Number(m.fecha.slice(0, 4)), Number(m.fecha.slice(5, 7)) - 1, 0)) : m.fecha);
 // Obligatorio: los fijos y, en la primera reunión del mes, los reconocimientos
-const matOb = (t, m) => !!t.ob || (t.k === 'reconocimientos' && matEsPrimera(m));
+const matOb = (t, m) => !!t.ob;
+// Sugerido: opcional que queda ya marcado (los reconocimientos en la primera reunión del mes)
+const matSug = (t, m) => t.k === 'reconocimientos' && matEsPrimera(m);
 const matTema = k => MAT_TEMAS.find(t => t.k === k);
 const mat = { lista: [], uno: [], actual: null, archivos: [], notas: [], vendedores: [], vend: null, editando: false, urls: {} };
 
@@ -103,13 +105,13 @@ async function matEditor() {
   caja.append(el('p', 'hint', 'Los temas obligatorios ya están incluidos. Podés elegir todos los opcionales que quieras. Los vendedores la ven recién cuando la autorices.'));
   const gOb = el('div', 'mat-grid'), gOp = el('div', 'mat-grid');
   caja.append(el('h4', 'mat-sec', 'Obligatorios'), gOb, el('h4', 'mat-sec', 'Opcionales'), gOp);
-  const temas = MAT_TEMAS.map(t => ({ ...(m.temas.find(x => x.k === t.k) || { k: t.k, on: matOb(t, m), txt: '', meses: 3 }) }));
+  const temas = MAT_TEMAS.map(t => ({ ...(m.temas.find(x => x.k === t.k) || { k: t.k, on: matOb(t, m) || matSug(t, m), txt: '', meses: 3 }) }));
   const refs = {};
   for (const t of MAT_TEMAS) {
     const e = temas.find(x => x.k === t.k), ob = matOb(t, m), box = el('div', 'mat-tema' + (ob ? ' ob' : ''));
     const lab = el('label', 'mat-chk'), cb = el('input'); cb.type = 'checkbox'; cb.checked = e.on || ob; cb.disabled = ob;
     lab.append(el('span', 'mat-ico', t.ico), el('b', null, t.n));
-    if (ob) lab.append(el('em', 'mat-ob', 'Incluido')); else { const sw = el('span', 'mat-sw'); lab.append(cb, sw); }
+    if (ob) lab.append(el('em', 'mat-ob', 'Incluido')); else { const sw = el('span', 'mat-sw'); if (matSug(t, m)) lab.append(el('em', 'mat-ob', 'Sugerido')); lab.append(cb, sw); }
     box.append(lab);
     const det = el('div', 'mat-det'); det.hidden = !cb.checked || !!t.ob; box.classList.toggle('on', cb.checked);
     cb.addEventListener('change', () => { det.hidden = !cb.checked; box.classList.toggle('on', cb.checked); });

@@ -1062,7 +1062,6 @@ async function matTopProductos(body, fecha) {
   const f = fecha || iso(new Date()), ini = iso(new Date(f.slice(0, 7) + '-01T12:00:00')), h30 = iso(new Date(new Date(f + 'T12:00:00').getTime() - 29 * 86400000));
   const cab = el('div', 'mat-chips'); let modo = 'mes';
   const cont = el('div'); caja.append(el('h4', null, '🏆 Top 5 productos más vendidos'), cab, cont);
-  const dinero = n => '$ ' + nf0.format(n);
   const pintar = async () => {
     cab.replaceChildren(...[['mes', 'Este mes'], ['30', 'Últimos 30 días']].map(([k, t]) => { const b = el('button', 'btn ' + (modo === k ? '' : 'sec'), t); b.type = 'button'; b.onclick = () => { modo = k; pintar(); }; return b; }));
     cont.replaceChildren(el('p', 'hint', 'Cargando…'));
@@ -1084,8 +1083,8 @@ async function matTopProductos(body, fecha) {
       return c;
     };
     const g = el('div', 'top-grid');
-    g.append(lista('Por kilos', '⚖️', r.data.kg || [], x => x.kg, x => `${nf0.format(x.kg)} kg`), lista('Por facturación (estimada)', '💲', r.data.fact || [], x => x.fact, x => dinero(x.fact)));
-    cont.replaceChildren(g, el('small', 'hint', 'La facturación es una estimación: bultos vendidos × precio de lista General, sin bonificaciones.'));
+    g.append(lista('Por kilos', '⚖️', r.data.kg || [], x => x.kg, x => `${nf0.format(x.kg)} kg`), lista('Por unidades', '🔢', r.data.unid || [], x => x.unid, x => `${nf0.format(x.unid)} u.`));
+    cont.replaceChildren(g, el('small', 'hint', 'Unidades = bultos vendidos × unidades por bulto.'));
   };
   await pintar();
 }

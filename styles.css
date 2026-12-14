@@ -1661,3 +1661,12 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .top-bar{height:7px;border-radius:999px;background:#e8eef9;overflow:hidden}
 .top-bar i{display:block;height:100%;background:linear-gradient(90deg,#2456c8,#5b8def);border-radius:999px}
 .top-val{font-weight:800;color:#0f172a;white-space:nowrap;font-size:15px}
+/* Análisis ABM */
+.abm-veredicto{display:flex;align-items:center;gap:16px;padding:16px 18px;border-radius:16px;margin:8px 0 12px;border:1px solid}
+.abm-veredicto.sube{background:#ecfdf5;border-color:#a7f3d0;color:#065f46}
+.abm-veredicto.baja{background:#fef2f2;border-color:#fecaca;color:#991b1b}
+.abm-veredicto b{display:block;font-size:22px;line-height:1.2}
+.abm-veredicto span{font-size:14px}
+.abm-flecha{font-size:40px;line-height:1}
+.abm-linea{width:100%;height:auto;margin-top:8px}
+.abm-sub{margin:18px 0 6px;font-size:17px;color:#0b2a6b}

@@ -43,6 +43,7 @@ document.querySelectorAll('[data-cm]').forEach(b => b.addEventListener('click', 
 }));
 
 async function cargarCategorias() {
+  { const t = $('#catTop'); if (t) t.replaceChildren(); }
   if (catModo === 'ccc') return cargarCCC();
   const cont = $('#catCont'), est = $('#catEstado');
   if (!sb) { est.textContent = 'Disponible al conectar con Supabase.'; return; }
@@ -90,6 +91,7 @@ async function cargarCategorias() {
   for (const f of filas) tabla.append(fila(f));
   tabla.append(fila(total), fila(nestle));
   cont.replaceChildren(tabla);
+  if (esJefe && typeof matTopProductos === 'function') matTopProductos($('#catTop'), iso(corte));
   const sinAnio = filas.some(f => f.anio == null);
   $('#catNota').textContent = `Proyección = acumulado ÷ días hábiles trabajados × días hábiles del mes. En ritmo si la proyección llega al 100% del objetivo. Kg/día nec. = kilos que faltan ÷ días hábiles restantes.` +
     (sinAnio ? ` La comparación con ${etAnio} aparece cuando se cargue ese mes.` : '') +

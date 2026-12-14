@@ -843,7 +843,6 @@ function matAltasGraficos(body, a) {
 function matStock(body, s) {
   if (!s) { body.append(el('p', 'hint', 'Todavía no llegan los datos de stock de la app de logística.')); return; }
   const cuando = s.actualizado ? new Date(s.actualizado).toLocaleString('es-AR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : '';
-  matTopProductos(body);
   body.append(el('p', 'mat-lead', `Stock actual${cuando ? ' · actualizado el ' + cuando : ''} · ${nf0.format(s.articulos)} artículos con stock`));
   const nf1 = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 1 });
   const dc = d => (d < 0 ? 'Vencido hace ' + (-d) + (d === -1 ? ' día' : ' días') : d === 0 ? 'Vence hoy' : 'Vence en ' + d + (d === 1 ? ' día' : ' días'));

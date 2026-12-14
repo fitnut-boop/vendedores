@@ -1,2 +1,3 @@
 -- Funciones creadas en la base (solo jefe): matinal_abm(p_fecha date) -> altas (30 dias), bajas (compraban y 60+ dias sin comprar), reactivados por vendedor;
 -- top_productos(p_desde date, p_hasta date) -> top 5 por kg y por facturacion estimada (bultos x precio de lista General).
+-- ruta_detalle(p_ids integer[], p_fecha date): domicilio, telefono y categorias compradas (60 dias) de los clientes de la ruta; el vendedor solo recibe los de su ruta.

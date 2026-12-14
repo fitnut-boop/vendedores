@@ -318,6 +318,8 @@ async function matReunion() {
 
   // Javi (id 1) solo viene a las reuniones de los lunes
   if (datos && new Date(m.fecha + 'T12:00:00').getDay() !== 1) datos = datos.filter(v => v.id !== 1);
+  // Mapa de rutas: las de todos los vendedores (cada uno ve por dónde van los demás)
+  mat.rutasMapa = (datos || []).map(v => ({ id: v.id, nombre: v.nombre, clientes: (v.ruta && !Array.isArray(v.ruta) && v.ruta.clientes) || [] }));
   if (!esJefe && datos) datos = datos.filter(v => v.id === miId);
   const paginas = [];   // { t, sec, btn }
   let cur = 0;
@@ -589,6 +591,7 @@ function matCuerpo(body, t, e, datos, per, miId, av, extra) {
   } else if (t.k === 'ruta') {
     body.append(el('p', 'mat-lead', `Ruta de hoy, ${matFecha(mat.actual.fecha)}`));
     const N = R => (R && !Array.isArray(R) ? R : null);
+    matMapaRutas(body, mat.rutasMapa || [], miId);
     matPorVendedor(body, datos, t.k, miId, v => N(v.ruta) ? `${v.ruta.total} clientes · ${v.ruta.inactivos.length} sin comprar · ${v.ruta.grandes.length} grandes · ${v.ruta.cuentas.length} con deuda` : `${(v.ruta || []).length} clientes`, (c, v) => {
       const R = N(v.ruta);
       if (!R) { c.append(el('p', 'hint', 'Esta reunión se guardó con el formato anterior de la ruta.')); return; }
@@ -596,16 +599,13 @@ function matCuerpo(body, t, e, datos, per, miId, av, extra) {
       if (R.clientes) {
         const cc = new Map((R.cuentas || []).map(x => [x.id_cliente, x]));
         const FIL = [['todos', 'Todos', () => true], ['inactivo', 'Hace mucho que no nos compran', x => x.inactivo], ['grande', 'Grandes que todavía no compraron', x => x.grande], ['deuda', 'Cuenta corriente vencida', x => x.deuda], ['nomes', 'No compraron este mes', x => !x.compro_mes]];
-        const barra = el('div', 'mat-rtabs'), tabla = el('div'); let sel = 'todos';
+        const barra = el('div', 'mat-rtabs'), tabla = el('div'); let sel = 'todos', det = null;
+        sb.rpc('ruta_detalle', { p_ids: R.clientes.map(x => x.id_cliente), p_fecha: mat.actual.fecha }).then(q => { if (!q.error && q.data) { det = q.data; pintarR(); } }); cargarGeo().then(() => pintarR());
         const pintarR = () => {
           const f = FIL.find(z => z[0] === sel), l = R.clientes.filter(f[2]);
           if (sel === 'inactivo') l.sort((a, b) => (b.dias_sin_comprar ?? 1e9) - (a.dias_sin_comprar ?? 1e9));
           const conVenc = esJefe && l.some(x => x.deuda && cc.get(x.id_cliente));
-          tabla.replaceChildren(l.length ? matTabla(['Cliente', 'Última compra', 'Días sin comprar', 'Situación', ...(conVenc ? ['Deuda vencida'] : [])], l.map(x => {
-            const s = [x.compro_mes ? 'Compró este mes' : 'No compró este mes', x.inactivo ? 'Hace mucho que no compra' : '', x.grande ? 'Grande sin comprar' : '', x.deuda ? 'Cta. cte. vencida' : ''].filter(Boolean);
-            const v = cc.get(x.id_cliente);
-            return [x.cliente || x.id_cliente, x.ultima_compra || 'sin compras', x.dias_sin_comprar ?? '—', { t: s.join(' · '), c: x.deuda ? 'mat-no' : x.compro_mes ? 'mat-si' : '' }, ...(conVenc ? [v ? matPlata(v.vencido) : ''] : [])];
-          })) : el('p', 'hint', 'Ninguno.'));
+          tabla.replaceChildren(l.length ? matRutaTarjetas(l, cc, det, conVenc) : el('p', 'hint', 'Ninguno.'));
           [...barra.children].forEach((b, j) => b.classList.toggle('on', FIL[j][0] === sel));
         };
         FIL.forEach(([k, t2, fn]) => { const b = el('button', 'mat-rtab'); b.type = 'button'; b.append(el('span', null, t2), el('b', null, String(R.clientes.filter(fn).length))); b.onclick = () => { sel = k; pintarR(); }; barra.append(b); });
@@ -1089,4 +1089,68 @@ function matEntregasGraficos(body, todos) {
   const mP = cu(x => /^cta|cuenta/i.test(x.pago || '') ? 'Cuenta corriente' : x.pago || 'Sin dato'), pal = ['#16a34a', '#2456c8', '#f59e0b', '#8b5cf6', '#ec4899', '#14b8a6'];
   g.append(matPanel('Forma de pago', 'Cantidad de pedidos según cómo pagó el cliente.', matTorta([...mP].sort((a, b) => b[1] - a[1]).map(([et, v], i) => ({ et, v, color: et === 'Sin dato' ? '#cbd5e1' : pal[i % pal.length] })))));
   body.append(g);
+}
+
+/* ---------- Ruta del día: tarjetas de clientes y mapa con la ruta de cada vendedor ---------- */
+function matRutaTarjetas(lista, cc, det, conVenc) {
+  const g = el('div', 'rut-cards');
+  for (const x of lista) {
+    const d = det && det.clientes && det.clientes[x.id_cliente], geo = typeof geoDe === 'function' ? geoDe(x.id_cliente) : null, cv = cc.get(x.id_cliente);
+    const c = el('article', 'rut-card' + (x.deuda ? ' deuda' : x.compro_mes ? ' compro' : ''));
+    const cab = el('div', 'rut-cab'); cab.append(el('b', null, x.cliente || x.id_cliente), el('small', null, 'N° ' + x.id_cliente)); c.append(cab);
+    const dir = d && [d.calle, d.localidad].filter(Boolean).join(', ');
+    if (dir || geo || (d && d.telefono)) {
+      const fila = el('div', 'rut-dir'); if (dir) fila.append(el('span', null, '📍 ' + dir));
+      if (d && d.telefono) { const a = el('a', null, '📞 ' + d.telefono); a.href = 'tel:' + d.telefono.replace(/[^0-9+]/g, ''); fila.append(a); }
+      if (geo) { const a = el('a', null, '🧭 Cómo llegar'); a.href = linkComoLlegar(geo); a.target = '_blank'; a.rel = 'noopener noreferrer'; fila.append(a); }
+      c.append(fila);
+    }
+    const tags = el('div', 'rut-tags');
+    tags.append(el('span', 'rut-tag ' + (x.compro_mes ? 'ok' : 'no'), x.compro_mes ? '✔ Compró este mes' : '✖ No compró este mes'));
+    if (x.inactivo) tags.append(el('span', 'rut-tag mal', 'Hace mucho que no compra'));
+    if (x.grande) tags.append(el('span', 'rut-tag warn', 'Grande sin comprar'));
+    if (x.deuda) tags.append(el('span', 'rut-tag mal', 'Cta. cte. vencida' + (conVenc && cv ? ': ' + matPlata(cv.vencido) : '')));
+    c.append(tags);
+    c.append(el('small', 'rut-ult', x.ultima_compra ? `Última compra: ${x.ultima_compra.split('-').reverse().join('/')}${x.dias_sin_comprar != null ? ' (hace ' + x.dias_sin_comprar + ' días)' : ''}` : 'Sin compras registradas'));
+    if (d && det.categorias && det.categorias.length) {
+      const cats = el('div', 'rut-cats'); cats.append(el('small', null, 'Categorías (últimos 60 días):'));
+      const compro = new Set(d.compro || []);
+      for (const k of det.categorias) cats.append(el('span', 'rut-cat ' + (compro.has(k) ? 'si' : 'no'), (compro.has(k) ? '✔ ' : '✖ ') + k));
+      c.append(cats);
+    }
+    g.append(c);
+  }
+  return g;
+}
+
+const RUT_COLORES = ['#e6194b', '#3cb44b', '#4363d8', '#f58231', '#911eb4', '#0aa5a5', '#c2a000', '#f032e6', '#6b7280', '#8b4513'];
+function matMapaRutas(body, rutas, miId) {
+  const conClientes = rutas.filter(r => r.clientes.length);
+  const caja = el('section', 'rut-mapa-box'); body.append(caja);
+  caja.append(el('h4', null, '🗺️ Mapa de las rutas de hoy'));
+  if (!conClientes.length) { caja.append(el('p', 'hint', 'No hay rutas con clientes para mostrar hoy.')); return; }
+  const leyenda = el('div', 'rut-leyenda'), mapa = el('div', 'rut-mapa'), est = el('small', 'hint', 'Cargando mapa…');
+  caja.append(leyenda, mapa, est);
+  Promise.all([cargarLeaflet(), cargarGeo()]).then(() => {
+    const map = L.map(mapa, { zoomControl: true }).setView([-31.42, -64.18], 10);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
+    const capas = new Map(), todos = []; let sinGeo = 0;
+    conClientes.forEach((r, i) => {
+      const color = RUT_COLORES[i % RUT_COLORES.length], grupo = L.layerGroup().addTo(map); let n = 0;
+      for (const c of r.clientes) {
+        const g = geoDe(c.id_cliente); if (!g) { sinGeo++; continue; }
+        const m = L.circleMarker([g.lat, g.lng], { radius: r.id === miId ? 8 : 6, color: '#fff', weight: 1.5, fillColor: color, fillOpacity: .9 });
+        const pop = el('div'); pop.append(el('b', null, String(c.cliente || c.id_cliente)), el('br'), document.createTextNode(r.nombre), el('br'), document.createTextNode(c.compro_mes ? '✔ Compró este mes' : '✖ No compró este mes')); m.bindPopup(pop); grupo.addLayer(m); todos.push([g.lat, g.lng]); n++;
+      }
+      capas.set(r.id, grupo);
+      const b = el('button', 'rut-chip on'); b.type = 'button'; b.style.setProperty('--c', color);
+      b.append(el('i'), el('span', null, `${r.nombre}${r.id === miId ? ' (vos)' : ''} · ${n}`));
+      b.onclick = () => { const on = b.classList.toggle('on'); on ? grupo.addTo(map) : map.removeLayer(grupo); };
+      leyenda.append(b);
+    });
+    est.textContent = sinGeo ? `${sinGeo} clientes sin ubicación cargada no se muestran en el mapa.` : 'Tocá un nombre para mostrar u ocultar la ruta de ese vendedor.';
+    // el mapa vive en un panel oculto: se ajusta cuando aparece
+    let ajustado = false;
+    new ResizeObserver(() => { if (mapa.clientWidth > 0) { map.invalidateSize(); if (!ajustado && todos.length) { map.fitBounds(todos, { padding: [20, 20] }); ajustado = true; } } }).observe(mapa);
+  }).catch(e => { est.textContent = e.message || 'No se pudo cargar el mapa.'; });
 }

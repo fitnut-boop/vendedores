@@ -1618,3 +1618,25 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .ped-graf .mat-torta-svg{width:150px;height:150px;flex:none}
 .ped-graf .mat-barra-et{min-width:150px}
 @media (max-width:520px){.ped-graf .mat-barra-et{min-width:0}}
+/* Ruta del día: mapa y tarjetas */
+.rut-mapa-box{margin:6px 0 16px}
+.rut-mapa{height:360px;border-radius:14px;overflow:hidden;border:1px solid #dbe4f3;margin:8px 0 4px;z-index:0}
+.rut-leyenda{display:flex;flex-wrap:wrap;gap:8px}
+.rut-chip{display:inline-flex;align-items:center;gap:6px;border:1px solid #cbd5e1;background:#fff;border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600;cursor:pointer;color:#475569;opacity:.55}
+.rut-chip i{width:12px;height:12px;border-radius:50%;background:var(--c)}
+.rut-chip.on{opacity:1;color:#0f172a;border-color:var(--c)}
+.rut-cards{display:grid;grid-template-columns:1fr;gap:10px;margin-top:10px}
+@media (min-width:900px){.rut-cards{grid-template-columns:1fr 1fr}}
+.rut-card{background:#fff;border:1px solid #dbe4f3;border-left:5px solid #cbd5e1;border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:7px}
+.rut-card.compro{border-left-color:#16a34a}.rut-card.deuda{border-left-color:#dc2626}
+.rut-cab{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.rut-cab b{font-size:16px;color:#0b2a6b;line-height:1.25}.rut-cab small{color:#64748b;white-space:nowrap}
+.rut-dir{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:#334155}
+.rut-dir a{color:#2456c8;font-weight:600;text-decoration:none}
+.rut-tags,.rut-cats{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.rut-tag,.rut-cat{border-radius:999px;padding:3px 10px;font-size:12px;font-weight:600}
+.rut-tag.ok,.rut-cat.si{background:#dcfce7;color:#166534}
+.rut-tag.no,.rut-cat.no{background:#f1f5f9;color:#64748b}
+.rut-tag.mal{background:#fee2e2;color:#991b1b}.rut-tag.warn{background:#fef3c7;color:#92400e}
+.rut-cat.no{text-decoration:line-through;text-decoration-color:#cbd5e1}
+.rut-cats small{color:#64748b;width:100%}.rut-ult{color:#64748b}

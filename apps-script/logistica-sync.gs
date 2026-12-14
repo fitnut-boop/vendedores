@@ -31,7 +31,7 @@ function sincronizarLogistica() {
     const hd = { Authorization: 'Bearer ' + sesion.token }, norm = c => String(c || '').replace(/^0+/, '');
     const rr = JSON.parse(UrlFetchApp.fetch(LOGISTICA_URL + '/api/repartos', { muteHttpExceptions: true, headers: hd }).getContentText() || '{}');
     const fechaRep = f => { const m = String(f || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); if (!m) return String(f || ''); const d = new Date(Date.UTC(+m[3], +m[2] - 1, +m[1] + 1)); while (d.getUTCDay() === 0 || d.getUTCDay() === 6) d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); };
-    const reps = (rr.repartos || []).filter(x => x.datos && x.datos.reparto && !x.datos.precarga && fechaRep(x.datos.fecha) >= desde).map(x => ({ clave: x.clave, reparto: norm(x.datos.reparto) }));
+    const reps = (rr.repartos || []).filter(x => x.datos && x.datos.reparto && !x.datos.precarga && fechaRep(x.datos.fecha) >= desde).map(x => ({ clave: x.clave, reparto: norm(x.datos.reparto), clientes: x.datos.clientes || [] }));
     const ENT = {};
     for (let i = 0; i < reps.length; i += 30) {
       const ch = reps.slice(i, i + 30).map(r => r.clave);
@@ -45,10 +45,21 @@ function sincronizarLogistica() {
         det[p.pedido] = { pago: d.pago || null, llegada: d.llegada || null, salida: d.salida || null, resultado: d.resultado || null, motivo: d.motivo || null, comentario: d.comentario || null,
           montoRechazado: d.montoRechazado || 0, montoFinal: d.montoFinal != null ? d.montoFinal : null };
         // El rechazo lo marca el repartidor en el momento; la nota de credito llega recien con la liquidacion (4to dia). Igual que la app de logistica: manda lo que marco el repartidor.
-        if (d.resultado === 'total' || d.resultado === 'parcial') {
-          p.estado = d.resultado;
+        // Un "parcial" en el que no se rechazo ningun producto cuenta como entregado; si se rechazaron todos, como total (igual que la app de logistica)
+        let est = d.resultado;
+        if (d.resultado === 'parcial') {
+          const cli = (r.clientes || []).find(x => norm(x.cod) === norm(p.cod)), comps = (cli && cli.comprobantes) || [];
+          const ki = comps.findIndex(k => String(k.nro || '').endsWith(p.factura)), comp = ki >= 0 ? comps[ki] : null;
+          if (comp && (comp.items || []).length) {
+            const its = comp.items.map((it, ii) => { const q = (d.rechazos || {})[ki + '-' + ii] || {}; return { b: it.b || 0, u: it.u || 0, rb: q.b || 0, ru: q.u || 0 }; });
+            const rech = its.filter(i => i.rb || i.ru), todo = rech.length === its.length && rech.every(i => i.rb >= i.b && i.ru >= i.u);
+            est = !rech.length ? 'entregado' : todo ? 'total' : 'parcial';
+          }
+        }
+        if (est === 'total' || est === 'parcial') {
+          p.estado = est;
           if (!p.detalle && d.motivo) p.detalle = String(d.motivo) + (d.comentario ? ' · ' + d.comentario : '');
-          if (!(Number(p.nc) > 0)) p.nc = d.resultado === 'total' ? (Number(p.importe) || 0) : (Number(d.montoRechazado) || 0);
+          if (!(Number(p.nc) > 0)) p.nc = est === 'total' ? (Number(p.importe) || 0) : (Number(d.montoRechazado) || 0);
         }
       }
     });

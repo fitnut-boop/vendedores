@@ -38,7 +38,7 @@ async function pedCargar() {
     const filasT = g.f.map(x => [x.hora || '—', x.id_cliente, x.cliente || '', { t: /bees/i.test(x.origen || '') ? 'BEES' : 'Vendo', c: 'mat-est2 ' + (/bees/i.test(x.origen || '') ? 'est-pend' : 'est-ok') }, nf1.format(Number(x.kg) || 0), x.facturado ? { t: 'Facturado', c: 'mat-si' } : 'Sin facturar']);
     const tot = t => ({ t, c: 'mat-tot' });
     filasT.push([tot('TOTAL'), tot(''), tot(`${g.f.length} pedidos`), tot(''), tot(nf1.format(g.f.reduce((s, x) => s + (Number(x.kg) || 0), 0))), tot('')]);
-    box.append(matTabla(['Hora', 'N° cliente', 'Razón social', 'Origen', 'Kg', 'Estado'], filasT, true));
+    box.append(matTabla(['Hora', 'N° cliente', 'Razón social', 'Origen', 'Kg', 'Estado'], filasT, 'cards'));
     lista.append(box);
   }
 }

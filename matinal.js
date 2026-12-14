@@ -445,7 +445,7 @@ function matTabla(cols, filas, ancha) {
   for (const c of cols) h.append(el('th', null, c));
   t.append(h);
   for (const f of filas) { const r = el('tr'); f.forEach((c, i) => { const o = c && typeof c === 'object' ? c : { t: c }; const td = el('td', o.c || null, String(o.t ?? '')); td.dataset.l = cols[i] || ''; r.append(td); }); t.append(r); }
-  const w = el('div', 'mat-scroll' + (ancha ? ' ancha' : '')); w.append(t); return w;
+  const w = el('div', 'mat-scroll' + (ancha === 'cards' ? ' cards' : ancha ? ' ancha' : '')); w.append(t); return w;
 }
 
 const matSuma = (l, k) => l.reduce((s, x) => s + (Number(x[k]) || 0), 0);
@@ -541,7 +541,7 @@ function matCuerpo(body, t, e, datos, per, miId, av, extra) {
       ]; });
       const tot = c0 => ({ t: c0, c: 'mat-tot' });
       filasT.push([...(multi ? [tot('')] : []), tot('TOTAL'), tot(`${v.pedidos.length} pedidos`), tot(''), tot(''), tot(nf1.format(matSuma(v.pedidos, 'kg'))), tot(`${enDia} de ${v.pedidos.length} en su día`)]);
-      c.append(matTabla([...(multi ? ['Día'] : []), 'N° cliente', 'Razón social', 'Origen', 'Hora', 'Kg', '¿Corresponde el día?'], filasT, true));
+      c.append(matTabla([...(multi ? ['Día'] : []), 'N° cliente', 'Razón social', 'Origen', 'Hora', 'Kg', '¿Corresponde el día?'], filasT, 'cards'));
       c.append(el('small', 'hint', `BEES ${cnt('BEES')} · Vendo ${cnt('Vendo')}`));
     });
   } else if (t.k === 'entregas') {
@@ -583,7 +583,7 @@ function matCuerpo(body, t, e, datos, per, miId, av, extra) {
     matPorVendedor(body, datos, t.k, miId, v => { const l = estados(v); return real ? `${l.filter(x => x.c === 'est-ok' || x.c === 'est-okt').length} entregados · ${l.filter(x => x.c === 'est-mal' || x.c === 'est-parc').length} con problemas · ${l.length} en total` : `${l.filter(x => x.c === 'est-ok').length} facturados · ${l.filter(x => x.c === 'est-mal').length} con entrega vencida`; }, (c, v) => {
       const l = estados(v);
       if (!l.length) c.append(el('p', 'hint', 'Sin pedidos ni facturación en el período.'));
-      else c.append(matTabla([...(multi ? ['Día'] : []), 'Cliente', 'Estado', ...(real ? ['Hora', 'Transportista', 'Pago'] : [])], l.map(x => [...(multi ? [matDiaCorto(x.dia)] : []), x.cliente, { t: x.est, c: 'mat-est2 ' + x.c }, ...(real ? [x.hora ? x.hora + ' hs' : '—', x.transp || '—', x.pago ? { t: x.pago, c: 'mat-est2 ' + matPagoCls(x.pago) } : '—'] : [])]), true));
+      else c.append(matTabla([...(multi ? ['Día'] : []), 'Cliente', 'Estado', ...(real ? ['Hora', 'Transportista', 'Pago'] : [])], l.map(x => [...(multi ? [matDiaCorto(x.dia)] : []), x.cliente, { t: x.est, c: 'mat-est2 ' + x.c }, ...(real ? [x.hora ? x.hora + ' hs' : '—', x.transp || '—', x.pago ? { t: x.pago, c: 'mat-est2 ' + matPagoCls(x.pago) } : '—'] : [])]), 'cards'));
     });
   } else if (t.k === 'ruta') {
     body.append(el('p', 'mat-lead', `Ruta de hoy, ${matFecha(mat.actual.fecha)}`));

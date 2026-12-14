@@ -1607,3 +1607,8 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
   .mat-scroll.cards .mat-tabla td.mat-est2::before{content:none}
   .mat-scroll.cards .mat-tabla td.mat-tot{background:#e2e8f0;border-radius:6px;padding:2px 8px}
 }
+.ped-graf{display:grid;grid-template-columns:1fr;gap:12px;margin:6px 0 16px}
+@media (min-width:900px){.ped-graf{grid-template-columns:1fr 1fr}}
+.ped-graf .mat-gpanel{margin:0}
+.ped-pct{font-size:26px;font-weight:800;color:#b91c1c;margin:4px 0}
+.ped-graf h5{margin:10px 0 4px}

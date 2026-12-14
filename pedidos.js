@@ -19,7 +19,7 @@ async function pedCargar() {
   }
   $('#pedFecha').value = ped.fecha;
   $('#pedSig').disabled = ped.fecha >= pedHoyIso();
-  est.textContent = 'Cargando…'; lista.replaceChildren(); kp.replaceChildren();
+  est.textContent = 'Cargando…'; lista.replaceChildren(); kp.replaceChildren(); document.querySelectorAll('#sub-ped .ped-graf').forEach(g => g.remove());
   const q = await sb.rpc('pedidos_cargados', { p_fecha: ped.fecha, p_vendedor: esJefe && ped.vend ? Number(ped.vend) : null });
   if (q.error) { est.textContent = msgErr(q.error); return; }
   const filas = q.data || [];
@@ -29,6 +29,7 @@ async function pedCargar() {
   kp.append(...[['Pedidos', nf0.format(filas.length)], ['Clientes', nf0.format(clientes)], ['Kg', nf0.format(kg)], ['Bees · Vendo', `${bees} · ${filas.length - bees}`]]
     .map(([t, v]) => { const c = el('div', 'kcard'); c.append(el('small', null, t), el('b', null, v)); return c; }));
   if (!filas.length) { lista.append(el('p', 'hint', `No hay pedidos cargados el ${pedTituloDia(ped.fecha)}.`)); return; }
+  kp.after(pedGraficos(filas)); 
   const porV = new Map();
   filas.forEach(x => { if (!porV.has(x.id_vendedor)) porV.set(x.id_vendedor, { nombre: x.vendedor, f: [] }); porV.get(x.id_vendedor).f.push(x); });
   const una = porV.size === 1 && !esJefe;
@@ -49,3 +50,39 @@ $('#pedSig').addEventListener('click', () => { if (ped.fecha < pedHoyIso()) pedI
 $('#pedHoy').addEventListener('click', () => pedIr(pedHoyIso()));
 $('#pedFecha').addEventListener('change', e => { if (e.target.value) pedIr(e.target.value); });
 $('#pedVend').addEventListener('change', e => { ped.vend = e.target.value; pedCargar(); });
+
+/* Gráficos del día: forma de pago, estado de la entrega, rechazos, origen y horario de carga */
+function pedGraficos(filas) {
+  const g = el('div', 'ped-graf mat-gpanels');
+  const cuenta = (f, k) => { const m = new Map(); for (const x of filas) { const c = f(x); m.set(c, (m.get(c) || 0) + 1); } return m; };
+  const items = (m, orden, colores) => orden.map(et => ({ et, v: m.get(et) || 0, color: colores[et] || '#94a3b8' }));
+
+  // Estado de la entrega
+  const estado = x => !x.estado_log ? 'Sin dato de logística' : x.estado_log === 'entregado' ? (x.tarde ? 'Entregado, cargado fuera de hora' : 'Entregado') : x.estado_log === 'parcial' ? 'Rechazo parcial' : x.estado_log === 'total' ? 'Rechazo total' : 'Pendiente de entrega';
+  const mE = cuenta(estado), colE = { 'Entregado': '#16a34a', 'Entregado, cargado fuera de hora': '#f59e0b', 'Rechazo parcial': '#f97316', 'Rechazo total': '#dc2626', 'Pendiente de entrega': '#3b82f6', 'Sin dato de logística': '#cbd5e1' };
+  g.append(matPanel('Estado de los pedidos', 'Cómo terminó cada pedido en la entrega.', matTorta(items(mE, Object.keys(colE), colE))));
+
+  // Rechazos
+  const rech = (mE.get('Rechazo parcial') || 0) + (mE.get('Rechazo total') || 0), cerrados = rech + (mE.get('Entregado') || 0) + (mE.get('Entregado, cargado fuera de hora') || 0);
+  const pr = el('div'); pr.append(el('p', 'ped-pct', cerrados ? `${nf1.format(rech / cerrados * 100)}% de rechazos` : 'Todavía no hay entregas cerradas'), el('small', 'hint', cerrados ? `${rech} pedidos rechazados (parcial o total) de ${cerrados} con entrega cerrada.` : 'Los pedidos de hoy suelen entregarse al día siguiente.'));
+  const mot = new Map(); for (const x of filas) if (['parcial', 'total'].includes(x.estado_log)) { const k = x.detalle_log || 'Sin motivo'; mot.set(k, (mot.get(k) || 0) + 1); }
+  if (mot.size) pr.append(el('h5', null, 'Motivos'), matBarras([...mot].sort((a, b) => b[1] - a[1]).map(([et, v]) => ({ et, v, c: '#dc2626' }))));
+  g.append(matPanel('Rechazos', null, pr));
+
+  // Forma de pago
+  const mP = cuenta(x => /cta|cuenta/i.test(x.pago || '') ? 'Cuenta corriente' : x.pago ? 'Contado' : 'Sin dato'), colP = { 'Contado': '#16a34a', 'Cuenta corriente': '#2456c8', 'Sin dato': '#cbd5e1' };
+  g.append(matPanel('Forma de pago', 'Cantidad de pedidos según cómo paga el cliente.', matTorta(items(mP, Object.keys(colP), colP))));
+
+  // Origen
+  const mO = cuenta(x => /bees/i.test(x.origen || '') ? 'BEES' : 'Vendo');
+  g.append(matPanel('Origen del pedido', 'BEES o cargado por el vendedor.', matTorta(items(mO, ['BEES', 'Vendo'], MAT_ORIGEN_COL))));
+
+  // Horario de carga
+  const mH = cuenta(x => { const h = parseInt(String(x.hora || '').slice(0, 2), 10); return isNaN(h) ? 'Sin hora' : h < 10 ? 'Antes de las 10' : h < 12 ? '10 a 12' : h < 14 ? '12 a 14' : h < 17 ? '14 a 17' : 'Después de las 17'; });
+  g.append(matPanel('Horario de carga', 'A qué hora entraron los pedidos.', matBarras(['Antes de las 10', '10 a 12', '12 a 14', '14 a 17', 'Después de las 17', 'Sin hora'].filter(k => mH.get(k)).map(et => ({ et, v: mH.get(et), c: '#14306f' })))));
+
+  // Kg por vendedor (solo si hay más de uno: el supervisor sin filtro)
+  const kgV = new Map(); for (const x of filas) kgV.set(x.vendedor, (kgV.get(x.vendedor) || 0) + (Number(x.kg) || 0));
+  if (kgV.size > 1) g.append(matPanel('Kilos por vendedor', null, matBarras([...kgV].sort((a, b) => b[1] - a[1]).map(([et, v]) => ({ et, v: Math.round(v), c: '#16a34a' })), n => nf0.format(n) + ' kg')));
+  return g;
+}

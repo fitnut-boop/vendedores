@@ -23,3 +23,5 @@ begin
 end $f$;
 revoke execute on function pdv_repositorio(date) from public, anon;
 grant execute on function pdv_repositorio(date) to authenticated;
+
+-- Categoría del PDV para el vendedor (no puede leer cliente_cat) y nombre de quien cargó en el repositorio: ver funciones pdv_cat_cliente(integer) y pdv_repositorio(date) en la base.

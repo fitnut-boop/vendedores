@@ -99,7 +99,13 @@ function pdvAbrir(c) {
   pdv.cliente = c; pdv.foto = null; pdv.media = [];
   pdv.estado = { categoria: pdvCategoria(c.n), situacion: '', afiche: null, liviano: null, pesado: null, secundaria: null, primaria_ok: null, comentario: '', precios: {}, extra: {} };
   $('#pdvBuscador').hidden = true; $('#pdvFicha').hidden = false;
-  if (esJefe) pdvPintar(); else pdvPintarVend();
+  if (esJefe) { pdvPintar(); return; }
+  pdvPintarVend();   // el vendedor ve la categoría que tiene el punto de venta (la trae la base, que él no puede leer directo)
+  sb.rpc('pdv_cat_cliente', { p_n: c.n }).then(r => {
+    if (pdv.cliente !== c || r.error || !r.data) return;
+    const ok = PDV_CATS.includes(r.data.manual) ? r.data.manual : pdvCatDeChess(r.data.subcanal, r.data.canal);
+    pdv.estado.categoria = ok; pdvPintarVend();
+  });
 }
 
 function pdvPintar() {
@@ -401,6 +407,9 @@ function pdvPintarVend() {
   const cambiar = el('button', 'link', '‹ Elegir otro punto de venta'); cambiar.type = 'button';
   cambiar.addEventListener('click', () => { $('#pdvFicha').hidden = true; $('#pdvBuscador').hidden = false; pdv.cliente = null; });
   top.append(cambiar, el('h3', null, c.rs), el('p', 'hint', `N° ${c.n}${c.nf && c.nf !== c.rs ? ' · ' + c.nf : ''}`)); f.append(top);
+  const catBox = el('div', 'pdv-blq pdv-cat'); catBox.style.setProperty('--c', PDV_COLOR[e.categoria] || '#52525b');
+  catBox.append(el('small', 'pdv-cat-et', 'CATEGORÍA DEL PUNTO DE VENTA'), el('div', 'pdv-cat-nom', e.categoria || 'Cargando…')); f.append(catBox);
+  const auto = e.categoria === 'Autoservicio';
   const pregunta = (tit, clave, nota) => {
     const b = el('div', 'pdv-blq'); b.append(el('h4', null, tit)); if (nota) b.append(el('small', 'pdv-nota', nota));
     b.append(pdvSiNo(tit, e[clave], v => { e[clave] = v; pdvPintarVend(); })); f.append(b);
@@ -410,9 +419,9 @@ function pdvPintarVend() {
   pop.append(el('small', 'pdv-nota', '¿Tiene POP liviano? (afiches, stickers, colgantes, cartelería chica)'), pdvSiNo('POP liviano', e.liviano, v => { e.liviano = v; pdvPintarVend(); }));
   pop.append(el('small', 'pdv-nota', '¿Tiene POP pesado? (exhibidores, heladera, muebles, cartel luminoso)'), pdvSiNo('POP pesado', e.pesado, v => { e.pesado = v; pdvPintarVend(); }));
   f.append(pop);
-  pregunta('¿Tiene secundaria con nuestros productos? *', 'secundaria');
-  pregunta('Verificá: ¿estamos en la exhibición primaria (góndola)? *', 'primaria_ok');
-  if (e.primaria_ok === false) f.append(el('p', 'pdv-alerta', '⚠ No estamos en la góndola primaria: hay que conseguir el lugar.'));
+  if (auto) pregunta('¿Tiene secundaria con nuestros productos? *', 'secundaria');
+  if (auto) pregunta('Verificá: ¿estamos en la exhibición primaria (góndola)? *', 'primaria_ok');
+  if (auto && e.primaria_ok === false) f.append(el('p', 'pdv-alerta', '⚠ No estamos en la góndola primaria: hay que conseguir el lugar.'));
   // foto de ejecución final
   const fb = el('div', 'pdv-blq'); fb.append(el('h4', null, 'Foto de ejecución final del punto de venta *'));
   const lab = el('label', 'btn ghost pdv-mb'), inp = el('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.hidden = true; inp.setAttribute('capture', 'environment');
@@ -431,18 +440,19 @@ function pdvPintarVend() {
 
 async function pdvGuardarVend() {
   const e = pdv.estado, c = pdv.cliente, msg = $('#pdvMsg'), btn = $('#pdvGuardar');
-  const falta = e.afiche == null ? 'el afiche en la puerta' : (e.liviano == null || e.pesado == null) ? 'el material POP' : e.secundaria == null ? 'la secundaria' : e.primaria_ok == null ? 'la exhibición primaria' : !pdv.media.length ? 'la foto de ejecución final' : '';
+  const auto = e.categoria === 'Autoservicio';
+  const falta = !e.categoria ? 'la categoría (esperá un segundo y probá de nuevo)' : e.afiche == null ? 'el afiche en la puerta' : (e.liviano == null || e.pesado == null) ? 'el material POP' : auto && e.secundaria == null ? 'la secundaria' : auto && e.primaria_ok == null ? 'la exhibición primaria' : !pdv.media.length ? 'la foto de ejecución final' : '';
   if (falta) { msg.className = 'msg err'; msg.textContent = 'Falta completar: ' + falta + '.'; return; }
   btn.disabled = true; msg.className = 'msg'; msg.textContent = 'Guardando…';
   try {
     const gid = crypto.randomUUID(), path = `${c.n}/${gid}-1.jpg`, m = pdv.media[0];
     const up = await sb.storage.from('pdv-fotos').upload(path, m.blob, { contentType: m.mime, upsert: false });
     if (up.error) throw new Error('No se pudo subir la foto: ' + up.error.message);
-    const r = await sb.from('pdv_gestiones').insert({ id: gid, n: c.n, afiche_puerta: e.afiche, pop_liviano: e.liviano, pop_pesado: e.pesado, pop: !!(e.liviano || e.pesado), secundaria: e.secundaria, primaria_ok: e.primaria_ok });
+    const r = await sb.from('pdv_gestiones').insert({ id: gid, n: c.n, categoria: e.categoria, afiche_puerta: e.afiche, pop_liviano: e.liviano, pop_pesado: e.pesado, pop: !!(e.liviano || e.pesado), secundaria: auto ? e.secundaria : null, primaria_ok: auto ? e.primaria_ok : null });
     if (r.error) throw new Error(r.error.message);
     const r2 = await sb.from('pdv_media').insert({ gestion_id: gid, n: c.n, tipo: 'foto', ruta: path, orden: 1 });
     if (r2.error) throw new Error(r2.error.message);
-    pdv.estado = { categoria: '', situacion: '', afiche: null, liviano: null, pesado: null, secundaria: null, primaria_ok: null, comentario: '', precios: {}, extra: {} }; pdv.media = [];
+    pdv.estado = { categoria: e.categoria, situacion: '', afiche: null, liviano: null, pesado: null, secundaria: null, primaria_ok: null, comentario: '', precios: {}, extra: {} }; pdv.media = [];
     pdvPintarVend(); $('#pdvMsg').textContent = '✓ Guardado. La foto ya está en el repositorio del mes.';
     pdvRepositorio();
   } catch (err) { msg.className = 'msg err'; msg.textContent = /does not exist|schema cache|row-level security/i.test(err.message) ? 'No se pudo guardar (permisos). Avisá al administrador.' : err.message; btn.disabled = false; }
@@ -463,7 +473,7 @@ async function pdvRepositorio() {
     const src = sb.storage.from('pdv-fotos').getPublicUrl(m.ruta).data.publicUrl, w = el('figure');
     if (m.tipo === 'video') { const v = el('video', 'pdv-th'); v.src = src; v.controls = true; v.preload = 'metadata'; v.setAttribute('playsinline', ''); w.append(v); }
     else { const im = el('img', 'pdv-th'); im.src = src; im.alt = 'Foto'; im.loading = 'lazy'; im.addEventListener('click', () => pdvVerFoto(src)); w.append(im); }
-    w.append(el('figcaption', null, `${new Date(m.fecha).toLocaleDateString('es-AR')} · ${m.cliente || 'N° ' + m.n}${esJefe && m.cargo ? ' · ' + m.cargo : ''}`));
+    w.append(el('figcaption', null, `${new Date(m.fecha).toLocaleDateString('es-AR')} · ${m.cliente || 'N° ' + m.n}${m.categoria ? ' · ' + m.categoria : ''}${m.cargo ? ' · Cargó: ' + m.cargo : ''}`));
     lista.append(w);
   }
 }

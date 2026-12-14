@@ -1565,3 +1565,5 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .pdv-repo h3{margin:0 0 8px}
 .pdv-repo-mes{display:flex;align-items:center;gap:8px;font-weight:600;margin-bottom:6px}
 .pdv-repo-mes input{padding:8px 10px;border:1px solid var(--line);border-radius:10px;font-size:14px}
+.pdv-repo .pdv-gal{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.pdv-repo .pdv-th{height:130px}

@@ -1079,13 +1079,14 @@ function matEntregasGraficos(body, todos) {
   const cu = f => { const m = new Map(); for (const x of todos) { const k = f(x); m.set(k, (m.get(k) || 0) + 1); } return m; };
   const E = [['ent', 'Entregado', '#16a34a'], ['ent_t', 'Entregado, cargado fuera de horario', '#14b8a6'], ['rp', 'Rechazo parcial', '#f97316'], ['rt', 'Rechazo total', '#dc2626'], ['ns', 'No salió', '#9f1239'], ['rep', 'En reparto', '#3b82f6'], ['car', 'Pedido cargado', '#94a3b8']];
   const mE = cu(x => x.g);
-  g.append(matPanel('Estado de los pedidos', 'Porcentaje de cada estado sobre el total del período.', matTorta(E.map(([k, et, color]) => ({ et, v: mE.get(k) || 0, color })))));
+  g.append(matPanel('Estado de los pedidos', 'Porcentaje de cada estado sobre el total del período.', matBarras(E.filter(([k]) => mE.get(k)).map(([k, et, color]) => ({ et: et.replace('Entregado, cargado fuera de horario', 'Entregado fuera de horario'), v: mE.get(k), c: color, sub: nf0.format(mE.get(k) / n * 100) + '%' })))));
   const rech = (mE.get('rp') || 0) + (mE.get('rt') || 0), cerr = rech + (mE.get('ent') || 0) + (mE.get('ent_t') || 0);
-  const pr = el('div'); pr.append(el('p', 'ped-pct', cerr ? `${nf1.format(rech / cerr * 100)}% de rechazos` : 'Sin entregas cerradas'), el('small', 'hint', cerr ? `${rech} pedidos rechazados (parcial o total) de ${cerr} con entrega cerrada. Rechazo total: ${mE.get('rt') || 0} · parcial: ${mE.get('rp') || 0}.` : ''));
+  const pr = el('div'); pr.append(el('p', 'ped-pct' + (rech ? '' : ' ok'), cerr ? `${nf1.format(rech / cerr * 100)}% de rechazos` : 'Sin entregas cerradas'), el('small', 'hint', cerr ? `${rech} rechazados de ${cerr} entregas cerradas (parcial: ${mE.get('rp') || 0} · total: ${mE.get('rt') || 0}).` : ''));
   const mot = new Map(); for (const x of todos) if (x.g === 'rp' || x.g === 'rt') { const k = x.mot || 'Sin motivo'; mot.set(k, (mot.get(k) || 0) + 1); }
   if (mot.size) pr.append(el('h5', null, 'Motivos de rechazo'), matBarras([...mot].sort((a, b) => b[1] - a[1]).map(([et, v]) => ({ et, v, c: '#dc2626' }))));
+  else if (cerr) pr.append(el('p', 'ped-ok', '✅ Ningún pedido rechazado en el período'));
   g.append(matPanel('Rechazos', null, pr));
-  const mP = cu(x => x.pago || 'Sin dato'), pal = ['#16a34a', '#2456c8', '#f59e0b', '#8b5cf6', '#ec4899', '#14b8a6'];
+  const mP = cu(x => /^cta|cuenta/i.test(x.pago || '') ? 'Cuenta corriente' : x.pago || 'Sin dato'), pal = ['#16a34a', '#2456c8', '#f59e0b', '#8b5cf6', '#ec4899', '#14b8a6'];
   g.append(matPanel('Forma de pago', 'Cantidad de pedidos según cómo pagó el cliente.', matTorta([...mP].sort((a, b) => b[1] - a[1]).map(([et, v], i) => ({ et, v, color: et === 'Sin dato' ? '#cbd5e1' : pal[i % pal.length] })))));
   body.append(g);
 }

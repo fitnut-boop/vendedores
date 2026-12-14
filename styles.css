@@ -1670,3 +1670,8 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .abm-flecha{font-size:40px;line-height:1}
 .abm-linea{width:100%;height:auto;margin-top:8px}
 .abm-sub{margin:18px 0 6px;font-size:17px;color:#0b2a6b}
+/* Pendientes para comunicar: el check no debe ocupar todo el ancho */
+.mat-nota input[type=checkbox]{width:20px;height:20px;min-height:0;padding:0;flex:none;margin:0}
+.mat-nota{display:flex;align-items:flex-start;gap:10px;padding:8px 0;border-bottom:1px solid #eef2f7}
+.mat-nota span{flex:1;min-width:0;line-height:1.35;font-size:15px;color:#0f172a}
+.mat-nota button{flex:none}

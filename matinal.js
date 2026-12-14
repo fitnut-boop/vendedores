@@ -237,7 +237,7 @@ async function matGuardarFoto(m, per, datos, av, extra) {
   return !error;
 }
 async function matCapturar(m) {
-  const per = matPeriodo(m.fecha);
+  const per = matPeriodo(m.fecha, m);
   const r = await sb.rpc('matinal_general', { p_desde: per.desde, p_hasta: per.hasta, p_fecha: m.fecha, p_meses: (m.temas.find(t => t.k === 'altas') || {}).meses || 3 });
   const av = await matAvanceDatos(matFechaAvance(m));
   if (r.error || av.error) return false;
@@ -257,9 +257,16 @@ async function matExtra(m) {
 }
 
 // Período de pedidos y facturación: el día anterior; los lunes, desde el viernes (viernes, sábado y domingo).
-function matPeriodo(f) {
+// Período de pedidos cargados y entregados de una reunión:
+//  · matinal con otra matinal anterior: desde el día de la matinal anterior hasta el día anterior a esta (miércoles: lunes y martes; viernes: miércoles y jueves; lunes: viernes a domingo). Máximo 7 días hacia atrás.
+//  · primera matinal (sin historial) y vespertinas: el día anterior; los lunes, desde el viernes.
+function matPeriodo(f, m) {
   const d = new Date(f + 'T12:00:00'), dow = d.getDay(), h = new Date(d), s = new Date(d);
   h.setDate(d.getDate() - 1); s.setDate(d.getDate() - (dow === 1 ? 3 : dow === 0 ? 2 : 1));
+  if (m && m.tipo === 'matinal') {
+    const prev = (mat.lista || []).filter(x => x.id !== m.id && x.tipo === 'matinal' && x.fecha < f).map(x => x.fecha).sort().pop();
+    if (prev) { const tope = new Date(d); tope.setDate(d.getDate() - 7); const p = new Date(prev + 'T12:00:00'); return { desde: iso(p < tope ? tope : p), hasta: iso(h) }; }
+  }
   return { desde: iso(s), hasta: iso(h) };
 }
 const matDiaCorto = s => new Date(s + 'T12:00:00').toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric' });
@@ -268,7 +275,7 @@ function matEtiquetaPeriodo(p) {
 }
 
 async function matReunion() {
-  const m = mat.actual, caja = el('div', 'mat-reu'), miId = perfilActual.idVendedor; let per = matPeriodo(m.fecha), snap = null;
+  const m = mat.actual, caja = el('div', 'mat-reu'), miId = perfilActual.idVendedor; let per = matPeriodo(m.fecha, m), snap = null;
   if (m.estado === 'cerrada') { const q = await sb.rpc('matinal_snapshot', { p_id: m.id }); snap = q.data || null; if (snap) per = snap.periodo; }
   // Paneles: Mati los ve todos y va liberando uno por uno; los vendedores ven solo los que Mati ya liberó (en la reunión cerrada, todos)
   const todosT = MAT_TEMAS.filter(t => matOb(t, m) || (m.temas.find(x => x.k === t.k) || {}).on);

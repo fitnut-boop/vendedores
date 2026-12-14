@@ -697,6 +697,7 @@ function matAvance(body, av) {
   const bc = el('div', 'tbarras');
   for (const i of cc) bc.append(filaBarra(i.f.nombre, i.pct, valorFila(i.est, `${nf0.format(i.real)} clientes`), `${nf0.format(i.real)} de ${nf0.format(i.o)} de objetivo`, 0, i.est || undefined));
   B.append(bc); dos.append(A, B); body.append(dos);
+  if (esJefe && mat.actual) matTopProductos(body, matFechaAvance(mat.actual));
 
   // Detalle completo por vendedor, con el mes anterior al mismo día
   const prev = new Map(((av.prev && av.prev.filas) || []).map(f => [f.id_vendedor, f]));

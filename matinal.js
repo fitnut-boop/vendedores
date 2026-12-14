@@ -1008,3 +1008,18 @@ async function matCumplimiento(body, fecha) {
   caja.append(matTabla(['Vendedor', 'Kg (vendido / compromiso)', 'Clientes con compra'],
     filas.map(f => [f.nombre, cel(f.kg_vendido, f.kg_compromiso, ' kg'), cel(f.clientes_logrados, f.clientes_compromiso, '')])));
 }
+
+/* ---------- Vendedores > Stock: el mismo análisis de stock de la matinal, siempre disponible (solo supervisor) ---------- */
+function menuStk() { const b = $('#menuStk'); if (b) b.hidden = !(perfilActual && esJefe); }
+document.addEventListener('tabcambio', e => { if (e.detail === 'vend') menuStk(); });
+menuStk();
+async function stkCargar() {
+  const est = $('#stkEstado'), cu = $('#stkCuerpo'); cu.replaceChildren();
+  if (!esJefe) { est.textContent = 'Solo para el supervisor.'; return; }
+  est.textContent = 'Cargando…';
+  const r = await sb.rpc('matinal_extra', { p_fecha: iso(new Date()), p_meses: 3 });
+  if (r.error) { est.textContent = msgErr(r.error); return; }
+  est.textContent = '';
+  matStock(cu, r.data && r.data.stock);
+}
+document.querySelector('[data-sub="stk"]')?.addEventListener('click', stkCargar);

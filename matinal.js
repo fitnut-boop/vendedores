@@ -609,7 +609,8 @@ function matCuerpo(body, t, e, datos, per, miId, av, extra) {
           [...barra.children].forEach((b, j) => b.classList.toggle('on', FIL[j][0] === sel));
         };
         FIL.forEach(([k, t2, fn]) => { const b = el('button', 'mat-rtab'); b.type = 'button'; b.append(el('span', null, t2), el('b', null, String(R.clientes.filter(fn).length))); b.onclick = () => { sel = k; pintarR(); }; barra.append(b); });
-        c.append(el('small', 'hint', `Los ${R.clientes.length} clientes de la ruta de hoy. Tocá un filtro para ver solo algunos.`), barra, tabla); pintarR(); return;
+        c.append(el('small', 'hint', `Los ${R.clientes.length} clientes de la ruta de hoy. Tocá un filtro para ver solo algunos.`), barra, tabla); pintarR();
+        matAnuladosRuta(c, v.id); return;
       }
       const tabs = el('div', 'mat-rtabs'), paneles = [];
       const sub = (titulo, ayuda, cols, filas) => {
@@ -1153,4 +1154,30 @@ function matMapaRutas(body, rutas, miId) {
     let ajustado = false;
     new ResizeObserver(() => { if (mapa.clientWidth > 0) { map.invalidateSize(); if (!ajustado && todos.length) { map.fitBounds(todos, { padding: [20, 20] }); ajustado = true; } } }).observe(mapa);
   }).catch(e => { est.textContent = e.message || 'No se pudo cargar el mapa.'; });
+}
+
+/* ---------- Ruta del día: clientes anulados en Chess que eran de este vendedor (se asignan por compras) ---------- */
+function matAnuladosRuta(c, idVend) {
+  if (!mat.anuladosP) mat.anuladosP = sb.rpc('anulados_ruta').then(q => (q.error ? [] : q.data || []), () => []);
+  const box = el('details', 'rut-anul'); const sum = el('summary', null, 'Clientes anulados en Chess (cargando…)'); box.append(sum); c.append(box);
+  mat.anuladosP.then(todos => {
+    const l = todos.filter(x => x.id_vendedor === idVend);
+    sum.textContent = `Clientes anulados en Chess (${l.length})`;
+    if (!l.length) { box.append(el('p', 'hint', 'No hay clientes anulados que le compraban a este vendedor.')); return; }
+    box.append(el('small', 'hint', 'Eran clientes de este vendedor (se asignan por quién les vendió más desde octubre) y hoy están anulados en Chess. Mirá si conviene recuperar alguno. No se mezclan con los clientes activos de la ruta.'));
+    const g = el('div', 'rut-cards');
+    for (const x of l) {
+      const car = el('article', 'rut-card anulado'), cab = el('div', 'rut-cab'); cab.append(el('b', null, x.cliente), el('small', null, 'N° ' + x.id_cliente)); car.append(cab);
+      const dir = [x.calle, x.localidad].filter(Boolean).join(', '), fila = el('div', 'rut-dir');
+      if (dir) fila.append(el('span', null, '📍 ' + dir));
+      if (x.telefono) { const a = el('a', null, '📞 ' + x.telefono); a.href = 'tel:' + x.telefono.replace(/[^0-9+]/g, ''); fila.append(a); }
+      if (x.lat != null && x.lng != null) { const a = el('a', null, '🧭 Cómo llegar'); a.href = linkComoLlegar({ lat: x.lat, lng: x.lng }); a.target = '_blank'; a.rel = 'noopener noreferrer'; fila.append(a); }
+      if (fila.children.length) car.append(fila);
+      const tags = el('div', 'rut-tags'); tags.append(el('span', 'rut-tag mal', 'Anulado en Chess' + (x.fecha_baja ? ' el ' + x.fecha_baja.split('-').reverse().join('/') : '')));
+      if (x.canal) tags.append(el('span', 'rut-tag no', x.canal)); car.append(tags);
+      car.append(el('small', 'rut-ult', `Última compra: ${x.ult_compra.split('-').reverse().join('/')} (hace ${x.dias} días) · ${nf1.format(x.bultos)} bultos desde octubre`));
+      g.append(car);
+    }
+    box.append(g);
+  });
 }

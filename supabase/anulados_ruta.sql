@@ -1,0 +1,3 @@
+-- Clientes anulados en Chess que eran de cada vendedor (se asignan por quien les vendio mas desde octubre).
+-- Tabla clientes_anulados: domicilio, telefono y baja de los anulados (se carga aparte; no se guarda en el repositorio).
+-- Funcion anulados_ruta(): el vendedor ve solo los suyos; el jefe, todos.

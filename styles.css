@@ -1644,3 +1644,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 @media (max-width:768px){.ped-graf{display:none!important}}
 /* El mapa de rutas solo se ve en la compu */
 @media (max-width:768px){.rut-mapa-box{display:none!important}}
+/* Anulados de la ruta */
+.rut-anul{margin-top:16px;border:1px dashed #cbd5e1;border-radius:14px;padding:10px 14px;background:#fafafa}
+.rut-anul>summary{cursor:pointer;font-weight:700;color:#991b1b}
+.rut-card.anulado{border-left-color:#94a3b8;background:#f8fafc}

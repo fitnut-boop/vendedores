@@ -56,6 +56,7 @@ function pdvCatDeChess(sub, canal) {
 
 async function pdvCargarBase() {
   if (pdv.cats) return;
+  if (!esJefe) { pdv.cats = new Map(); pdv.manual = new Map(); pdv.pvp = new Map(); return; }   // el vendedor solo contesta el relevamiento corto
   const [cat, man, pv] = await Promise.all([fetchAll('cliente_cat', 'n,canal,subcanal,calle,localidad,telefono', ['n']), fetchAll('pdv_categoria', 'n,categoria', ['n']), fetchAll('pvp_sugerido', 'codigo,ean,descripcion,sugerido,oferta', ['codigo']).catch(() => [])]);
   pdv.pvp = new Map(); for (const x of pv) { pdv.pvp.set(String(x.codigo), x); if (x.ean) pdv.pvp.set(String(x.ean), x); }
   pdv.cats = new Map(cat.map(c => [c.n, c]));
@@ -98,7 +99,7 @@ function pdvAbrir(c) {
   pdv.cliente = c; pdv.foto = null; pdv.media = [];
   pdv.estado = { categoria: pdvCategoria(c.n), situacion: '', afiche: null, liviano: null, pesado: null, secundaria: null, primaria_ok: null, comentario: '', precios: {}, extra: {} };
   $('#pdvBuscador').hidden = true; $('#pdvFicha').hidden = false;
-  pdvPintar();
+  if (esJefe) pdvPintar(); else pdvPintarVend();
 }
 
 function pdvPintar() {
@@ -392,8 +393,83 @@ async function pdvHistorial() {
   }
 }
 
+
+/* ---------- Vendedor: relevamiento corto ---------- */
+function pdvPintarVend() {
+  const c = pdv.cliente, e = pdv.estado, f = $('#pdvFicha'); f.replaceChildren();
+  const top = el('div', 'pdv-top');
+  const cambiar = el('button', 'link', '‹ Elegir otro punto de venta'); cambiar.type = 'button';
+  cambiar.addEventListener('click', () => { $('#pdvFicha').hidden = true; $('#pdvBuscador').hidden = false; pdv.cliente = null; });
+  top.append(cambiar, el('h3', null, c.rs), el('p', 'hint', `N° ${c.n}${c.nf && c.nf !== c.rs ? ' · ' + c.nf : ''}`)); f.append(top);
+  const pregunta = (tit, clave, nota) => {
+    const b = el('div', 'pdv-blq'); b.append(el('h4', null, tit)); if (nota) b.append(el('small', 'pdv-nota', nota));
+    b.append(pdvSiNo(tit, e[clave], v => { e[clave] = v; pdvPintarVend(); })); f.append(b);
+  };
+  pregunta('¿Tiene afiche en la puerta? *', 'afiche');
+  const pop = el('div', 'pdv-blq'); pop.append(el('h4', null, 'Material POP *'));
+  pop.append(el('small', 'pdv-nota', '¿Tiene POP liviano? (afiches, stickers, colgantes, cartelería chica)'), pdvSiNo('POP liviano', e.liviano, v => { e.liviano = v; pdvPintarVend(); }));
+  pop.append(el('small', 'pdv-nota', '¿Tiene POP pesado? (exhibidores, heladera, muebles, cartel luminoso)'), pdvSiNo('POP pesado', e.pesado, v => { e.pesado = v; pdvPintarVend(); }));
+  f.append(pop);
+  pregunta('¿Tiene secundaria con nuestros productos? *', 'secundaria');
+  pregunta('Verificá: ¿estamos en la exhibición primaria (góndola)? *', 'primaria_ok');
+  if (e.primaria_ok === false) f.append(el('p', 'pdv-alerta', '⚠ No estamos en la góndola primaria: hay que conseguir el lugar.'));
+  // foto de ejecución final
+  const fb = el('div', 'pdv-blq'); fb.append(el('h4', null, 'Foto de ejecución final del punto de venta *'));
+  const lab = el('label', 'btn ghost pdv-mb'), inp = el('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.hidden = true; inp.setAttribute('capture', 'environment');
+  inp.addEventListener('change', async () => {
+    if (!inp.files[0]) return;
+    const blob = await pdvComprimir(inp.files[0]); pdv.media.forEach(m => URL.revokeObjectURL(m.url));
+    pdv.media = [{ tipo: 'foto', blob, url: URL.createObjectURL(blob), mime: blob.type || 'image/jpeg' }]; pdvPintarVend();
+  });
+  lab.append(el('span', null, pdv.media.length ? '📷 Cambiar foto' : '📷 Sacar o elegir foto'), inp); fb.append(lab);
+  if (pdv.media.length) { const im = el('img', 'pdv-img'); im.src = pdv.media[0].url; fb.append(im); }
+  f.append(fb);
+  const g = el('button', 'btn', 'Guardar'); g.type = 'button'; g.id = 'pdvGuardar';
+  const msg = el('p', 'msg', ''); msg.id = 'pdvMsg'; msg.setAttribute('role', 'status');
+  g.addEventListener('click', pdvGuardarVend); f.append(g, msg);
+}
+
+async function pdvGuardarVend() {
+  const e = pdv.estado, c = pdv.cliente, msg = $('#pdvMsg'), btn = $('#pdvGuardar');
+  const falta = e.afiche == null ? 'el afiche en la puerta' : (e.liviano == null || e.pesado == null) ? 'el material POP' : e.secundaria == null ? 'la secundaria' : e.primaria_ok == null ? 'la exhibición primaria' : !pdv.media.length ? 'la foto de ejecución final' : '';
+  if (falta) { msg.className = 'msg err'; msg.textContent = 'Falta completar: ' + falta + '.'; return; }
+  btn.disabled = true; msg.className = 'msg'; msg.textContent = 'Guardando…';
+  try {
+    const gid = crypto.randomUUID(), path = `${c.n}/${gid}-1.jpg`, m = pdv.media[0];
+    const up = await sb.storage.from('pdv-fotos').upload(path, m.blob, { contentType: m.mime, upsert: false });
+    if (up.error) throw new Error('No se pudo subir la foto: ' + up.error.message);
+    const r = await sb.from('pdv_gestiones').insert({ id: gid, n: c.n, afiche_puerta: e.afiche, pop_liviano: e.liviano, pop_pesado: e.pesado, pop: !!(e.liviano || e.pesado), secundaria: e.secundaria, primaria_ok: e.primaria_ok });
+    if (r.error) throw new Error(r.error.message);
+    const r2 = await sb.from('pdv_media').insert({ gestion_id: gid, n: c.n, tipo: 'foto', ruta: path, orden: 1 });
+    if (r2.error) throw new Error(r2.error.message);
+    pdv.estado = { categoria: '', situacion: '', afiche: null, liviano: null, pesado: null, secundaria: null, primaria_ok: null, comentario: '', precios: {}, extra: {} }; pdv.media = [];
+    pdvPintarVend(); $('#pdvMsg').textContent = '✓ Guardado. La foto ya está en el repositorio del mes.';
+    pdvRepositorio();
+  } catch (err) { msg.className = 'msg err'; msg.textContent = /does not exist|schema cache|row-level security/i.test(err.message) ? 'No se pudo guardar (permisos). Avisá al administrador.' : err.message; btn.disabled = false; }
+}
+
+/* ---------- Repositorio de fotos del mes (abajo del buscador) ---------- */
+const pdvMesIso = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+async function pdvRepositorio() {
+  const sec = $('#pdvRepo'); if (!sec) return;
+  const mes = $('#pdvRepoMes'), lista = $('#pdvRepoLista'), est = $('#pdvRepoEstado');
+  if (!mes.value) mes.value = pdvMesIso();
+  est.textContent = 'Cargando…'; lista.replaceChildren();
+  const q = await sb.rpc('pdv_repositorio', { p_mes: mes.value + '-01' });
+  if (q.error) { est.textContent = /does not exist|schema cache/i.test(q.error.message) ? 'Todavía no está creado el repositorio. Avisá al administrador.' : msgErr(q.error); return; }
+  const filas = q.data || [];
+  est.textContent = filas.length ? `${filas.length} ${filas.length === 1 ? 'archivo' : 'archivos'} en el mes${esJefe ? '' : ' (solo los tuyos)'}.` : 'No hay fotos cargadas en este mes.';
+  for (const m of filas) {
+    const src = sb.storage.from('pdv-fotos').getPublicUrl(m.ruta).data.publicUrl, w = el('figure');
+    if (m.tipo === 'video') { const v = el('video', 'pdv-th'); v.src = src; v.controls = true; v.preload = 'metadata'; v.setAttribute('playsinline', ''); w.append(v); }
+    else { const im = el('img', 'pdv-th'); im.src = src; im.alt = 'Foto'; im.loading = 'lazy'; im.addEventListener('click', () => pdvVerFoto(src)); w.append(im); }
+    w.append(el('figcaption', null, `${new Date(m.fecha).toLocaleDateString('es-AR')} · ${m.cliente || 'N° ' + m.n}${esJefe && m.cargo ? ' · ' + m.cargo : ''}`));
+    lista.append(w);
+  }
+}
+
 /* ---------- arranque ---------- */
-function puedeVerPdv() { return !!perfilActual && esJefe; }
+function puedeVerPdv() { return !!perfilActual; }
 function menuPdv() { const b = $('#menuPdv'); if (b) b.hidden = !puedeVerPdv(); }
 document.addEventListener('tabcambio', e => { if (e.detail === 'vend') menuPdv(); });
 menuPdv();
@@ -403,7 +479,7 @@ async function pdvIniciar() {
   const msg = $('#pdvEstado'); msg.textContent = 'Cargando puntos de venta…';
   try {
     await Promise.all([pdvCargarBase(), cargarGeo()]);
-    msg.textContent = pdv.cats.size ? '' : 'Todavía no se cargaron las categorías de Chess (se sincronizan solas cada media hora).';
+    msg.textContent = (pdv.cats.size || !esJefe) ? '' : 'Todavía no se cargaron las categorías de Chess (se sincronizan solas cada media hora).';
   } catch (e) { msg.textContent = /does not exist|schema cache/i.test(e.message || '') ? 'Todavía no está creada la tabla en la base. Avisá al administrador.' : 'No se pudo cargar: ' + (e.message || e); return; }
   if (!pdvIniciado) {
     pdvIniciado = true;
@@ -417,6 +493,8 @@ async function pdvIniciar() {
       b.disabled = false; pdvBuscar();
     });
   }
-  pdvBuscar();
+  pdvBuscar(); $('#pdvRepoMes').value = pdvMesIso(); pdvRepositorio();
 }
 document.querySelector('[data-sub="pdv"]')?.addEventListener('click', pdvIniciar);
+
+$('#pdvRepoMes')?.addEventListener('change', pdvRepositorio);

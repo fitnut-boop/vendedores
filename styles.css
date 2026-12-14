@@ -1579,3 +1579,10 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .pdv-elegible.on{outline-color:#16a34a}
 .pdv-elegible .pdv-tilde{position:absolute;top:8px;right:8px;width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,.85);color:transparent;display:flex;align-items:center;justify-content:center;font-weight:800;border:2px solid #fff}
 .pdv-elegible.on .pdv-tilde{background:#16a34a;color:#fff}
+/* Matinal en el celu: las tablas anchas se deslizan hacia el costado en vez de apretar las columnas */
+@media (max-width:759px){
+  .mat-scroll.ancha{-webkit-overflow-scrolling:touch}
+  .mat-scroll.ancha .mat-tabla{width:auto;min-width:100%}
+  .mat-scroll.ancha .mat-tabla th,.mat-scroll.ancha .mat-tabla td{white-space:nowrap;word-break:normal}
+  .mat-scroll.ancha .mat-tabla td[data-l="Razón social"],.mat-scroll.ancha .mat-tabla td[data-l="Cliente"],.mat-scroll.ancha .mat-tabla td[data-l="Vendedor"]{white-space:normal;min-width:170px}
+}

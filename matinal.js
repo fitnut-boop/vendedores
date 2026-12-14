@@ -6,12 +6,12 @@ const MAT_TEMAS = [
   { k: 'pedidos', ico: '🧾', n: 'Pedidos cargados', ob: true },
   { k: 'entregas', ico: '🚚', n: 'Pedidos entregados y no entregados', ob: true },
   { k: 'ruta', ico: '🗺️', n: 'Análisis de la ruta del día', ob: true },
+  { k: 'compromiso', ico: '🎯', n: 'Compromiso del día', ob: true },
   { k: 'ejecucion', ico: '📸', n: 'Ejecución', ayuda: 'Fotos para revisar, cómo gestionar las ejecuciones y en qué hacer foco.', archivos: true, texto: true },
   { k: 'stock', ico: '📦', n: 'Stock', ayuda: 'Productos con muchos días de stock que hay que salir a vender y los de pocos días, para cuidar la venta.', archivos: true, texto: true },
   { k: 'altas', ico: '🆕', n: 'Análisis ABM', ayuda: 'Altas, bajas y reactivaciones de clientes por vendedor: quiénes entraron, quiénes dejaron de comprar y quiénes volvieron. El plazo es para el detalle de altas.', meses: true },
   { k: 'concursos', ico: '🏆', n: 'Concursos', ayuda: 'La información que va a aparecer en la reunión.', archivos: true, texto: true },
-  { k: 'nuevos', ico: '✨', n: 'Nuevos productos', ayuda: 'Subí la foto de cada producto nuevo y, si querés, un comentario debajo de cada una.', archivos: true },
-  { k: 'compromiso', ico: '🎯', n: 'Compromiso del día', ob: true }
+  { k: 'nuevos', ico: '✨', n: 'Nuevos productos', ayuda: 'Subí la foto de cada producto nuevo y, si querés, un comentario debajo de cada una.', archivos: true }
 ];
 // ¿Es la primera reunión del mes? (la que se hace con el cierre del mes anterior)
 const matEsPrimera = m => !mat.lista.some(x => x.id !== m.id && x.fecha.slice(0, 7) === m.fecha.slice(0, 7) && (x.fecha < m.fecha || (x.fecha === m.fecha && x.creada_en < m.creada_en)));
@@ -527,7 +527,7 @@ function matCuerpo(body, t, e, datos, per, miId, av, extra) {
   if (t.k === 'compromiso') {
     matCumplimiento(body, mat.actual.fecha);
     body.append(el('p', 'mat-lead', `Compromiso del ${matFecha(mat.actual.fecha)}`));
-    if (esJefe) matCompromisosJefe(body, mat.actual.fecha); else if (miId != null) { body.append(el('p', 'hint', 'Todos los que estamos en la matinal cargamos el compromiso: así queda registrada tu asistencia.')); matCompromiso(body, mat.actual.fecha, miId); }
+    if (esJefe) matCompromisosJefe(body, mat.actual.fecha); else if (miId != null) { body.append(el('p', 'hint', 'Con lo que viste en el análisis de tu ruta, cargá tu compromiso de kilos y de clientes con compra. Tenés tiempo para completarlo hasta que cierre la matinal; después podés subirlo, pero no bajarlo. Así queda registrada tu asistencia.')); matCompromiso(body, mat.actual.fecha, miId); }
     return;
   }
   if (t.k === 'pedidos') {

@@ -1640,3 +1640,5 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .rut-tag.mal{background:#fee2e2;color:#991b1b}.rut-tag.warn{background:#fef3c7;color:#92400e}
 .rut-cat.no{text-decoration:line-through;text-decoration-color:#cbd5e1}
 .rut-cats small{color:#64748b;width:100%}.rut-ult{color:#64748b}
+/* Los graficos de pedidos solo se ven en la compu */
+@media (max-width:768px){.ped-graf{display:none!important}}

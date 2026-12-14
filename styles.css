@@ -1586,3 +1586,6 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
   .mat-scroll.ancha .mat-tabla th,.mat-scroll.ancha .mat-tabla td{white-space:nowrap;word-break:normal}
   .mat-scroll.ancha .mat-tabla td[data-l="Razón social"],.mat-scroll.ancha .mat-tabla td[data-l="Cliente"],.mat-scroll.ancha .mat-tabla td[data-l="Vendedor"]{white-space:normal;min-width:170px}
 }
+.mat-top-grid{display:grid;grid-template-columns:1fr;gap:12px}
+@media (min-width:900px){.mat-top-grid{grid-template-columns:1fr 1fr}}
+.mat-top h5{margin:6px 0}

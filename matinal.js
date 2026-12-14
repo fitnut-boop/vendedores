@@ -8,7 +8,7 @@ const MAT_TEMAS = [
   { k: 'ruta', ico: '🗺️', n: 'Análisis de la ruta del día', ob: true },
   { k: 'ejecucion', ico: '📸', n: 'Ejecución', ayuda: 'Fotos para revisar, cómo gestionar las ejecuciones y en qué hacer foco.', archivos: true, texto: true },
   { k: 'stock', ico: '📦', n: 'Stock', ayuda: 'Productos con muchos días de stock que hay que salir a vender y los de pocos días, para cuidar la venta.', archivos: true, texto: true },
-  { k: 'altas', ico: '🆕', n: 'Análisis de altas', ayuda: 'Clientes dados de alta en el plazo elegido y cuántos ya compraron, de cada vendedor.', meses: true },
+  { k: 'altas', ico: '🆕', n: 'Análisis ABM', ayuda: 'Altas, bajas y reactivaciones de clientes por vendedor: quiénes entraron, quiénes dejaron de comprar y quiénes volvieron. El plazo es para el detalle de altas.', meses: true },
   { k: 'concursos', ico: '🏆', n: 'Concursos', ayuda: 'La información que va a aparecer en la reunión.', archivos: true, texto: true },
   { k: 'nuevos', ico: '✨', n: 'Nuevos productos', ayuda: 'Subí la foto de cada producto nuevo y, si querés, un comentario debajo de cada una.', archivos: true },
   { k: 'compromiso', ico: '🎯', n: 'Compromiso del día', ob: true }
@@ -250,7 +250,10 @@ async function matExtra(m) {
   const on = k => (m.temas.find(t => t.k === k) || {}).on;
   if (!esJefe || !(on('stock') || on('altas'))) return null;
   const r = await sb.rpc('matinal_extra', { p_fecha: m.fecha, p_meses: (m.temas.find(t => t.k === 'altas') || {}).meses || 3 });
-  return r.error ? null : r.data;
+  if (r.error) return null;
+  const ex = r.data || {};
+  if (on('altas')) { const a = await sb.rpc('matinal_abm', { p_fecha: m.fecha }); if (!a.error) ex.abm = a.data; }
+  return ex;
 }
 
 // Período de pedidos y facturación: el día anterior; los lunes, desde el viernes (viernes, sábado y domingo).
@@ -619,7 +622,8 @@ function matCuerpo(body, t, e, datos, per, miId, av, extra) {
     });
   } else if (t.k === 'altas') {
     const meses = e.meses || 3;
-    body.append(el('p', 'mat-lead', `Altas de los últimos ${meses} meses y cuántas ya compraron`));
+    if (esJefe && extra && extra.abm) matAbm(body, extra.abm);
+    body.append(el('p', 'mat-lead', `Detalle de altas de los últimos ${meses} meses y cuántas ya compraron`));
     if (esJefe && extra && extra.altas) matAltasGraficos(body, extra.altas);
     matPorVendedor(body, datos, t.k, miId, v => `${v.altas.altas} altas · ${v.altas.compraron} compraron`, (c, v) => {
       if (!v.altas.detalle.length) c.append(el('p', 'hint', 'Sin altas en el período.'));
@@ -865,6 +869,7 @@ function matStock(body, s) {
     t.onclick = () => elegir(g.k); tiles.append(t);
   }
   body.append(tiles, el('small', 'hint', 'Los días de stock se calculan con lo vendido (facturado) en los últimos 30 días.'), panel);
+  matTopProductos(body);
   elegir((G.find(g => g.l.length) || G[0]).k);
 }
 
@@ -1023,3 +1028,39 @@ async function stkCargar() {
   matStock(cu, r.data && r.data.stock);
 }
 document.querySelector('[data-sub="stk"]')?.addEventListener('click', stkCargar);
+
+// ABM de clientes: altas (últimos 30 días), bajas (compraban y llevan 60+ días sin comprar) y reactivaciones (volvieron a comprar en los últimos 30 días)
+function matAbm(body, a) {
+  const t = a.totales || {};
+  body.append(el('p', 'mat-lead', 'ABM de clientes'));
+  body.append(matChips([['🆕 Altas (últ. 30 días)', nf0.format(t.altas || 0)], ['⬇️ Bajas (60+ días sin comprar)', nf0.format(t.bajas || 0)], ['🔄 Reactivados', nf0.format(t.reactivados || 0)]]));
+  const neto = v => (v.altas + v.reactivados) - v.bajas;
+  const filas = (a.por_vendedor || []).map(v => [v.nombre, nf0.format(v.altas), nf0.format(v.altas_compraron), { t: nf0.format(v.bajas), c: v.bajas > 0 ? 'mat-est2 est-mal' : '' }, { t: nf0.format(v.reactivados), c: v.reactivados > 0 ? 'mat-est2 est-ok' : '' }, { t: (neto(v) > 0 ? '+' : '') + nf0.format(neto(v)), c: 'mat-est2 ' + (neto(v) >= 0 ? 'est-ok' : 'est-mal') }]);
+  body.append(matTabla(['Vendedor', 'Altas', 'Altas que ya compraron', 'Bajas', 'Reactivados', 'Saldo'], filas));
+  body.append(el('small', 'hint', 'Saldo = altas + reactivados − bajas. Una baja es un cliente que compraba y lleva 60 días o más sin comprar.'));
+  if ((a.bajas || []).length) {
+    const d = el('details', 'mat-vend'); d.append(el('summary', null, `Clientes dados de baja (${a.bajas.length}, los de más volumen primero)`));
+    d.append(matTabla(['Cliente', 'Vendedor', 'Última compra', 'Días sin comprar', 'Bultos que compraba'], a.bajas.map(x => [`${x.cliente || ''} (N° ${x.n})`, x.vendedor || '—', x.ult.split('-').reverse().join('/'), nf0.format(x.dias), nf1.format(x.b180 || 0)]), true));
+    body.append(d);
+  }
+}
+
+// Top 5 de productos más vendidos (kg y facturación estimada a precio de lista), del mes hasta hoy o de los últimos 30 días
+async function matTopProductos(body, fecha) {
+  const caja = el('section', 'mat-comp'); body.append(caja);
+  const f = fecha || iso(new Date()), ini = iso(new Date(f.slice(0, 7) + '-01T12:00:00')), h30 = iso(new Date(new Date(f + 'T12:00:00').getTime() - 29 * 86400000));
+  const cab = el('div', 'mat-chips'); let modo = 'mes';
+  const cont = el('div'); caja.append(el('h4', null, '🏆 Top 5 productos más vendidos'), cab, cont);
+  const dinero = n => '$ ' + nf0.format(n);
+  const pintar = async () => {
+    cab.replaceChildren(...[['mes', 'Este mes'], ['30', 'Últimos 30 días']].map(([k, t]) => { const b = el('button', 'btn ' + (modo === k ? '' : 'sec'), t); b.type = 'button'; b.onclick = () => { modo = k; pintar(); }; return b; }));
+    cont.replaceChildren(el('p', 'hint', 'Cargando…'));
+    const r = await sb.rpc('top_productos', { p_desde: modo === 'mes' ? ini : h30, p_hasta: f });
+    if (r.error || !r.data) { cont.replaceChildren(el('p', 'hint', r.error ? msgErr(r.error) : 'Sin datos.')); return; }
+    const lista = (tit, arr, col) => { const c = el('div', 'mat-top'); c.append(el('h5', null, tit)); c.append(matTabla(['#', 'Producto', col.t], arr.map((x, i) => [String(i + 1), x.descripcion, col.f(x)]), true)); return c; };
+    const g = el('div', 'mat-top-grid');
+    g.append(lista('Por kilos', r.data.kg || [], { t: 'Kg', f: x => `${nf0.format(x.kg)} kg` }), lista('Por facturación (estimada)', r.data.fact || [], { t: 'Facturación', f: x => dinero(x.fact) }));
+    cont.replaceChildren(g, el('small', 'hint', 'La facturación es una estimación: bultos vendidos × precio de lista General, sin bonificaciones.'));
+  };
+  await pintar();
+}

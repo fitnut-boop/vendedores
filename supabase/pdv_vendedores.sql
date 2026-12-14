@@ -25,3 +25,4 @@ revoke execute on function pdv_repositorio(date) from public, anon;
 grant execute on function pdv_repositorio(date) to authenticated;
 
 -- Categoría del PDV para el vendedor (no puede leer cliente_cat) y nombre de quien cargó en el repositorio: ver funciones pdv_cat_cliente(integer) y pdv_repositorio(date) en la base.
+-- pdv_repositorio_dias(p_dias integer default 30): fotos de ejecucion de los ultimos N dias (la usa la matinal, tema Ejecucion).

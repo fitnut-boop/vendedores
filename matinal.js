@@ -175,8 +175,9 @@ function matArchivosBox(tema) {
   if (tema === 'ejecucion') inp.accept = 'image/*,video/*';
   if (tema === 'nuevos') inp.accept = 'image/*';
   inp.addEventListener('change', async () => {
-    for (const f of inp.files) {
+    for (let f of inp.files) {
       if (f.size > 50 * 1024 * 1024) { alert(f.name + ' pesa más de 50 MB.'); continue; }
+      if (esHeic(f)) { try { f = await heicAJpeg(f); } catch (e) { alert('No se pudo convertir ' + f.name + ' (formato de iPhone). Probá sacarla como JPG.'); continue; } }
       const ext = (f.name.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, ''), ruta = `${mat.actual.id}/${tema}-${crypto.randomUUID()}.${ext}`;
       const up = await sb.storage.from('matinal').upload(ruta, f, { contentType: f.type || 'application/octet-stream' });
       if (up.error) { alert(up.error.message); continue; }
@@ -190,8 +191,8 @@ function matArchivosBox(tema) {
     }
     inp.value = ''; pintar();
   });
-  if (tema === 'ejecucion') caja.append(matElegirPdv(pintar));
-  caja.append(el('small', 'hint', tema === 'ejecucion' ? 'Además, podés subir otras fotos o videos:' : ''), inp, lista); pintar(); return caja;
+  if (tema === 'ejecucion') caja.append(el('p', 'hint', 'En la reunión se muestran solas las ejecuciones cargadas en el Gestor de PDV en los últimos 30 días. Acá podés agregar otras fotos o videos, que se muestran aparte.'));
+  caja.append(inp, lista); pintar(); return caja;
 }
 
 // Ejecución: elegir entre las fotos que cargaron los vendedores en el Gestor de puntos de venta (repositorio del mes)
@@ -425,7 +426,7 @@ function matNuevos(body, fs) {
     const u = mat.urls[a.ruta]; if (!u) continue;
     const c = el('figure', 'mat-nuevo');
     if ((a.mime || '').startsWith('video/')) { const v = el('video'); v.src = u; v.controls = true; v.preload = 'metadata'; c.append(v); }
-    else { const im = el('img'); im.src = u; im.alt = a.comentario || a.nombre; im.loading = 'lazy'; im.addEventListener('click', () => pdvAmpliar(u)); c.append(im); } if (a.comentario) c.append(el('figcaption', null, a.comentario));
+    else { const im = el('img'); im.alt = a.comentario || a.nombre; im.loading = 'lazy'; im.addEventListener('click', () => pdvAmpliar(im.src)); matImgSrc(im, u, a); c.append(im); } if (a.comentario) c.append(el('figcaption', null, a.comentario));
     g.append(c);
   }
   if (g.children.length) body.append(g);
@@ -642,9 +643,10 @@ function matCuerpo(body, t, e, datos, per, miId, av, extra) {
     if (t.k === 'stock' && esJefe) matStock(body, extra && extra.stock);
     if (e.txt) body.append(el('p', 'mat-txt', e.txt));
     const fs = mat.archivos.filter(a => a.tema === t.k);
-    if (t.k === 'nuevos' || t.k === 'ejecucion') matNuevos(body, fs);
+    if (t.k === 'ejecucion') matEjecucion(body, fs);
+    else if (t.k === 'nuevos') matNuevos(body, fs);
     else if (fs.length) body.append(matArchivosLinks(fs));
-    if (!e.txt && !fs.length && !(t.k === 'stock' && esJefe)) body.append(el('p', 'hint', 'Mati no cargó nada para este tema.'));
+    if (!e.txt && !fs.length && t.k !== 'ejecucion' && !(t.k === 'stock' && esJefe)) body.append(el('p', 'hint', 'Mati no cargó nada para este tema.'));
   }
 }
 
@@ -1180,4 +1182,47 @@ function matAnuladosRuta(c, idVend) {
     }
     box.append(g);
   });
+}
+
+/* ---------- HEIC (fotos de iPhone): el navegador no las muestra, se convierten a JPG ---------- */
+const esHeic = f => /image\/hei[cf]/i.test(f.type || '') || /\.hei[cf]$/i.test(f.name || '');
+function cargarHeic2any() {
+  if (window.heic2any) return Promise.resolve();
+  return new Promise((ok, mal) => { const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/heic2any/0.0.4/heic2any.min.js'; sc.onload = ok; sc.onerror = () => mal(new Error('No se pudo cargar el conversor.')); document.head.append(sc); });
+}
+async function heicAJpeg(blob) {
+  await cargarHeic2any();
+  const out = await window.heic2any({ blob, toType: 'image/jpeg', quality: 0.8 });
+  const b = Array.isArray(out) ? out[0] : out, nombre = ((blob.name || 'foto').replace(/\.[^.]+$/, '')) + '.jpg';
+  return new File([b], nombre, { type: 'image/jpeg' });
+}
+// Pone la foto en el <img>; si es HEIC y el navegador no la puede mostrar, la convierte al vuelo
+function matImgSrc(im, url, a) {
+  const heic = /\.hei[cf]$/i.test((a && (a.nombre || a.ruta)) || '') || /hei[cf]/i.test((a && a.mime) || '');
+  im.onerror = async () => {
+    if (!heic || im.dataset.conv) return; im.dataset.conv = '1';
+    try { const bl = await (await fetch(url)).blob(); const j = await heicAJpeg(new File([bl], 'foto.heic', { type: 'image/heic' })); im.src = URL.createObjectURL(j); } catch (e) { im.alt = 'No se pudo mostrar esta foto (formato iPhone). Volvé a subirla como JPG.'; }
+  };
+  im.src = url;
+}
+
+/* ---------- Ejecución: mosaicos del Gestor de PDV (30 días) y fotos que agregó Mati ---------- */
+function matEjecucion(body, fs) {
+  const sec = el('section', 'mat-ejec'); body.append(sec);
+  sec.append(el('h5', null, 'Ejecuciones cargadas en el Gestor de PDV · últimos 30 días'));
+  const est = el('p', 'hint', 'Cargando…'), g = el('div', 'pdv-mosaicos'); sec.append(est, g);
+  sb.rpc('pdv_repositorio_dias', { p_dias: 30 }).then(q => {
+    if (q.error) { est.textContent = msgErr(q.error); return; }
+    const filas = q.data || [];
+    est.textContent = filas.length ? `${filas.length} ${filas.length === 1 ? 'archivo' : 'archivos'}. Tocá una foto para verla grande.` : 'No hay ejecuciones cargadas en los últimos 30 días.';
+    for (const m of filas) {
+      const src = sb.storage.from('pdv-fotos').getPublicUrl(m.ruta).data.publicUrl, w = el('figure', 'pdv-mosaico');
+      if (m.tipo === 'video') { const v = el('video', 'pdv-th'); v.src = src; v.controls = true; v.preload = 'metadata'; v.setAttribute('playsinline', ''); w.append(v); }
+      else { const im = el('img', 'pdv-th'); im.alt = 'Foto'; im.loading = 'lazy'; im.addEventListener('click', () => pdvAmpliar(im.src)); matImgSrc(im, src, { nombre: m.ruta }); w.append(im); }
+      w.append(el('figcaption', null, `${new Date(m.fecha).toLocaleDateString('es-AR')} · ${m.cliente || 'N° ' + m.n}${m.categoria ? ' · ' + m.categoria : ''}${m.cargo ? ' · Cargó: ' + m.cargo : ''}`));
+      g.append(w);
+    }
+  });
+  const otros = fs.filter(a => !a.ruta.startsWith('pdv:'));
+  if (otros.length) { sec.append(el('h5', null, 'Fotos y videos que agregó Mati')); matNuevos(sec, otros); }
 }

@@ -219,7 +219,8 @@ function pdvBase64(blob) {
   return new Promise((ok, mal) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = () => mal(new Error('No se pudo leer la foto')); r.readAsDataURL(blob); });
 }
 
-function pdvComprimir(file) {
+async function pdvComprimir(file) {
+  if (typeof esHeic === 'function' && esHeic(file)) { try { file = await heicAJpeg(file); } catch (e) { /* sigue con el original */ } }
   return new Promise(ok => {
     const img = new Image(), url = URL.createObjectURL(file);
     img.onload = () => {

@@ -7,7 +7,7 @@ const MAT_TEMAS = [
   { k: 'entregas', ico: '🚚', n: 'Pedidos entregados y no entregados', ob: true },
   { k: 'ruta', ico: '🗺️', n: 'Análisis de la ruta del día', ob: true },
   { k: 'compromiso', ico: '🎯', n: 'Compromiso del día', ob: true },
-  { k: 'ejecucion', ico: '📸', n: 'Ejecución', ayuda: 'Fotos para revisar, cómo gestionar las ejecuciones y en qué hacer foco.', archivos: true, texto: true },
+  { k: 'ejecucion', ico: '📸', n: 'Ejecución', ayuda: 'Cómo gestionar las ejecuciones y en qué hacer foco. Las fotos nuevas se cargan desde el Gestor de PDV.', texto: true },
   { k: 'stock', ico: '📦', n: 'Stock', ayuda: 'Productos con muchos días de stock que hay que salir a vender y los de pocos días, para cuidar la venta.', archivos: true, texto: true },
   { k: 'altas', ico: '🆕', n: 'Análisis ABM', ayuda: 'Altas, bajas y reactivaciones de clientes por vendedor: quiénes entraron, quiénes dejaron de comprar y quiénes volvieron. El plazo es para el detalle de altas.', meses: true },
   { k: 'concursos', ico: '🏆', n: 'Concursos', ayuda: 'La información que va a aparecer en la reunión.', archivos: true, texto: true },
@@ -1293,23 +1293,12 @@ function matImgSrc(im, url, a) {
   im.src = url;
 }
 
-/* ---------- Ejecución: mosaicos del Gestor de PDV (30 días) y fotos que agregó Mati ---------- */
+/* ---------- Ejecución: solo la posibilidad de cargar ejecuciones nuevas ---------- */
 function matEjecucion(body, fs) {
-  const sec = el('section', 'mat-ejec'); body.append(sec);
-  sec.append(el('h5', null, 'Ejecuciones cargadas en el Gestor de PDV · últimos 30 días'));
-  const est = el('p', 'hint', 'Cargando…'), g = el('div', 'pdv-mosaicos'); sec.append(est, g);
-  sb.rpc('pdv_repositorio_dias', { p_dias: 30 }).then(q => {
-    if (q.error) { est.textContent = msgErr(q.error); return; }
-    const filas = q.data || [];
-    est.textContent = filas.length ? `${filas.length} ${filas.length === 1 ? 'archivo' : 'archivos'}. Tocá una foto para verla grande.` : 'No hay ejecuciones cargadas en los últimos 30 días.';
-    for (const m of filas) {
-      const src = sb.storage.from('pdv-fotos').getPublicUrl(m.ruta).data.publicUrl, w = el('figure', 'pdv-mosaico');
-      if (m.tipo === 'video') { const v = el('video', 'pdv-th'); v.src = src; v.controls = true; v.preload = 'metadata'; v.setAttribute('playsinline', ''); w.append(v); }
-      else { const im = el('img', 'pdv-th'); im.alt = 'Foto'; im.loading = 'lazy'; im.addEventListener('click', () => pdvAmpliar(im.src)); matImgSrc(im, src, { nombre: m.ruta }); w.append(im); }
-      w.append(el('figcaption', null, `${new Date(m.fecha).toLocaleDateString('es-AR')} · ${m.cliente || 'N° ' + m.n}${m.categoria ? ' · ' + m.categoria : ''}${m.cargo ? ' · Cargó: ' + m.cargo : ''}`));
-      g.append(w);
-    }
-  });
-  const otros = fs.filter(a => !a.ruta.startsWith('pdv:'));
-  if (otros.length) { sec.append(el('h5', null, 'Fotos y videos que agregó Mati')); matNuevos(sec, otros); }
+  // No se muestran fotos ya cargadas: solo la posibilidad de cargar ejecuciones nuevas (en el Gestor de PDV)
+  const sec = el('section', 'mat-ejec');
+  sec.append(el('h5', null, '📸 Cargar ejecuciones nuevas'), el('p', 'hint', 'Sacá la foto de la ejecución y subila al Gestor de PDV: queda guardada con el cliente y la categoría.'));
+  const b = el('button', 'btn', '📸 Cargar una ejecución nueva'); b.type = 'button';
+  b.addEventListener('click', () => { document.querySelector('[data-tab="vend"]')?.click(); setTimeout(() => document.querySelector('[data-sub="pdv"]')?.click(), 150); });
+  sec.append(b); body.append(sec);
 }

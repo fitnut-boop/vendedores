@@ -1693,3 +1693,4 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .mat-comp-fijo[open]>summary{color:#14306f;margin-bottom:8px}
 .mat-comp-fijo .mat-comp{border:0;box-shadow:none;padding:0;margin:0;background:transparent}
 .mat-comp-fijo .mat-comp>h4{display:none}
+.mat-movil{background:#eef4ff;border:1px dashed #9db8ee;border-radius:12px;padding:16px;color:#14306f;font-size:15px;line-height:1.4;margin:6px 0}

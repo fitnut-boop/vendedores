@@ -288,7 +288,8 @@ async function matReunion() {
   const lib = m.estado === 'cerrada' ? 999 : (Number(m.pagina_liberada) || 1);
   // En el celular no se muestran Stock, Análisis ABM ni Concursos (solo en la compu)
   const movil = window.matchMedia('(max-width: 768px)').matches;
-  const activos = todosT.filter(t => !(movil && ['stock', 'altas', 'concursos'].includes(t.k)) && (esJefe || (!['avance', 'reconocimientos'].includes(t.k) && todosT.indexOf(t) < lib)));
+  const activos = todosT.filter(t => esJefe || (!['avance', 'reconocimientos'].includes(t.k) && todosT.indexOf(t) < lib));
+  const soloCompu = t => movil && ['stock', 'altas', 'concursos'].includes(t.k);
 
   const port = el('section', 'mat-portada');
   port.append(el('small', null, m.tipo === 'matinal' ? 'Matinal' : 'Vespertina'), el('h2', null, matFecha(m.fecha)), el('p', null, esJefe ? `${activos.length} paneles · arrancá por el avance y tocá “Siguiente” para mostrarle el próximo panel a los vendedores` : 'Cada panel aparece acá cuando Mati lo abre en la reunión'));
@@ -353,7 +354,8 @@ async function matReunion() {
     const cab = el('div', 'mat-slide-cab'); cab.append(el('span', 'mat-num', String(i + 1)), el('h3', null, t.n));
     sec.append(cab);
     const body = el('div', 'mat-slide-body'); sec.append(body);
-    if (['pedidos', 'entregas', 'ruta', 'altas'].includes(t.k) && !datos) body.append(el('p', 'hint', err));
+    if (soloCompu(t)) body.append(el('p', 'mat-movil', '🖥️ Este apartado se muestra en la pantalla de la reunión. Seguí con Mati desde ahí; cuando pase al siguiente, se actualiza solo acá.'));
+    else if (['pedidos', 'entregas', 'ruta', 'altas'].includes(t.k) && !datos) body.append(el('p', 'hint', err));
     else matCuerpo(body, t, e, datos, per, miId, av, extra);
     if (esJefe && t.k !== 'compromiso') { const cm = matNotaBox(t.k, null, t.n); cm.classList.add('mat-coment'); sec.append(el('h4', 'mat-coment-t', '📝 Comentarios de este apartado'), cm); }
     sec.hidden = true; caja.append(sec);

@@ -388,6 +388,16 @@ async function matReunion() {
   if (esJefe) { try { ini = Math.min(paginas.length - 1, Math.max(0, Number(sessionStorage.getItem('matPag_' + m.id)) || 0)); } catch (e) { ini = 0; } }
   else ini = paginas.length - 1;
   if (paginas.length) mostrar(ini, true);
+  // Los vendedores NO cambian de panel: ven solo el que Mati liberó en ese momento (la botonera queda oculta)
+  if (!esJefe) {
+    nav.hidden = true;
+    // Si ya pasaron el panel del compromiso sin cargarlo, les queda disponible arriba hasta que cierre la matinal
+    const kc = paginas.findIndex(p => p.t.k === 'compromiso');
+    if (m.estado === 'activa' && miId != null && kc >= 0 && ini > kc) {
+      const pc = el('details', 'mat-comp-fijo'); pc.open = true; pc.append(el('summary', null, '🎯 Tu compromiso del día'));
+      matCompromiso(pc, m.fecha, miId); caja.insertBefore(pc, caja.querySelector('.mat-slide'));
+    }
+  }
   // Los vendedores consultan cada tanto si Mati liberó un panel nuevo
   clearInterval(window.__matPoll);
   if (!esJefe && m.estado === 'activa') {

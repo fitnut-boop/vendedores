@@ -1686,3 +1686,6 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .mat-areas.falta .mat-areas-t{color:#b91c1c}
 /* Stock (Vendedores) solo en la compu */
 @media (max-width:768px){#menuStk{display:none!important}}
+.mat-nav[hidden]{display:none}
+.mat-comp-fijo{border:2px solid #14306f;border-radius:14px;background:#fff;padding:8px 12px;margin-bottom:14px}
+.mat-comp-fijo>summary{font-weight:700;color:#14306f;cursor:pointer}

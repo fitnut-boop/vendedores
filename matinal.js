@@ -22,6 +22,11 @@ const matOb = (t, m) => !!t.ob;
 // Sugerido: opcional que queda ya marcado (los reconocimientos en la primera reunión del mes)
 const matSug = (t, m) => t.k === 'reconocimientos' && matEsPrimera(m);
 const matTema = k => MAT_TEMAS.find(t => t.k === k);
+// Áreas a las que Mati deriva cada comentario (máximo 2). Al cerrar la matinal cada una recibe por mail lo suyo.
+const MAT_AREAS = [
+  { k: 'comercial', n: 'Comercial', p: 'Mati' }, { k: 'gerencia', n: 'Gerencia', p: 'Gonzalo' }, { k: 'administracion', n: 'Administración y Cobranzas', p: 'Vico' },
+  { k: 'logistica', n: 'Logística y depósito', p: 'Facu' }, { k: 'sistema', n: 'Mejora y sistema', p: 'Cata' }];
+const matAreaTxt = ks => (ks || []).map(k => (MAT_AREAS.find(a => a.k === k) || { p: k }).p).join(' · ');
 const mat = { lista: [], uno: [], actual: null, archivos: [], notas: [], vendedores: [], vend: null, editando: false, urls: {} };
 
 const matFecha = s => new Date(s + 'T12:00:00').toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -392,7 +397,7 @@ async function matReunion() {
   }
   if (esJefe) {
     caja.append(matPendientes());
-    if (m.estado === 'activa') { const f = el('section', 'mat-cerrar-caja'); f.append(el('p', null, 'Cuando terminen la reunión, cerrala para guardar todo y recibir los pendientes por mail.'), matBotonCerrar(m, true)); caja.append(f); }
+    if (m.estado === 'activa') { const f = el('section', 'mat-cerrar-caja'); f.append(el('p', null, 'Cuando terminen la reunión, cerrala para guardar todo: cada área recibe por mail lo suyo y vos recibís el resumen completo.'), matBotonCerrar(m, true)); caja.append(f); }
   }
   return caja;
 }
@@ -401,7 +406,7 @@ async function matReunion() {
 function matBotonCerrar(m, grande) {
   const c = el('button', grande ? 'btn mat-cerrar' : 'btn sec', m.tipo === 'uno_a_uno' ? 'Cerrar 1 a 1' : 'Cerrar matinal'); c.type = 'button';
   c.addEventListener('click', async () => {
-    if (!confirm('¿Cerrar ' + (m.tipo === 'uno_a_uno' ? 'el 1 a 1' : m.tipo === 'matinal' ? 'la matinal' : 'la vespertina') + '? Se guardan los datos y te llega por mail la lista de pendientes.')) return;
+    if (!confirm('¿Cerrar ' + (m.tipo === 'uno_a_uno' ? 'el 1 a 1' : m.tipo === 'matinal' ? 'la matinal' : 'la vespertina') + '? Se guardan los datos, cada área recibe por mail lo que le toca y te llega el resumen completo.')) return;
     c.disabled = true; c.textContent = 'Guardando datos…';
     if (m.tipo === 'uno_a_uno') await unoGuardar(m); else await matCapturar(m);
     const u = (await sb.auth.getUser()).data.user;
@@ -731,28 +736,39 @@ function matNotaBox(tema, idVend, nombre, ph) {
   for (const n of mat.notas.filter(x => x.tema === tema && x.id_vendedor === idVend)) lista.append(matNotaFila(n, false));
   const f = el('div', 'mat-fila'), t = el('input'); t.type = 'text'; t.placeholder = ph || (idVend == null ? 'Anotar una particularidad que apareció en este apartado' : `Anotar algo de ${nombre} para hablar después`);
   const b = el('button', 'btn sec', '＋ Anotar'); b.type = 'button';
+  // ¿Con qué área o persona hay que hablarlo? Hay que tildar 1 o 2 (los 1 a 1 son privados: no se reparten)
+  const reparte = !mat.actual || mat.actual.tipo !== 'uno_a_uno', sel = new Set(), chips = el('div', 'mat-areas');
+  const pintar = () => { for (const c of chips.querySelectorAll('button')) { const on = sel.has(c.dataset.k); c.classList.toggle('on', on); c.setAttribute('aria-pressed', on); c.disabled = !on && sel.size >= 2; } b.disabled = reparte && !sel.size; };
+  if (reparte) {
+    chips.append(el('small', 'mat-areas-t', '¿Con quién hay que hablarlo? (elegí 1 o 2)'));
+    for (const a of MAT_AREAS) { const c = el('button', 'mat-area', `${a.n} (${a.p})`); c.type = 'button'; c.dataset.k = a.k; c.addEventListener('click', () => { if (sel.has(a.k)) sel.delete(a.k); else if (sel.size < 2) sel.add(a.k); pintar(); }); chips.append(c); }
+  }
   b.addEventListener('click', async () => {
     if (!t.value.trim()) return;
-    const { data, error } = await sb.from('matinal_notas').insert({ matinal_id: mat.actual.id, id_vendedor: idVend, tema, texto: t.value.trim() }).select().single();
-    if (error) { alert(msgErr(error)); return; }
-    mat.notas.push(data); lista.append(matNotaFila(data, false)); t.value = '';
+    if (reparte && !sel.size) { alert('Elegí con qué área o persona hay que hablarlo (hasta 2).'); return; }
+    b.disabled = true;
+    const { data, error } = await sb.from('matinal_notas').insert({ matinal_id: mat.actual.id, id_vendedor: idVend, tema, texto: t.value.trim(), areas: reparte ? [...sel] : [] }).select().single();
+    if (error) { alert(msgErr(error)); pintar(); return; }
+    mat.notas.push(data); lista.append(matNotaFila(data, false)); t.value = ''; sel.clear(); pintar();
     const viejo = document.querySelector('.mat-pend'); if (viejo) viejo.replaceWith(matPendientes());
   });
-  f.append(t, b); caja.append(lista, f); return caja;
+  f.append(t, b); caja.append(lista, chips, f); pintar(); return caja;
 }
 
 function matNotaFila(n, conNombre) {
   const r = el('label', 'mat-nota' + (n.resuelta ? ' ok' : '')), cb = el('input'); cb.type = 'checkbox'; cb.checked = n.resuelta;
   cb.addEventListener('change', async () => { await sb.from('matinal_notas').update({ resuelta: cb.checked }).eq('id', n.id); n.resuelta = cb.checked; r.classList.toggle('ok', cb.checked); });
   const tema = (matTema(n.tema) || {}).n || '';
-  r.append(cb, el('span', null, (conNombre ? matNombreVend(n.id_vendedor) + ' · ' : '') + ((conNombre || n.id_vendedor == null) && tema ? tema + ': ' : '') + n.texto));
+  const sp = el('span', null, (conNombre ? matNombreVend(n.id_vendedor) + ' · ' : '') + ((conNombre || n.id_vendedor == null) && tema ? tema + ': ' : '') + n.texto);
+  if ((n.areas || []).length) sp.append(' ', el('em', 'mat-nota-areas', '→ ' + matAreaTxt(n.areas)));
+  r.append(cb, sp);
   const x = el('button', 'link', '✕'); x.type = 'button'; x.title = 'Borrar';
   x.addEventListener('click', async e => { e.preventDefault(); await sb.from('matinal_notas').delete().eq('id', n.id); mat.notas = mat.notas.filter(y => y.id !== n.id); r.remove(); });
   r.append(x); return r;
 }
 
 function matPendientes() {
-  const card = el('section', 'card mat-pend'); card.append(el('h3', null, 'Pendientes para comunicar'), el('small', 'hint', 'Todo lo que anotes queda guardado. Al cerrar la matinal te llega por mail la lista completa para resolverla.'));
+  const card = el('section', 'card mat-pend'); card.append(el('h3', null, 'Pendientes para comunicar'), el('small', 'hint', 'Todo lo que anotes queda guardado. Al cerrar la matinal cada persona recibe por mail lo que le toca, y vos (Mati) recibís todo junto, ordenado por área.'));
   if (!mat.notas.length) { card.append(el('p', 'hint', 'No anotaste nada en esta reunión.')); return card; }
   const por = new Map();
   for (const n of mat.notas) { if (!por.has(n.id_vendedor)) por.set(n.id_vendedor, []); por.get(n.id_vendedor).push(n); }

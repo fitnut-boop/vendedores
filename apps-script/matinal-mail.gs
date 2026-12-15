@@ -1,6 +1,6 @@
 /**
- * Al cerrar una matinal: (1) a cada area/persona le manda por mail solo los comentarios que le tocan y
- * (2) le manda a Mati (area Comercial) un mail con TODO, ordenado por area, para que quede la informacion completa.
+ * Al cerrar una matinal manda un mail por persona: cada area recibe solo los comentarios que le tocan y Mati (Comercial)
+ * recibe todo: primero lo de su area y despues lo que tiene que resolver con las otras areas.
  * Los 1 a 1 son privados: no se reparten por area, el mail va solo a quien cerro la reunion.
  * Corre cada 10 minutos: busca matinales cerradas sin mail enviado (matinal_mails_pendientes) y las marca como enviadas.
  * Usa SUPABASE_URL y las propiedades SUPABASE_ANON_KEY y TOKEN_OBJETIVOS. Los mails de cada area se cargan en la tabla matinal_areas.
@@ -36,34 +36,43 @@ function enviarMailsMatinales() {
       marcarEnviado(); Logger.log('Mail enviado: ' + tipo + ' ' + m.fecha); continue;
     }
 
-    const mail = (porClave.comercial && porClave.comercial.email) || m.email;
-    if (!mail) { Logger.log('Matinal ' + m.fecha + ': no hay mail de Comercial ni de quien la cerro'); continue; }
-    const sinMail = [];
-    // (1) un mail por area con lo que le toca (solo pendientes), salvo a quien ya recibe el mail completo
+    // Un mail por persona. Cada area recibe lo suyo (solo pendientes); Mati (Comercial) recibe primero lo de su area
+    // y despues lo que tiene que resolver con las otras areas, para que quede toda la informacion.
+    const lista = (ns, conAreas) => '<ul>' + ns.map(n => fila(n, conAreas)).join('') + '</ul>';
+    const tiene = (n, k) => (n.areas || []).indexOf(k) >= 0;
+    const enviados = [], sinMail = [];
     for (const a of areas) {
-      const suyas = notas.filter(n => (n.areas || []).indexOf(a.clave) >= 0 && !n.resuelta);
-      if (!suyas.length) continue;
-      if (!a.email) { sinMail.push(nom(a)); Logger.log('Area sin mail cargado: ' + a.clave); continue; }
-      if (a.email.toLowerCase() === mail.toLowerCase()) continue;
-      const cuerpo = '<p>Hola ' + esc(a.persona) + ', en la ' + tipo.toLowerCase() + ' quedaron estos temas para hablar con vos (' + esc(a.nombre) + '):</p><ul>' + suyas.map(n => fila(n, true)).join('') + '</ul>';
-      MailApp.sendEmail({ to: a.email, subject: tipo + ' ' + fechaLarga(m.fecha) + ': ' + suyas.length + ' tema' + (suyas.length === 1 ? '' : 's') + ' para ' + a.persona, htmlBody: marco(tipo + ' del ' + fechaLarga(m.fecha), cuerpo, 'Enviado automaticamente al cerrar la reunion.') });
-      Logger.log('Mail a ' + a.persona + ': ' + suyas.length + ' temas');
-    }
-    // (2) el mail completo para Mati: todo, ordenado por area
-    let cuerpo = '';
-    if (!notas.length) cuerpo = '<p>No se anoto nada en esta reunion.</p>';
-    else {
-      cuerpo = '<p>Esta es toda la informacion de la reunion, ordenada por area. Cada persona recibio por separado lo suyo.</p>';
-      for (const a of areas) {
-        const l = notas.filter(n => (n.areas || []).indexOf(a.clave) >= 0);
-        if (l.length) cuerpo += '<h3 style="color:#0b2a6b">' + esc(nom(a)) + ' (' + l.length + ')' + (a.email ? '' : ' <span style="color:#b91c1c;font-size:12px">· sin mail cargado, no se le envio</span>') + '</h3><ul>' + l.map(n => fila(n, true)).join('') + '</ul>';
+      if (!a.email) { if (notas.some(n => tiene(n, a.clave) && !n.resuelta)) sinMail.push(nom(a)); continue; }
+      let cuerpo, cuantos;
+      if (a.clave === 'comercial') {
+        const mias = notas.filter(n => tiene(n, 'comercial'));
+        const libres = notas.filter(n => !(n.areas || []).length);
+        const otras = areas.filter(x => x.clave !== 'comercial').map(x => ({ a: x, l: notas.filter(n => tiene(n, x.clave) && !tiene(n, 'comercial')) })).filter(x => x.l.length);
+        cuantos = notas.filter(n => !n.resuelta).length;
+        if (!notas.length) cuerpo = '<p>No se anoto nada en esta reunion.</p>';
+        else {
+          cuerpo = '<p>Hola ' + esc(a.persona) + ', esta es toda la informacion de la reunion. Primero lo de tu area y despues lo que tenes que resolver con las otras areas (cada una recibio por separado lo suyo).</p>';
+          cuerpo += '<h3 style="color:#0b2a6b">Tus comentarios · ' + esc(nom(a)) + ' (' + mias.length + ')</h3>' + (mias.length ? lista(mias, true) : '<p>No hubo comentarios para tu area.</p>');
+          cuerpo += '<h3 style="color:#0b2a6b">Para resolver con otras areas</h3>';
+          if (!otras.length && !libres.length) cuerpo += '<p>Nada para resolver con otras areas.</p>';
+          for (const x of otras) cuerpo += '<h4 style="margin:12px 0 4px">' + esc(nom(x.a)) + ' (' + x.l.length + ')</h4>' + lista(x.l, true);
+          if (libres.length) cuerpo += '<h4 style="margin:12px 0 4px">Sin area asignada (' + libres.length + ')</h4>' + lista(libres, false);
+        }
+        MailApp.sendEmail({ to: a.email, subject: asunto(cuantos) + ' (resumen completo)', htmlBody: marco(tipo + ' del ' + fechaLarga(m.fecha), cuerpo, 'Todo queda guardado en la app y en la planilla de matinales de Drive.') });
+      } else {
+        const suyas = notas.filter(n => tiene(n, a.clave) && !n.resuelta);
+        if (!suyas.length) continue;
+        cuerpo = '<p>Hola ' + esc(a.persona) + ', en la ' + tipo.toLowerCase() + ' quedaron estos temas para hablar con vos (' + esc(a.nombre) + '):</p>' + lista(suyas, true);
+        MailApp.sendEmail({ to: a.email, subject: tipo + ' ' + fechaLarga(m.fecha) + ': ' + suyas.length + ' tema' + (suyas.length === 1 ? '' : 's') + ' para ' + a.persona, htmlBody: marco(tipo + ' del ' + fechaLarga(m.fecha), cuerpo, 'Enviado automaticamente al cerrar la reunion.') });
       }
-      const libres = notas.filter(n => !(n.areas || []).length);
-      if (libres.length) cuerpo += '<h3 style="color:#0b2a6b">Sin area asignada (' + libres.length + ')</h3><ul>' + libres.map(n => fila(n, false)).join('') + '</ul>';
+      enviados.push(a.persona);
     }
-    MailApp.sendEmail({ to: mail, subject: asunto(notas.filter(n => !n.resuelta).length) + ' (resumen completo)', htmlBody: marco(tipo + ' del ' + fechaLarga(m.fecha), cuerpo, 'Todo queda guardado en la app y en la planilla de matinales de Drive.') });
+    // Si Comercial no tiene mail cargado, el resumen va a quien cerro la reunion para que no se pierda
+    if (!enviados.length || !areas.some(a => a.clave === 'comercial' && a.email)) {
+      if (m.email) MailApp.sendEmail({ to: m.email, subject: asunto(notas.filter(n => !n.resuelta).length), htmlBody: marco(tipo + ' del ' + fechaLarga(m.fecha), notas.length ? lista(notas, true) : '<p>No se anoto nada en esta reunion.</p>', 'Falta cargar el mail de Comercial en la tabla matinal_areas.') });
+    }
     marcarEnviado();
-    Logger.log('Mail enviado: ' + tipo + ' ' + m.fecha + ' (' + notas.length + ' notas)' + (sinMail.length ? ' · sin mail: ' + sinMail.join(', ') : ''));
+    Logger.log('Mail enviado: ' + tipo + ' ' + m.fecha + ' (' + notas.length + ' notas) a ' + (enviados.join(', ') || 'nadie') + (sinMail.length ? ' · sin mail: ' + sinMail.join(', ') : ''));
   }
 }
 

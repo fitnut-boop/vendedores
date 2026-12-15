@@ -35,3 +35,14 @@ grant execute on function matinal_mails_pendientes(text) to anon, authenticated;
 
 -- Los mails de cada persona se cargan una vez (solo se guardan aca, no en el repo):
 --   update matinal_areas set email = '...' where clave = 'comercial';  (idem gerencia, administracion, logistica, sistema)
+
+-- Obligatorio: en matinales y vespertinas cada comentario nuevo debe llevar al menos 1 area (los 1 a 1 son privados y no se reparten)
+create or replace function matinal_notas_exige_area() returns trigger language plpgsql as $f$
+begin
+  if coalesce(cardinality(new.areas), 0) = 0 and exists (select 1 from matinales m where m.id = new.matinal_id and m.tipo <> 'uno_a_uno') then
+    raise exception 'Elegi con que area o persona hay que hablar este comentario (al menos 1).';
+  end if;
+  return new;
+end $f$;
+drop trigger if exists matinal_notas_area on matinal_notas;
+create trigger matinal_notas_area before insert on matinal_notas for each row execute function matinal_notas_exige_area();

@@ -738,18 +738,18 @@ function matNotaBox(tema, idVend, nombre, ph) {
   const b = el('button', 'btn sec', '＋ Anotar'); b.type = 'button';
   // ¿Con qué área o persona hay que hablarlo? Hay que tildar 1 o 2 (los 1 a 1 son privados: no se reparten)
   const reparte = !mat.actual || mat.actual.tipo !== 'uno_a_uno', sel = new Set(), chips = el('div', 'mat-areas');
-  const pintar = () => { for (const c of chips.querySelectorAll('button')) { const on = sel.has(c.dataset.k); c.classList.toggle('on', on); c.setAttribute('aria-pressed', on); c.disabled = !on && sel.size >= 2; } b.disabled = reparte && !sel.size; };
+  const pintar = () => { for (const c of chips.querySelectorAll('button')) { const on = sel.has(c.dataset.k); c.classList.toggle('on', on); c.setAttribute('aria-pressed', on); c.disabled = !on && sel.size >= 2; } chips.classList.toggle('falta', false); b.disabled = false; };
   if (reparte) {
-    chips.append(el('small', 'mat-areas-t', '¿Con quién hay que hablarlo? (elegí 1 o 2)'));
-    for (const a of MAT_AREAS) { const c = el('button', 'mat-area', `${a.n} (${a.p})`); c.type = 'button'; c.dataset.k = a.k; c.addEventListener('click', () => { if (sel.has(a.k)) sel.delete(a.k); else if (sel.size < 2) sel.add(a.k); pintar(); }); chips.append(c); }
+    chips.append(el('small', 'mat-areas-t', '¿Con quién hay que hablarlo? Es obligatorio elegir al menos 1 (máximo 2).'));
+    for (const a of MAT_AREAS) { const c = el('button', 'mat-area', `${a.n} (${a.p})`); c.type = 'button'; c.dataset.k = a.k; c.addEventListener('click', () => { if (sel.has(a.k)) sel.delete(a.k); else if (sel.size < 2) sel.add(a.k); pintar(); if (sel.size) chips.querySelector('.mat-areas-t').textContent = '¿Con quién hay que hablarlo? Es obligatorio elegir al menos 1 (máximo 2).'; }); chips.append(c); }
   }
   b.addEventListener('click', async () => {
     if (!t.value.trim()) return;
-    if (reparte && !sel.size) { alert('Elegí con qué área o persona hay que hablarlo (hasta 2).'); return; }
+    if (reparte && !sel.size) { chips.classList.add('falta'); chips.querySelector('.mat-areas-t').textContent = '⚠️ Elegí al menos una persona o área para poder anotar el comentario (hasta 2).'; return; }
     b.disabled = true;
     const { data, error } = await sb.from('matinal_notas').insert({ matinal_id: mat.actual.id, id_vendedor: idVend, tema, texto: t.value.trim(), areas: reparte ? [...sel] : [] }).select().single();
     if (error) { alert(msgErr(error)); pintar(); return; }
-    mat.notas.push(data); lista.append(matNotaFila(data, false)); t.value = ''; sel.clear(); pintar();
+    mat.notas.push(data); lista.append(matNotaFila(data, false)); t.value = ''; sel.clear(); pintar(); chips.querySelector('.mat-areas-t').textContent = '¿Con quién hay que hablarlo? Es obligatorio elegir al menos 1 (máximo 2).';
     const viejo = document.querySelector('.mat-pend'); if (viejo) viejo.replaceWith(matPendientes());
   });
   f.append(t, b); caja.append(lista, chips, f); pintar(); return caja;

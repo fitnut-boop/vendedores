@@ -286,9 +286,9 @@ async function matReunion() {
   // Paneles: Mati los ve todos y va liberando uno por uno; los vendedores ven solo los que Mati ya liberó (en la reunión cerrada, todos)
   const todosT = MAT_TEMAS.filter(t => matOb(t, m) || (m.temas.find(x => x.k === t.k) || {}).on);
   const lib = m.estado === 'cerrada' ? 999 : (Number(m.pagina_liberada) || 1);
-  // En el celular no se muestran Stock ni Análisis ABM (solo en la compu)
+  // En el celular no se muestran Stock, Análisis ABM ni Concursos (solo en la compu)
   const movil = window.matchMedia('(max-width: 768px)').matches;
-  const activos = todosT.filter(t => !(movil && ['stock', 'altas'].includes(t.k)) && (esJefe || (!['avance', 'reconocimientos'].includes(t.k) && todosT.indexOf(t) < lib)));
+  const activos = todosT.filter(t => !(movil && ['stock', 'altas', 'concursos'].includes(t.k)) && (esJefe || (!['avance', 'reconocimientos'].includes(t.k) && todosT.indexOf(t) < lib)));
 
   const port = el('section', 'mat-portada');
   port.append(el('small', null, m.tipo === 'matinal' ? 'Matinal' : 'Vespertina'), el('h2', null, matFecha(m.fecha)), el('p', null, esJefe ? `${activos.length} paneles · arrancá por el avance y tocá “Siguiente” para mostrarle el próximo panel a los vendedores` : 'Cada panel aparece acá cuando Mati lo abre en la reunión'));

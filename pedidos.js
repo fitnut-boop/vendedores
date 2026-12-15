@@ -22,7 +22,8 @@ async function pedCargar() {
   est.textContent = 'Cargando…'; lista.replaceChildren(); kp.replaceChildren(); document.querySelectorAll('#sub-ped .ped-graf').forEach(g => g.remove());
   const q = await sb.rpc('pedidos_cargados', { p_fecha: ped.fecha, p_vendedor: esJefe && ped.vend ? Number(ped.vend) : null });
   if (q.error) { est.textContent = msgErr(q.error); return; }
-  const filas = q.data || [];
+  // Un vendedor ve solo lo suyo (también cuando el administrador mira la app "como vendedor", donde la base devolvería todo)
+  const filas = (q.data || []).filter(x => esJefe || x.id_vendedor === perfilActual.idVendedor);
   est.textContent = '';
   const kg = filas.reduce((s, x) => s + (Number(x.kg) || 0), 0), clientes = new Set(filas.map(x => x.id_cliente)).size;
   const bees = filas.filter(x => /bees/i.test(x.origen || '')).length;

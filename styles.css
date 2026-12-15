@@ -1687,5 +1687,9 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 /* Stock (Vendedores) solo en la compu */
 @media (max-width:768px){#menuStk{display:none!important}}
 .mat-nav[hidden]{display:none}
-.mat-comp-fijo{border:2px solid #14306f;border-radius:14px;background:#fff;padding:8px 12px;margin-bottom:14px}
-.mat-comp-fijo>summary{font-weight:700;color:#14306f;cursor:pointer}
+.mat-comp-fijo{border:1.5px solid #f59e0b;border-radius:14px;background:#fffbeb;padding:10px 14px;margin-bottom:14px}
+.mat-comp-fijo>summary{font-weight:700;color:#92400e;cursor:pointer;font-size:15px}
+.mat-comp-fijo[open]{background:#fff;border-color:#14306f}
+.mat-comp-fijo[open]>summary{color:#14306f;margin-bottom:8px}
+.mat-comp-fijo .mat-comp{border:0;box-shadow:none;padding:0;margin:0;background:transparent}
+.mat-comp-fijo .mat-comp>h4{display:none}

@@ -395,11 +395,14 @@ async function matReunion() {
   // Los vendedores NO cambian de panel: ven solo el que Mati liberó en ese momento (la botonera queda oculta)
   if (!esJefe) {
     nav.hidden = true;
-    // Si ya pasaron el panel del compromiso sin cargarlo, les queda disponible arriba hasta que cierre la matinal
+    // Si Mati ya pasó el panel del compromiso y el vendedor todavía no lo cargó, queda un aviso compacto arriba (cerrado) hasta que lo cargue o cierre la matinal
     const kc = paginas.findIndex(p => p.t.k === 'compromiso');
     if (m.estado === 'activa' && miId != null && kc >= 0 && ini > kc) {
-      const pc = el('details', 'mat-comp-fijo'); pc.open = true; pc.append(el('summary', null, '🎯 Tu compromiso del día'));
-      matCompromiso(pc, m.fecha, miId); caja.insertBefore(pc, caja.querySelector('.mat-slide'));
+      sb.from('compromisos_dia').select('kg_compromiso,clientes_compromiso').eq('fecha', m.fecha).eq('id_vendedor', miId).maybeSingle().then(q => {
+        const c = q && q.data; if (c && c.kg_compromiso != null && c.clientes_compromiso != null) return;
+        const pc = el('details', 'mat-comp-fijo'); pc.append(el('summary', null, '🎯 Falta cargar tu compromiso del día · tocá acá'));
+        matCompromiso(pc, m.fecha, miId); caja.insertBefore(pc, caja.querySelector('.mat-slide'));
+      });
     }
   }
   // Los vendedores consultan cada tanto si Mati liberó un panel nuevo

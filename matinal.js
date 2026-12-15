@@ -1060,7 +1060,7 @@ async function matCumplimiento(body, fecha) {
     return { t: `${nf0.format(logrado)} / ${nf0.format(comp)}${unid}`, c: 'mat-est2 ' + (ok ? 'est-ok' : 'est-mal') };
   };
   caja.append(matTabla(['Vendedor', 'Kg (vendido / compromiso)', 'Clientes con compra'],
-    filas.map(f => [f.nombre, cel(f.kg_vendido, f.kg_compromiso, ' kg'), cel(f.clientes_logrados, f.clientes_compromiso, '')])));
+    filas.map(f => [f.nombre + (f.fecha && f.fecha !== r.fecha ? ` (compromiso del ${matFecha(f.fecha)})` : ''), cel(f.kg_vendido, f.kg_compromiso, ' kg'), cel(f.clientes_logrados, f.clientes_compromiso, '')])));
 }
 
 /* ---------- Vendedores > Stock: el mismo análisis de stock de la matinal, siempre disponible (solo supervisor) ---------- */

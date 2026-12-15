@@ -1704,3 +1704,11 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .seg-sel{width:100%;padding:10px;border-radius:10px;border:1px solid #cbd5e1;font-size:15px}
 .seg-sel.falta{border-color:#dc2626;background:#fef2f2}
 .seg-info{font-weight:600;color:#14306f;margin:8px 0}
+
+/* Alerta de posibles pedidos duplicados */
+.ped-dup{background:#fff7ed;border:1px solid #f59e0b;border-left:5px solid #f59e0b;border-radius:10px;padding:10px 12px;margin:0 0 12px;display:flex;flex-direction:column;gap:8px}
+.ped-dup>small{color:#7c4a03}
+.ped-dup-it{background:#fff;border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:2px}
+.ped-dup-it small{color:#475569}
+.ped-dup-id{color:#b91c1c;font-weight:700;font-size:.82rem}
+.ped-dup-par{color:#b45309;font-weight:600;font-size:.82rem}

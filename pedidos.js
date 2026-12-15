@@ -30,6 +30,21 @@ async function pedCargar() {
   kp.append(...[['Pedidos', nf0.format(filas.length)], ['Clientes', nf0.format(clientes)], ['Kg', nf0.format(kg)], ['Bees · Vendo', `${bees} · ${filas.length - bees}`]]
     .map(([t, v]) => { const c = el('div', 'kcard'); c.append(el('small', null, t), el('b', null, v)); return c; }));
   if (!filas.length) { lista.append(el('p', 'hint', `No hay pedidos cargados el ${pedTituloDia(ped.fecha)}.`)); return; }
+  // Alerta arriba de todo: pedidos que pueden estar duplicados (mismo cliente y productos en común)
+  const du = await sb.rpc('pedidos_duplicados', { p_fecha: ped.fecha, p_vendedor: esJefe && ped.vend ? Number(ped.vend) : null });
+  const dups = (du.data || []).filter(x => esJefe || x.id_vendedor === perfilActual.idVendedor);
+  if (dups.length) {
+    const al = el('div', 'ped-dup');
+    al.append(el('b', null, `⚠️ Posibles pedidos duplicados (${dups.length})`), el('small', null, 'Mismo cliente, mismo día y productos repetidos. Revisá si hay que anular alguno.'));
+    for (const d of dups) {
+      const it = el('div', 'ped-dup-it');
+      it.append(el('b', null, `${esJefe ? d.vendedor + ' · ' : ''}${d.id_cliente} ${d.cliente || ''}`), el('span', d.identico ? 'ped-dup-id' : 'ped-dup-par', d.identico ? 'Mismos productos' : 'Productos parcialmente iguales'));
+      it.append(el('small', null, (d.pedidos || []).map(p => `${p.hora || '—'} ${/bees/i.test(p.origen || '') ? 'BEES' : 'Vendo'} ${nf1.format(Number(p.kg) || 0)} kg`).join('  ·  ')));
+      it.append(el('small', null, 'En común: ' + (d.comunes || []).join(', ')));
+      al.append(it);
+    }
+    lista.append(al);
+  }
   kp.after(pedGraficos(filas)); 
   const porV = new Map();
   filas.forEach(x => { if (!porV.has(x.id_vendedor)) porV.set(x.id_vendedor, { nombre: x.vendedor, f: [] }); porV.get(x.id_vendedor).f.push(x); });

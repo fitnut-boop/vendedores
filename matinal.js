@@ -334,10 +334,20 @@ async function matReunion() {
   const mostrar = (i, sinScroll) => {
     cur = i; paginas.forEach((p, j) => { p.sec.hidden = j !== i; p.btn.classList.toggle('on', j === i); });
     try { sessionStorage.setItem('matPag_' + m.id, String(i)); } catch (e) {}
+    // Los vendedores ven siempre el panel en el que está Mati: cada vez que él cambia de pestaña se les pasa también (hacia adelante o hacia atrás)
+    if (esJefe && m.estado === 'activa' && !sinScroll) liberar(paginas[i].t);
     barra && barra.actualizar && barra.actualizar();
     if (!sinScroll) scrollTo({ top: Math.max(0, caja.getBoundingClientRect().top + scrollY - 90), behavior: 'smooth' });
   };
   const barra = el('div', 'mat-lib'); barra.hidden = true;
+  const marcarLib = () => paginas.forEach(pg => pg.btn.classList.toggle('lib', pg.t.k !== 'bees' && todosT.indexOf(pg.t) + 1 === (Number(m.pagina_liberada) || 1)));
+  const liberar = async t => {
+    if (t.k === 'bees') return;
+    const nuevo = todosT.indexOf(t) + 1; if (nuevo === (Number(m.pagina_liberada) || 1)) return;
+    m.pagina_liberada = nuevo; marcarLib(); barra.actualizar && barra.actualizar();
+    const q = await sb.from('matinales').update({ pagina_liberada: nuevo }).eq('id', m.id);
+    if (q.error) alert(msgErr(q.error));
+  };
   activos.forEach((t, i) => {
     const e = m.temas.find(x => x.k === t.k) || {}, sec = el('section', 'mat-slide'); sec.id = 'mat-s-' + t.k;
     const cab = el('div', 'mat-slide-cab'); cab.append(el('span', 'mat-num', String(i + 1)), el('h3', null, t.n));
@@ -348,7 +358,7 @@ async function matReunion() {
     if (esJefe && t.k !== 'compromiso') { const cm = matNotaBox(t.k, null, t.n); cm.classList.add('mat-coment'); sec.append(el('h4', 'mat-coment-t', '📝 Comentarios de este apartado'), cm); }
     sec.hidden = true; caja.append(sec);
     const b = el('button', null, (t.ico ? t.ico + ' ' : '') + t.n.replace(/ del día anterior| del día/, '')); b.type = 'button';
-    if (esJefe && todosT.indexOf(t) < lib && m.estado === 'activa') b.classList.add('lib');
+    if (esJefe && todosT.indexOf(t) + 1 === lib && m.estado === 'activa') b.classList.add('lib');
     b.addEventListener('click', () => mostrar(i)); nav.append(b); paginas.push({ t, sec, btn: b });
   });
   if (esJefe) {
@@ -365,17 +375,11 @@ async function matReunion() {
     caja.insertBefore(barra, caja.querySelector('.mat-slide'));
     barra.actualizar = () => {
       const sig = paginas[cur + 1], sigT = sig && sig.t.k !== 'bees' ? sig.t : null;
-      const vis = todosT.slice(0, Number(m.pagina_liberada) || 1).filter(t => !['avance', 'reconocimientos'].includes(t.k)).pop();
-      barra.replaceChildren(el('small', null, `Los vendedores están viendo hasta: ${vis ? vis.n : 'ningún panel todavía'}`));
+      const vis = todosT[(Number(m.pagina_liberada) || 1) - 1];
+      barra.replaceChildren(el('small', null, `Los vendedores están viendo: ${vis && !['avance', 'reconocimientos'].includes(vis.k) ? vis.n : 'ningún panel todavía'}. Cuando cambies de pestaña, ellos cambian con vos.`));
       if (sigT) {
         const bn = el('button', 'btn', `Siguiente: ${sigT.n} ▸`); bn.type = 'button';
-        bn.onclick = async () => {
-          const nuevo = todosT.indexOf(sigT) + 1;
-          if (nuevo > (Number(m.pagina_liberada) || 1)) {
-            bn.disabled = true; const q = await sb.from('matinales').update({ pagina_liberada: nuevo }).eq('id', m.id);
-            if (q.error) { alert(msgErr(q.error)); bn.disabled = false; return; }
-            m.pagina_liberada = nuevo; paginas.forEach(pg => pg.btn.classList.toggle('lib', pg.t.k !== 'bees' && todosT.indexOf(pg.t) < nuevo));
-          }
+        bn.onclick = () => {
           mostrar(cur + 1);
           const aviso = AVISOS[sigT.k]; if (aviso) { const av2 = el('div', 'mat-aviso', '📣 ' + aviso); caja.insertBefore(av2, caja.querySelector('.mat-slide:not([hidden])')); setTimeout(() => av2.remove(), 15000); }
         };
@@ -405,7 +409,7 @@ async function matReunion() {
       if (!document.body.contains(caja)) { clearInterval(window.__matPoll); return; }
       const q = await sb.from('matinales').select('pagina_liberada,estado').eq('id', m.id).maybeSingle();
       if (q.data && (q.data.pagina_liberada !== m.pagina_liberada || q.data.estado !== m.estado)) { clearInterval(window.__matPoll); m.pagina_liberada = q.data.pagina_liberada; m.estado = q.data.estado; matRender(); }
-    }, 12000);
+    }, 5000);
   }
   if (esJefe) {
     caja.append(matPendientes());

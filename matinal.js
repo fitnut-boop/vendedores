@@ -392,6 +392,8 @@ async function matReunion() {
   if (esJefe) { try { ini = Math.min(paginas.length - 1, Math.max(0, Number(sessionStorage.getItem('matPag_' + m.id)) || 0)); } catch (e) { ini = 0; } }
   else ini = paginas.length - 1;
   if (paginas.length) mostrar(ini, true);
+  // Al abrir la reunión, los vendedores pasan a ver el mismo panel en el que está Mati (no el que haya quedado de antes)
+  if (esJefe && m.estado === 'activa' && paginas.length) liberar(paginas[ini].t);
   // Los vendedores NO cambian de panel: ven solo el que Mati liberó en ese momento (la botonera queda oculta)
   if (!esJefe) {
     nav.hidden = true;

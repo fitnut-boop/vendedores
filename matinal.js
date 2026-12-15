@@ -11,6 +11,7 @@ const MAT_TEMAS = [
   { k: 'stock', ico: '📦', n: 'Stock', ayuda: 'Productos con muchos días de stock que hay que salir a vender y los de pocos días, para cuidar la venta.', archivos: true, texto: true },
   { k: 'altas', ico: '🆕', n: 'Análisis ABM', ayuda: 'Altas, bajas y reactivaciones de clientes por vendedor: quiénes entraron, quiénes dejaron de comprar y quiénes volvieron. El plazo es para el detalle de altas.', meses: true },
   { k: 'concursos', ico: '🏆', n: 'Concursos', ayuda: 'La información que va a aparecer en la reunión.', archivos: true, texto: true },
+  { k: 'segmentos', ico: '🏷️', n: 'Revisión de segmentos', ayuda: 'Cada semana los vendedores revisan el segmento de los clientes de un día de su ruta (en 5 semanas pasan por todos). Lo que haya que cambiar le llega por mail a Administración y a Comercial.' },
   { k: 'nuevos', ico: '✨', n: 'Nuevos productos', ayuda: 'Subí la foto de cada producto nuevo y, si querés, un comentario debajo de cada una.', archivos: true }
 ];
 // ¿Es la primera reunión del mes? (la que se hace con el cierre del mes anterior)
@@ -372,7 +373,7 @@ async function matReunion() {
   }
   if (!paginas.length) caja.append(el('p', 'mat-espera', '⏳ Mati todavía no abrió el primer panel. En cuanto avance en la reunión, lo vas a ver acá.'));
   // Barra de Mati: pasar al siguiente panel y mostrárselo a los vendedores
-  const AVISOS = { pedidos: 'Recordales a los vendedores que ahora ven en su celular el detalle de sus pedidos cargados.', entregas: 'Avisales que ahora ven en su celular cómo salieron sus pedidos.', ruta: 'Avisales que ahora ven en su celular los clientes de su ruta de hoy.', compromiso: 'Avisales que ahora tienen que cargar su compromiso: así queda registrada su asistencia.' };
+  const AVISOS = { segmentos: 'Avisales que ahora ven la lista de clientes de la semana para revisar el segmento: lo dan por bueno salvo que marquen lo contrario.', pedidos: 'Recordales a los vendedores que ahora ven en su celular el detalle de sus pedidos cargados.', entregas: 'Avisales que ahora ven en su celular cómo salieron sus pedidos.', ruta: 'Avisales que ahora ven en su celular los clientes de su ruta de hoy.', compromiso: 'Avisales que ahora tienen que cargar su compromiso: así queda registrada su asistencia.' };
   if (esJefe && m.estado === 'activa') {
     caja.insertBefore(barra, caja.querySelector('.mat-slide'));
     barra.actualizar = () => {
@@ -552,6 +553,7 @@ function matResumenDia(caja, datos, per) {
 function matCuerpo(body, t, e, datos, per, miId, av, extra) {
   if (t.k === 'avance') { if (matEsPrimera(mat.actual)) body.append(el('p', 'hint', 'Primera reunión del mes: se muestra el cierre del mes anterior.')); matAvance(body, av); return; }
   if (t.k === 'reconocimientos') { matReconocimientos(body, av, e); return; }
+  if (t.k === 'segmentos') { matSegmentos(body, mat.actual.fecha, miId); return; }
   if (t.k === 'compromiso') {
     matCumplimiento(body, mat.actual.fecha);
     body.append(el('p', 'mat-lead', `Compromiso del ${matFecha(mat.actual.fecha)}`));
@@ -1324,4 +1326,59 @@ function matEjecucion(body, fs) {
   const b = el('button', 'btn', '📸 Cargar una ejecución nueva'); b.type = 'button';
   b.addEventListener('click', () => { document.querySelector('[data-tab="vend"]')?.click(); setTimeout(() => document.querySelector('[data-sub="pdv"]')?.click(), 150); });
   sec.append(b); body.append(sec);
+}
+
+/* ---------- Revisión de segmentos de clientes (tema opcional) ----------
+   Cada semana se revisa un día de la ruta (ciclo de 5 semanas). El segmento actual se da por bueno; si no, el vendedor indica el correcto. */
+const SEG_NOM = { general: 'General', mayorista: 'Mayorista / Distribuidora', farmacia: 'Farmacia' };
+const SEG_DIA = { 2: 'lunes', 3: 'martes', 4: 'miércoles', 5: 'jueves', 6: 'viernes' };
+async function matSegmentos(body, fecha, miId) {
+  const caja = el('section', 'seg-rev'); body.append(caja);
+  const q = await sb.rpc('segmento_revision', { p_fecha: fecha });
+  if (q.error) { caja.append(el('p', 'hint', msgErr(q.error))); return; }
+  const r = q.data || {}, todas = r.filas || [];
+  caja.append(el('p', 'mat-lead', `Semana ${r.semana} de 5 · clientes de tu ruta que visitás los ${SEG_DIA[r.dia] || ''}`));
+  if (esJefe && miId == null) {   // supervisor: avance por vendedor
+    const por = new Map(); todas.forEach(x => { if (!por.has(x.id_vendedor)) por.set(x.id_vendedor, { n: x.vendedor, f: [] }); por.get(x.id_vendedor).f.push(x); });
+    caja.append(el('p', 'hint', 'Cada vendedor ve solo su lista, la da por buena salvo que marque lo contrario y guarda la revisión. Lo que haya que cambiar le llega por mail a Administración y a Comercial.'));
+    for (const g of por.values()) {
+      const rev = g.f.filter(x => x.revisado).length, mal = g.f.filter(x => x.revisado && !x.correcto);
+      const d = el('details', 'mat-vend'); d.append(el('summary', null, `${g.n} · ${rev ? '✅ revisó' : '⏳ sin revisar'} ${rev}/${g.f.length} · ${mal.length} a cambiar`));
+      if (mal.length) d.append(matTabla(['Cliente', 'Segmento actual', 'Correcto'], mal.map(x => [x.razon, SEG_NOM[x.segmento_actual], SEG_NOM[x.segmento_correcto]])));
+      else d.append(el('p', 'hint', rev ? 'Todo está bien asignado.' : 'Todavía no guardó la revisión.'));
+      caja.append(d);
+    }
+    return;
+  }
+  const filas = todas.filter(x => miId == null || x.id_vendedor === miId);
+  if (!filas.length) { caja.append(el('p', 'hint', 'No tenés clientes para revisar esta semana.')); return; }
+  caja.append(el('p', 'hint', 'Mirá el segmento de cada cliente. Si está bien, no hace falta tocar nada. Si no, destildá "Está bien" y elegí cuál es el correcto.'));
+  const estado = new Map(filas.map(x => [x.id_cliente, { ok: x.correcto, sc: x.segmento_correcto || '' }]));
+  const lista = el('div', 'seg-lista'); caja.append(lista);
+  const info = el('p', 'seg-info'), btn = el('button', 'btn', 'Guardar revisión'); btn.type = 'button';
+  const resumen = () => { const mal = [...estado.values()].filter(v => !v.ok).length; info.textContent = `${filas.length} clientes · ${mal ? mal + ' a cambiar de segmento' : 'todos bien asignados'}`; };
+  for (const x of filas) {
+    const s = estado.get(x.id_cliente), fila = el('div', 'seg-fila');
+    const cab = el('div', 'seg-cab'); cab.append(el('b', null, x.razon || ('Cliente ' + x.id_cliente)), el('span', 'seg-chip', SEG_NOM[x.segmento_actual]));
+    const lb = el('label', 'seg-ok'), cb = el('input'); cb.type = 'checkbox'; cb.checked = s.ok; lb.append(cb, document.createTextNode(' Está bien'));
+    const sel = el('select', 'seg-sel'); sel.append(new Option('¿Cuál es el correcto?', ''));
+    Object.keys(SEG_NOM).filter(k => k !== x.segmento_actual).forEach(k => sel.append(new Option(SEG_NOM[k], k))); sel.value = s.sc; sel.hidden = s.ok;
+    cb.addEventListener('change', () => { s.ok = cb.checked; sel.hidden = s.ok; fila.classList.toggle('mal', !s.ok); sel.classList.remove('falta'); resumen(); });
+    sel.addEventListener('change', () => { s.sc = sel.value; sel.classList.remove('falta'); });
+    fila.classList.toggle('mal', !s.ok); fila.append(cab, lb, sel); lista.append(fila);
+    fila._sel = sel; fila._s = s;
+  }
+  btn.addEventListener('click', async () => {
+    const faltan = [...lista.children].filter(f => !f._s.ok && !f._s.sc);
+    faltan.forEach(f => f._sel.classList.add('falta'));
+    if (faltan.length) { info.textContent = `Falta indicar el segmento correcto en ${faltan.length} cliente(s).`; faltan[0].scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
+    btn.disabled = true;
+    const items = filas.map(x => { const s = estado.get(x.id_cliente); return { id_cliente: x.id_cliente, correcto: s.ok, segmento_correcto: s.ok ? null : s.sc }; });
+    const g = await sb.rpc('segmento_revision_guardar', { p_fecha: fecha, p_items: items, p_vendedor: miId });
+    btn.disabled = false;
+    if (g.error) { info.textContent = msgErr(g.error); return; }
+    const mal = items.filter(i => !i.correcto).length;
+    info.textContent = `✅ Revisión guardada. ${mal ? mal + ' cliente(s) a cambiar: se avisa a Administración y a Comercial.' : 'Todo está bien asignado.'} Podés modificarla y volver a guardar.`;
+  });
+  resumen(); caja.append(info, btn);
 }

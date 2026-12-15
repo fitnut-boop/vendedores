@@ -9,6 +9,7 @@ function enviarMailsMatinales() {
   const props = PropertiesService.getScriptProperties();
   const clave = props.getProperty('SUPABASE_ANON_KEY'), token = props.getProperty('TOKEN_OBJETIVOS');
   if (!clave || !token) throw new Error('Faltan las propiedades SUPABASE_ANON_KEY y TOKEN_OBJETIVOS.');
+  try { enviarMailsSegmentos(); } catch (e) { Logger.log('Segmentos: ' + e); }   // revision de segmentos de clientes (mismo disparador)
   const llamar = (fn, cuerpo) => UrlFetchApp.fetch(SUPABASE_URL + '/rest/v1/rpc/' + fn, { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
     headers: { apikey: clave, Authorization: 'Bearer ' + clave }, payload: JSON.stringify(cuerpo) });
   const r = llamar('matinal_mails_pendientes', { token: token });
@@ -79,4 +80,35 @@ function enviarMailsMatinales() {
 function instalarDisparadorMailsMatinales() {
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'enviarMailsMatinales').forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('enviarMailsMatinales').timeBased().everyMinutes(10).create();
+}
+
+/**
+ * Revision de segmentos de clientes: cuando un vendedor guarda su revision semanal, los clientes que hay que cambiar de segmento
+ * le llegan por mail a Administracion y a Comercial (los destinos salen de matinal_areas). Se llama desde enviarMailsMatinales.
+ */
+function enviarMailsSegmentos() {
+  const props = PropertiesService.getScriptProperties();
+  const clave = props.getProperty('SUPABASE_ANON_KEY'), token = props.getProperty('TOKEN_OBJETIVOS');
+  if (!clave || !token) return;
+  const llamar = (fn, cuerpo) => UrlFetchApp.fetch(SUPABASE_URL + '/rest/v1/rpc/' + fn, { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: { apikey: clave, Authorization: 'Bearer ' + clave }, payload: JSON.stringify(cuerpo) });
+  const r = llamar('segmento_mails_pendientes', { token: token });
+  if (r.getResponseCode() >= 300) throw new Error('segmento_mails_pendientes: ' + r.getContentText());
+  const d = JSON.parse(r.getContentText()), destinos = d.destinos || [];
+  if (!destinos.length) return;
+  const esc = t => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const NOM = { general: 'General', mayorista: 'Mayorista / Distribuidora', farmacia: 'Farmacia' };
+  const fecha = f => Utilities.formatDate(new Date(f + 'T12:00:00'), 'America/Argentina/Buenos_Aires', 'dd/MM/yyyy');
+  for (const g of (d.revisiones || [])) {
+    const filas = g.clientes.map(c => '<tr><td style="padding:4px 10px;border-bottom:1px solid #e2e8f0">' + esc(c.id_cliente) + '</td><td style="padding:4px 10px;border-bottom:1px solid #e2e8f0">' + esc(c.cliente)
+      + '</td><td style="padding:4px 10px;border-bottom:1px solid #e2e8f0">' + esc(NOM[c.actual] || c.actual) + '</td><td style="padding:4px 10px;border-bottom:1px solid #e2e8f0"><b>' + esc(NOM[c.correcto] || c.correcto) + '</b></td></tr>').join('');
+    const html = '<div style="font-family:Arial,sans-serif;color:#0f172a"><h2 style="color:#0b2a6b">Cambios de segmento · ' + esc(g.vendedor) + '</h2>'
+      + '<p>' + esc(g.vendedor) + ' revisó los clientes de su semana (' + g.revisados + ' revisados, semana del ' + fecha(g.ciclo) + ') y pide cambiar el segmento de estos ' + g.clientes.length + ':</p>'
+      + '<table style="border-collapse:collapse;font-size:14px"><tr style="background:#eef2fb"><th align="left" style="padding:4px 10px">N°</th><th align="left" style="padding:4px 10px">Cliente</th><th align="left" style="padding:4px 10px">Segmento actual</th><th align="left" style="padding:4px 10px">Segmento correcto</th></tr>' + filas + '</table>'
+      + '<p style="color:#64748b;font-size:12px">Para Administración y Comercial: hacer el cambio en Chess.</p></div>';
+    MailApp.sendEmail({ to: destinos.join(','), subject: 'Cambios de segmento: ' + g.clientes.length + ' cliente' + (g.clientes.length === 1 ? '' : 's') + ' de ' + g.vendedor, htmlBody: html });
+    const k = llamar('segmento_mail_marcar', { token: token, p_vendedor: g.id_vendedor, p_ciclo: g.ciclo });
+    if (k.getResponseCode() >= 300) throw new Error('segmento_mail_marcar: ' + k.getContentText());
+    Logger.log('Mail de segmentos: ' + g.vendedor + ' (' + g.clientes.length + ')');
+  }
 }

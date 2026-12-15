@@ -1694,3 +1694,13 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .mat-comp-fijo .mat-comp{border:0;box-shadow:none;padding:0;margin:0;background:transparent}
 .mat-comp-fijo .mat-comp>h4{display:none}
 .mat-movil{background:#eef4ff;border:1px dashed #9db8ee;border-radius:12px;padding:16px;color:#14306f;font-size:15px;line-height:1.4;margin:6px 0}
+.seg-lista{display:flex;flex-direction:column;gap:8px;margin:10px 0}
+.seg-fila{border:1px solid #dbe3f3;border-radius:12px;background:#fff;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.seg-fila.mal{border-color:#f59e0b;background:#fffbeb}
+.seg-cab{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.seg-chip{background:#eef2fb;color:#14306f;border-radius:99px;padding:3px 10px;font-size:13px;font-weight:600}
+.seg-ok{display:flex;align-items:center;gap:8px;font-size:15px}
+.seg-ok input{width:22px;height:22px;flex:none}
+.seg-sel{width:100%;padding:10px;border-radius:10px;border:1px solid #cbd5e1;font-size:15px}
+.seg-sel.falta{border-color:#dc2626;background:#fef2f2}
+.seg-info{font-weight:600;color:#14306f;margin:8px 0}

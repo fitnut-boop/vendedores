@@ -1,21 +1,26 @@
 -- Revisión de segmentos de clientes (tema opcional de la matinal).
 -- Ciclo de 5 semanas: cada semana se revisan los clientes de la ruta de UN día (lunes, martes... viernes), a partir del lunes 2026-12-14.
--- El segmento actual sale del padrón (lista y subcanal, igual que el cotizador): general / mayorista / farmacia.
+-- El segmento es la categoría del punto de venta que se ve al cargar una ejecución: Kiosco / Almacén / Autoservicio
+-- (la corregida por el supervisor en pdv_categoria o, si no hay, la que sale del canal/subcanal de Chess).
 -- Por defecto se da por bueno; el vendedor marca los que no y dice cuál sería el correcto. Los que hay que cambiar le llegan por mail a Administración y Comercial.
-create table if not exists segmento_revisiones (
+drop table if exists segmento_revisiones;
+create table segmento_revisiones (
   id_cliente integer not null, ciclo date not null,            -- ciclo = lunes de la semana de la revisión
   id_vendedor integer not null, segmento_actual text not null,
   correcto boolean not null, segmento_correcto text,
   creado timestamptz not null default now(), mail_enviado boolean not null default false,
   primary key (id_cliente, ciclo),
-  check (segmento_actual in ('general', 'mayorista', 'farmacia')),
-  check (segmento_correcto is null or segmento_correcto in ('general', 'mayorista', 'farmacia')),
+  check (segmento_actual in ('Kiosco', 'Almacén', 'Autoservicio')),
+  check (segmento_correcto is null or segmento_correcto in ('Kiosco', 'Almacén', 'Autoservicio')),
   check (correcto or (segmento_correcto is not null and segmento_correcto <> segmento_actual))
 );
 alter table segmento_revisiones enable row level security;   -- se accede solo por las funciones de abajo
 
-create or replace function _seg_de(p_lista integer, p_sub integer) returns text language sql immutable as
-$$ select case when p_lista = 2 then 'mayorista' when p_lista = 1 and p_sub = 10 then 'farmacia' else 'general' end $$;
+create or replace function _seg_de(p_n integer) returns text language sql stable security definer set search_path = public as $$
+  select coalesce((select pc.categoria from pdv_categoria pc where pc.n = p_n and pc.categoria in ('Kiosco', 'Almacén', 'Autoservicio')),
+    (select case when upper(coalesce(cc.subcanal, '') || ' ' || coalesce(cc.canal, '')) ~ 'KIOSC' then 'Kiosco'
+                 when upper(coalesce(cc.subcanal, '') || ' ' || coalesce(cc.canal, '')) ~ 'AUTOSERV|SELF|SUPER' then 'Autoservicio' else 'Almacén' end
+     from cliente_cat cc where cc.n = p_n), 'Almacén') $$;
 
 -- Semana de la revisión y día que toca (2=lunes ... 6=viernes, como en dias_visita de Chess)
 create or replace function _seg_ciclo(p_fecha date) returns jsonb language sql immutable as $$
@@ -34,7 +39,7 @@ create or replace function _seg_lista(p_fecha date, p_vend integer) returns json
     where not coalesce(r.anulada, false) and r.id_vendedor is not null and r.dias_visita ~ '^[0-9]+(,[0-9]+)*$' and (p_vend is null or r.id_vendedor = p_vend)
     group by r.id_vendedor, rc.id_cliente)
   select coalesce(jsonb_agg(jsonb_build_object('id_vendedor', d.id_vendedor, 'vendedor', coalesce(vc.nombre_mostrar, 'Vendedor ' || d.id_vendedor),
-      'id_cliente', d.id_cliente, 'razon', coalesce(nullif(cl.fantasia, ''), cl.razon), 'segmento_actual', coalesce(sr.segmento_actual, _seg_de(cl.lista, cl.subcanal)),
+      'id_cliente', d.id_cliente, 'razon', coalesce(nullif(cl.fantasia, ''), cl.razon), 'segmento_actual', coalesce(sr.segmento_actual, _seg_de(cl.n)),
       'revisado', sr.id_cliente is not null, 'correcto', coalesce(sr.correcto, true), 'segmento_correcto', sr.segmento_correcto) order by vc.orden, cl.razon), '[]'::jsonb)
   from dias d join c on d.dia = (c.j->>'dia')::integer
   join clientes cl on cl.n = d.id_cliente

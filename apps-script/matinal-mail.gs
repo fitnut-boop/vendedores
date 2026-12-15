@@ -97,7 +97,7 @@ function enviarMailsSegmentos() {
   const d = JSON.parse(r.getContentText()), destinos = d.destinos || [];
   if (!destinos.length) return;
   const esc = t => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  const NOM = { general: 'General', mayorista: 'Mayorista / Distribuidora', farmacia: 'Farmacia' };
+  const NOM = {};   // los segmentos ya vienen con su nombre (Kiosco / Almacen / Autoservicio)
   const fecha = f => Utilities.formatDate(new Date(f + 'T12:00:00'), 'America/Argentina/Buenos_Aires', 'dd/MM/yyyy');
   for (const g of (d.revisiones || [])) {
     const filas = g.clientes.map(c => '<tr><td style="padding:4px 10px;border-bottom:1px solid #e2e8f0">' + esc(c.id_cliente) + '</td><td style="padding:4px 10px;border-bottom:1px solid #e2e8f0">' + esc(c.cliente)

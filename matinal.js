@@ -1330,7 +1330,7 @@ function matEjecucion(body, fs) {
 
 /* ---------- Revisión de segmentos de clientes (tema opcional) ----------
    Cada semana se revisa un día de la ruta (ciclo de 5 semanas). El segmento actual se da por bueno; si no, el vendedor indica el correcto. */
-const SEG_NOM = { general: 'General', mayorista: 'Mayorista / Distribuidora', farmacia: 'Farmacia' };
+const SEG_NOM = { 'Kiosco': 'Kiosco', 'Almacén': 'Almacén', 'Autoservicio': 'Autoservicio' };   // las mismas categorías que se ven al cargar una ejecución
 const SEG_DIA = { 2: 'lunes', 3: 'martes', 4: 'miércoles', 5: 'jueves', 6: 'viernes' };
 async function matSegmentos(body, fecha, miId) {
   const caja = el('section', 'seg-rev'); body.append(caja);

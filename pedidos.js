@@ -35,12 +35,29 @@ async function pedCargar() {
   const dups = (du.data || []).filter(x => esJefe || x.id_vendedor === perfilActual.idVendedor);
   if (dups.length) {
     const al = el('div', 'ped-dup');
-    al.append(el('b', null, `⚠️ Posibles pedidos duplicados (${dups.length})`), el('small', null, 'Mismo cliente, mismo día y productos repetidos. Revisá si hay que anular alguno.'));
+    al.append(el('b', null, `⚠️ Posibles pedidos duplicados (${dups.length})`), el('small', null, 'Mismo cliente y productos repetidos con menos de 2 días de diferencia. Revisá si hay que anular alguno.'));
     for (const d of dups) {
       const it = el('div', 'ped-dup-it');
       it.append(el('b', null, `${esJefe ? d.vendedor + ' · ' : ''}${d.id_cliente} ${d.cliente || ''}`), el('span', d.identico ? 'ped-dup-id' : 'ped-dup-par', d.identico ? 'Mismos productos' : 'Productos parcialmente iguales'));
-      it.append(el('small', null, (d.pedidos || []).map(p => `${p.hora || '—'} ${/bees/i.test(p.origen || '') ? 'BEES' : 'Vendo'} ${nf1.format(Number(p.kg) || 0)} kg`).join('  ·  ')));
+      it.append(el('small', null, (d.pedidos || []).map(p => `${p.fecha ? p.fecha.slice(8, 10) + '/' + p.fecha.slice(5, 7) + ' ' : ''}${p.hora || '—'} ${/bees/i.test(p.origen || '') ? 'BEES' : 'Vendo'} ${nf1.format(Number(p.kg) || 0)} kg`).join('  ·  ')));
       it.append(el('small', null, 'En común: ' + (d.comunes || []).join(', ')));
+      al.append(it);
+    }
+    lista.append(al);
+  }
+  // Alerta: cantidades de chocolates fuera de lo habitual del cliente
+  const inu = await sb.rpc('pedidos_inusuales', { p_fecha: ped.fecha, p_vendedor: esJefe && ped.vend ? Number(ped.vend) : null });
+  const raros = (inu.data || []).filter(x => esJefe || x.id_vendedor === perfilActual.idVendedor);
+  if (raros.length) {
+    const al = el('div', 'ped-dup');
+    al.append(el('b', null, `⚠️ Cantidad inusual de chocolates (${raros.length})`), el('small', null, 'Pedidos con muchos más bultos de lo que el cliente suele comprar. Confirmá que no sea un error de carga.'));
+    for (const d of raros) {
+      const it = el('div', 'ped-dup-it');
+      it.append(el('b', null, `${esJefe ? d.vendedor + ' · ' : ''}${d.id_cliente} ${d.cliente || ''}`), el('span', 'ped-dup-id', `${nf1.format(Number(d.total))} bultos de chocolates`));
+      for (const x of d.items || []) {
+        const hab = Number(x.habitual) > 0 ? `lo máximo que compró: ${nf1.format(Number(x.habitual))}` : 'nunca lo compró';
+        it.append(el('small', null, `${x.rara ? '⚠ ' : ''}${x.articulo}: ${nf1.format(Number(x.bultos))} ${Number(x.bultos) === 1 ? 'bulto' : 'bultos'}${x.rara ? ' (' + hab + ')' : ''}`));
+      }
       al.append(it);
     }
     lista.append(al);

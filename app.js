@@ -182,7 +182,9 @@ async function cargarSync() {
 // El ingreso es opcional: se muestra como ventana sobre la app cuando alguien toca "Ingresar" o algo del detalle.
 // vista: 'login' | 'pendiente' | null (cerrada). aviso: texto opcional arriba del formulario.
 function showLogin(vista, aviso) {
-  const v = vista === true ? 'login' : vista;
+  let v = vista === true ? 'login' : vista;
+  // Sin sesión aprobada no hay nada para ver: el ingreso no se puede cerrar
+  if (!v && document.body.classList.contains('bloqueo')) v = perfilActual && perfilActual.rol === 'pendiente' ? 'pendiente' : 'login';
   $('#login').hidden = !v;
   $('#loginForm').hidden = v !== 'login';
   $('#pendiente').hidden = v !== 'pendiente';
@@ -896,6 +898,12 @@ $('#fCuentas').addEventListener('change', e => onFile(e.target, (rows_, f) => {
 /* ================= inicio ================= */
 (async () => {
   await initAuth();
+  // Toda la app requiere usuario y contraseña (y cuenta aprobada): sin eso solo se ve el ingreso
+  if (sb && !logueado) {
+    document.body.classList.add('bloqueo');
+    if (!(perfilActual && perfilActual.rol === 'pendiente')) showLogin('login');
+    return;
+  }
   // Al refrescar vuelve a la solapa donde estabas (si tiene acceso); si no, en la compu abre el resumen y en el celular el cotizador
   let guardada = null; try { guardada = sessionStorage.getItem('tabActual'); } catch (e) {}
   const btnG = guardada && document.querySelector(`#tabs button[data-tab="${guardada}"]`);

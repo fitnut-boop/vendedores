@@ -1066,19 +1066,55 @@ async function matCumplimiento(body, fecha) {
 }
 
 /* ---------- Vendedores > Stock: el mismo análisis de stock de la matinal, siempre disponible (solo supervisor) ---------- */
-function menuStk() { const b = $('#menuStk'); if (b) b.hidden = !(perfilActual && esJefe); }
+function menuStk() { const b = $('#menuStk'); if (b) b.hidden = !(perfilActual && (perfilActual.rol === 'vendedor' || esJefe)); }
 document.addEventListener('tabcambio', e => { if (e.detail === 'vend') menuStk(); });
 menuStk();
+
+// Buscador de stock (todos los vendedores): disponible y vencimientos por lote
+let stkDatos = null;
+const stkNorm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+function stkPintarBusqueda() {
+  const out = $('#stkResultado'), q = stkNorm($('#stkBuscar').value).trim(); out.replaceChildren();
+  if (!stkDatos || !q) { if (stkDatos) out.append(el('p', 'hint', 'Escribí el código o parte del nombre del producto.')); return; }
+  const t = q.split(/\s+/), num = /^\d+$/.test(q);
+  const hallados = stkDatos.filter(x => num ? x.codigo.startsWith(q) : t.every(w => stkNorm(x.descripcion).includes(w)))
+    .sort((a, b) => (stkNorm(b.descripcion).startsWith(q) - stkNorm(a.descripcion).startsWith(q)) || a.descripcion.length - b.descripcion.length).slice(0, 30);
+  if (!hallados.length) { out.append(el('p', 'hint', 'No encontré productos con ese nombre o código.')); return; }
+  const hoy = new Date(); hoy.setHours(12, 0, 0, 0);
+  const f1 = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 1 });
+  for (const x of hallados) {
+    const b = Number(x.bultos) || 0, est = b <= 0 ? 'sin' : b < 5 ? 'poco' : 'ok';
+    const c = el('div', 'stk-prod');
+    const cab = el('div', 'stk-cab'); cab.append(el('b', null, x.descripcion), el('small', null, 'Cód. ' + x.codigo));
+    c.append(cab, el('span', 'stk-bad st-' + est, b <= 0 ? '✗ Sin stock' : (est === 'poco' ? '⚠ Pocas unidades: ' : '✓ Disponible: ') + f1.format(Math.floor(b)) + (Math.floor(b) === 1 ? ' bulto' : ' bultos')));
+    const v = x.vencimientos || [];
+    if (v.length && b > 0) {
+      const lista = el('ul', 'stk-vtos');
+      for (const l of v) {
+        const d = Math.round((new Date(l.vto + 'T12:00:00') - hoy) / 86400000);
+        const li = el('li', d < 0 ? 'rojo' : d <= 90 ? 'naranja' : '', `Vence el ${l.vto.split('-').reverse().join('/')} · ${f1.format(l.bultos)} ${Number(l.bultos) === 1 ? 'bulto' : 'bultos'}${d < 0 ? ' (vencido)' : d <= 90 ? ' (' + d + ' días)' : ''}`);
+        lista.append(li);
+      }
+      c.append(lista);
+    }
+    out.append(c);
+  }
+}
 async function stkCargar() {
-  const est = $('#stkEstado'), cu = $('#stkCuerpo'); cu.replaceChildren();
-  if (!esJefe) { est.textContent = 'Solo para el supervisor.'; return; }
+  const est = $('#stkEstado'), cu = $('#stkCuerpo'); cu.replaceChildren(); $('#stkResultado').replaceChildren();
   est.textContent = 'Cargando…';
+  const s = await sb.rpc('stock_consulta');
+  if (s.error) { est.textContent = msgErr(s.error); return; }
+  stkDatos = s.data || [];
+  stkPintarBusqueda();
+  if (!esJefe) { est.textContent = ''; return; }
   const r = await sb.rpc('matinal_extra', { p_fecha: iso(new Date()), p_meses: 3 });
   if (r.error) { est.textContent = msgErr(r.error); return; }
   est.textContent = '';
   matStock(cu, r.data && r.data.stock);
 }
 document.querySelector('[data-sub="stk"]')?.addEventListener('click', stkCargar);
+$('#stkBuscar')?.addEventListener('input', stkPintarBusqueda);
 
 // ABM de clientes: altas (últimos 30 días), bajas (compraban y llevan 60+ días sin comprar) y reactivaciones (volvieron a comprar en los últimos 30 días)
 // Línea con puntos (SVG): serie = [{ et, v }]

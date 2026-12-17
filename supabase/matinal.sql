@@ -70,14 +70,14 @@ returns jsonb language plpgsql stable security definer set search_path = public 
 declare ped jsonb; fac jsonb; rut jsonb; alt jsonb; dsem text;
 begin
   select coalesce(jsonb_agg(to_jsonb(x) order by x.fecha_pedido, x.importe desc), '[]'::jsonb) into ped from (
-    select pp.id_pedido, pp.fecha_pedido, pp.id_cliente, coalesce(nullif(c.fantasia,''), c.razon) as cliente,
+    select pp.id_pedido, pp.fecha_pedido, pp.id_cliente, coalesce(nullif(c.razon,''), c.fantasia) as cliente,
            round(sum(pp.bultos),1) as bultos, round(sum(pp.importe)) as importe, min(pp.fecha_entrega) as fecha_entrega
     from pedidos_pend pp left join clientes c on c.n = pp.id_cliente
     where pp.id_vendedor = p_vendedor and pp.fecha_pedido between p_desde and p_hasta
     group by pp.id_pedido, pp.fecha_pedido, pp.id_cliente, c.fantasia, c.razon) x;
 
   select coalesce(jsonb_agg(to_jsonb(x) order by x.fecha, x.importe desc), '[]'::jsonb) into fac from (
-    select vd.fecha, vd.id_cliente, coalesce(nullif(c.fantasia,''), c.razon) as cliente,
+    select vd.fecha, vd.id_cliente, coalesce(nullif(c.razon,''), c.fantasia) as cliente,
            round(sum(vd.bultos),1) as bultos, round(sum(vd.importe)) as importe
     from ventas_dia vd left join clientes c on c.n = vd.id_cliente
     where vd.id_vendedor = p_vendedor and vd.fecha between p_desde and p_hasta
@@ -86,7 +86,7 @@ begin
   dsem := (extract(isodow from p_fecha)::int + 1)::text;
   select coalesce(jsonb_agg(to_jsonb(x) order by x.descripcion, x.dias_sin_comprar desc nulls first), '[]'::jsonb) into rut from (
     with ult as (select vd.id_cliente, max(vd.fecha) as f from ventas_dia vd group by vd.id_cliente)
-    select ru.descripcion, rc.id_cliente, coalesce(nullif(c.fantasia,''), c.razon) as cliente,
+    select ru.descripcion, rc.id_cliente, coalesce(nullif(c.razon,''), c.fantasia) as cliente,
            u.f as ultima_compra, (p_fecha - u.f) as dias_sin_comprar
     from rutas ru
     join ruta_clientes rc on rc.id_sucursal = ru.id_sucursal and rc.id_fuerza = ru.id_fuerza and rc.id_modo = ru.id_modo and rc.id_ruta = ru.id_ruta
@@ -100,7 +100,7 @@ begin
     'detalle', coalesce(jsonb_agg(jsonb_build_object('cliente', a.nombre, 'alta', a.fecha_alta,
         'compro', exists (select 1 from ventas_dia vd where vd.id_cliente = a.n and vd.id_vendedor = p_vendedor)) order by a.fecha_alta desc), '[]'::jsonb))
   into alt from (
-    select c.n, coalesce(nullif(c.fantasia,''), c.razon) as nombre, c.fecha_alta from clientes c
+    select c.n, coalesce(nullif(c.razon,''), c.fantasia) as nombre, c.fecha_alta from clientes c
     where c.fecha_alta >= (p_fecha - make_interval(months => p_meses))::date
       and c.n in (select rc.id_cliente from ruta_clientes rc join rutas ru on ru.id_sucursal = rc.id_sucursal and ru.id_fuerza = rc.id_fuerza and ru.id_modo = rc.id_modo and ru.id_ruta = rc.id_ruta
                   where ru.id_vendedor = p_vendedor and not coalesce(ru.anulada,false))) a;
@@ -142,14 +142,14 @@ returns jsonb language plpgsql stable security definer set search_path = public 
 declare ped jsonb; fac jsonb; rut jsonb; alt jsonb; dsem text; ini_mes date := date_trunc('month', p_fecha)::date;
 begin
   select coalesce(jsonb_agg(to_jsonb(x) order by x.fecha_pedido, x.importe desc), '[]'::jsonb) into ped from (
-    select pp.id_pedido, pp.fecha_pedido, pp.id_cliente, coalesce(nullif(c.fantasia,''), c.razon) as cliente,
+    select pp.id_pedido, pp.fecha_pedido, pp.id_cliente, coalesce(nullif(c.razon,''), c.fantasia) as cliente,
            round(sum(pp.bultos),1) as bultos, round(sum(pp.importe)) as importe, min(pp.fecha_entrega) as fecha_entrega
     from pedidos_pend pp left join clientes c on c.n = pp.id_cliente
     where pp.id_vendedor = p_vendedor and pp.fecha_pedido between p_desde and p_hasta
     group by pp.id_pedido, pp.fecha_pedido, pp.id_cliente, c.fantasia, c.razon) x;
 
   select coalesce(jsonb_agg(to_jsonb(x) order by x.fecha, x.importe desc), '[]'::jsonb) into fac from (
-    select vd.fecha, vd.id_cliente, coalesce(nullif(c.fantasia,''), c.razon) as cliente,
+    select vd.fecha, vd.id_cliente, coalesce(nullif(c.razon,''), c.fantasia) as cliente,
            round(sum(vd.bultos),1) as bultos, round(sum(vd.importe)) as importe
     from ventas_dia vd left join clientes c on c.n = vd.id_cliente
     where vd.id_vendedor = p_vendedor and vd.fecha between p_desde and p_hasta
@@ -167,7 +167,7 @@ begin
                  count(*) filter (where vd.fecha >= ini_mes) as este_mes
           from ventas_dia vd where vd.id_cliente in (select id_cliente from rc) group by vd.id_cliente),
   base as (
-    select rc.id_cliente, rc.descripcion, coalesce(nullif(c.fantasia,''), c.razon) as cliente, u.f as ultima, u.prev_imp, coalesce(u.este_mes, 0) as este_mes
+    select rc.id_cliente, rc.descripcion, coalesce(nullif(c.razon,''), c.fantasia) as cliente, u.f as ultima, u.prev_imp, coalesce(u.este_mes, 0) as este_mes
     from rc left join clientes c on c.n = rc.id_cliente left join ult u on u.id_cliente = rc.id_cliente)
   select jsonb_build_object(
     'total', (select count(*) from base),
@@ -188,7 +188,7 @@ begin
     'detalle', coalesce(jsonb_agg(jsonb_build_object('cliente', a.nombre, 'alta', a.fecha_alta,
         'compro', exists (select 1 from ventas_dia vd where vd.id_cliente = a.n and vd.id_vendedor = p_vendedor)) order by a.fecha_alta desc), '[]'::jsonb))
   into alt from (
-    select c.n, coalesce(nullif(c.fantasia,''), c.razon) as nombre, c.fecha_alta from clientes c
+    select c.n, coalesce(nullif(c.razon,''), c.fantasia) as nombre, c.fecha_alta from clientes c
     where c.fecha_alta >= (p_fecha - make_interval(months => p_meses))::date
       and c.n in (select rc.id_cliente from ruta_clientes rc join rutas ru on ru.id_sucursal = rc.id_sucursal and ru.id_fuerza = rc.id_fuerza and ru.id_modo = rc.id_modo and ru.id_ruta = rc.id_ruta
                   where ru.id_vendedor = p_vendedor and not coalesce(ru.anulada,false))) a;

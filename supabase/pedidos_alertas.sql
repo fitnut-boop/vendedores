@@ -37,7 +37,7 @@ begin
            array(select distinct u from par p2, unnest(p2.comunes) u where p2.id_vendedor = pr.id_vendedor and p2.id_cliente = pr.id_cliente) arts
     from par pr group by 1, 2
   )
-  select g.id_vendedor, coalesce(vc.nombre_mostrar, g.id_vendedor::text), g.id_cliente, coalesce(nullif(c.fantasia, ''), c.razon), g.igual,
+  select g.id_vendedor, coalesce(vc.nombre_mostrar, g.id_vendedor::text), g.id_cliente, coalesce(nullif(c.razon, ''), c.fantasia), g.igual,
          (select jsonb_agg(jsonb_build_object('fecha', p.fecha, 'hora', p.hora, 'origen', p.origen, 'kg', p.kg) order by p.fecha, p.hora) from ped p where p.id_pedido = any(g.ids)),
          (select jsonb_agg(coalesce(ac.descripcion, a::text)) from unnest(g.arts) a left join articulos_cat ac on ac.id_articulo = a)
   from grp g
@@ -78,7 +78,7 @@ begin
     from q left join h on h.id_cliente = q.id_cliente and h.id_articulo = q.id_articulo
   ),
   cl as (select f.id_vendedor, f.id_cliente, max(f.tot) tot from f group by 1, 2 having bool_or(f.linea_rara) or max(f.tot) >= 6)
-  select cl.id_vendedor, coalesce(vc.nombre_mostrar, cl.id_vendedor::text), cl.id_cliente, coalesce(nullif(c.fantasia, ''), c.razon), round(cl.tot, 1),
+  select cl.id_vendedor, coalesce(vc.nombre_mostrar, cl.id_vendedor::text), cl.id_cliente, coalesce(nullif(c.razon, ''), c.fantasia), round(cl.tot, 1),
          (select jsonb_agg(jsonb_build_object('articulo', ch.descripcion, 'bultos', round(f.b, 1), 'habitual', round(f.hab, 1), 'rara', f.linea_rara) order by f.b desc)
           from f join ch on ch.id_articulo = f.id_articulo where f.id_vendedor = cl.id_vendedor and f.id_cliente = cl.id_cliente)
   from cl

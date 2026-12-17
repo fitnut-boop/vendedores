@@ -32,7 +32,7 @@ begin
            array(select distinct u from par p2, unnest(p2.comunes) u where p2.id_vendedor = pr.id_vendedor and p2.id_cliente = pr.id_cliente) arts
     from par pr group by 1, 2
   )
-  select g.id_vendedor, coalesce(vc.nombre_mostrar, g.id_vendedor::text), g.id_cliente, coalesce(nullif(c.fantasia, ''), c.razon), g.igual,
+  select g.id_vendedor, coalesce(vc.nombre_mostrar, g.id_vendedor::text), g.id_cliente, coalesce(nullif(c.razon, ''), c.fantasia), g.igual,
          (select jsonb_agg(jsonb_build_object('hora', p.hora, 'origen', p.origen, 'kg', p.kg) order by p.hora) from ped p where p.id_pedido = any(g.ids)),
          (select jsonb_agg(coalesce(ac.descripcion, a::text)) from unnest(g.arts) a left join articulos_cat ac on ac.id_articulo = a)
   from grp g

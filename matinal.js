@@ -1086,7 +1086,7 @@ function stkPintarBusqueda() {
     const b = Number(x.bultos) || 0, est = b <= 0 ? 'sin' : b < 5 ? 'poco' : 'ok';
     const c = el('div', 'stk-prod');
     const cab = el('div', 'stk-cab'); cab.append(el('b', null, x.descripcion), el('small', null, 'Cód. ' + x.codigo));
-    c.append(cab, el('span', 'stk-bad st-' + est, b <= 0 ? '✗ Sin stock' : (est === 'poco' ? '⚠ Pocas unidades: ' : '✓ Disponible: ') + f1.format(Math.floor(b * 10) / 10) + (Math.floor(b * 10) / 10 === 1 ? ' bulto' : ' bultos')));
+    c.append(cab, el('span', 'stk-bad st-' + est, b <= 0 ? '✗ Sin stock' : (est === 'poco' ? '⚠ Pocas unidades: ' : '✓ Disponible: ') + f1.format(Math.round(b * 10) / 10) + (Math.round(b * 10) / 10 === 1 ? ' bulto' : ' bultos')));
     const v = x.vencimientos || [];
     if (v.length && b > 0) {
       const lista = el('ul', 'stk-vtos');

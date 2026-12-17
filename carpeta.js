@@ -229,8 +229,11 @@ function detalleCliente(c, universo) {
       ? `Pedido sin facturar: ${c.pedido.lineas} línea${c.pedido.lineas === 1 ? '' : 's'}, unos ${nf1.format(c.pedido.kg)} kg estimados. Entrega prevista: ${fechaCorta(c.pedido.entrega)}.`
       : 'No tiene pedidos pendientes de facturar.'));
   });
-  tarj('cc', 'Deuda vencida', venc ? plata2(c.vencido) : 'No', venc ? `${c.antiguedad} días de atraso` : 'Al día', venc ? 'rojo' : 'verde', x => {
+  // Los importes los ve solo administración: el vendedor ve si hay deuda vencida y los días de atraso
+  const verMontos = typeof esJefe !== 'undefined' && esJefe;
+  tarj('cc', 'Deuda vencida', venc ? (verMontos ? plata2(c.vencido) : 'Sí') : 'No', venc ? `${c.antiguedad} días de atraso` : 'Al día', venc ? 'rojo' : 'verde', x => {
     if (c.saldo == null) { x.append(el('p', 'hint', 'Sin deuda registrada en el último Excel de cobranzas.')); return; }
+    if (!verMontos) { x.append(el('p', null, venc ? `Tiene deuda vencida hace ${c.antiguedad} días. Si tenés dudas, hablalo con administración.` : 'No tiene deuda vencida.')); return; }
     const f1 = el('div', 'carp-linea'); f1.append(el('span', null, Number(c.saldo) < 0 ? 'Saldo a favor' : 'Deuda total'), el('b', null, plata2(c.saldo)));
     const f2 = el('div', 'carp-linea'); f2.append(el('span', null, 'Vencido'), el('b', null, plata2(c.vencido)));
     x.append(f1, f2);

@@ -1,4 +1,4 @@
-/* Bees: Mati sube los archivos de Bees en la matinal, la app los lee en el navegador y guarda el resumen por vendedor y mes.
+/* Bees: los archivos se bajan solos a Drive y un Apps Script (BeesSync.gs) guarda el resumen por vendedor y mes; la subida manual ya no hace falta pero sigue funcionando.
    Archivos que entiende (se reconocen solos por sus columnas):
    - Visitas por PDV (xlsx): GPS > 2 min, tareas efectivas y horario de ruta.
    - GPS por vendedor (xlsx): GPS oficial = bdr_gps_ok_2_min / visitas planificadas.
@@ -163,11 +163,12 @@ async function beesPanel(mes, opciones) {
   const [r, nom] = await Promise.all([sb.from('bees_datos').select('mes,datos,actualizado_en').order('mes', { ascending: false }).limit(12), beesCargarNombres()]);
   if (r.error) { caja.append(el('p', 'hint', msgErr(r.error))); return caja; }
   const lista = r.data || [], fila = lista.find(x => x.mes === mes) || (o.ultimo ? lista[0] : null);
-  if (!fila) { caja.append(el('p', 'hint', `Todavía no hay archivos de Bees de ${beesMesNombre(mes)}. Mati los sube al armar la matinal.`)); return caja; }
+  if (!fila) { caja.append(el('p', 'hint', `Todavía no hay archivos de Bees de ${beesMesNombre(mes)}. Se bajan solos desde Drive (lunes y jueves).`)); return caja; }
   const d = fila.datos, c = beesCalc(d), P = BEES_PESOS(fila.mes), t = c.tot;
   const archivos = [['visitas', 'Visitas por PDV'], ['gps', 'GPS por vendedor'], ['ventas', 'Ventas Visión General']];
   const hasta = d.visitas && d.visitas.hasta ? ` · visitas hasta el ${d.visitas.hasta.split('-').reverse().join('/')}` : '';
-  caja.append(el('p', 'mat-lead', `${beesMesNombre(fila.mes)}${hasta}`));
+  const corr = (d.visitas && d.visitas.corrida) || (d.gps && d.gps.corrida) || (d.ventas && d.ventas.corrida);
+  caja.append(el('p', 'mat-lead', `${beesMesNombre(fila.mes)}${hasta}${corr ? ' · datos de Bees al ' + corr : ''}`));
   const estado = (v, obj) => (v == null ? null : v >= obj ? 'ok' : v >= obj - 1 ? 'med' : 'bajo');
   const K = el('section', 'kcards uno-k'), pc = v => (v == null ? '—' : nf0.format(v) + '%');
   K.append(

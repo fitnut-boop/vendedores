@@ -335,7 +335,7 @@ function renderBarrasCcc() {
   $('#notaCcc').textContent = base ? `Real ÷ objetivo (${nf0.format(base[0])}% del padrón activo${otros.length ? '; ' + otros.join('; ') : ''}) · la línea marca el 100%` : 'Real ÷ objetivo · la línea marca el 100%';
 }
 
-/* ---------- Bees (datos que sube Mati desde la matinal) ---------- */
+/* ---------- Bees (se bajan solos desde Drive) ---------- */
 async function renderBees() {
   const cont = $('#vistaBees'); cont.replaceChildren(el('p', 'hint', 'Cargando Bees…'));
   const p = await beesPanel(iso(mesRes).slice(0, 7), { ultimo: true });

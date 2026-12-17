@@ -131,11 +131,7 @@ const UNO_RENDER = {
     pk.querySelectorAll('.mat-col-b').forEach((b, k) => { if (k < T.length - 1) b.style.background = '#94a3b8'; });
     pc.querySelectorAll('.mat-col-b').forEach((b, k) => { if (k < T.length - 1) b.style.background = '#94a3b8'; });
     dos.append(pk, pc); body.append(dos);
-    // Bees
-    const bees = el('div', 'mat-tema on mat-bees'), cb = el('div', 'mat-chk');
-    cb.append(el('span', 'mat-ico', '📊'), el('b', null, 'Bees (opcional)'));
-    bees.append(cb, el('small', 'hint', 'Si querés, subí los archivos de Bees de este vendedor para tenerlos con esta reunión.'), matArchivosBox('bees'));
-    body.append(bees);
+
   },
 
   categorias(body, d) {

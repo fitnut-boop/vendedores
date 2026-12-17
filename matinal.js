@@ -135,10 +135,7 @@ async function matEditor() {
   for (const t of opc) refs[t.k].cb.addEventListener('change', () => {
     if (refs[t.k].cb.checked && nOp() > MAX_OP) { refs[t.k].cb.checked = false; refs[t.k].cb.dispatchEvent(new Event('change')); aviso.textContent = 'Podés elegir como máximo 2 temas opcionales. Sacá uno para poder elegir otro.'; } else aviso.textContent = '';
   });
-  const bees = el('div', 'mat-tema on mat-bees'), cabB = el('div', 'mat-chk');
-  cabB.append(el('span', 'mat-ico', '📊'), el('b', null, 'Archivos de Bees para el análisis'), el('em', 'mat-ob', 'Opcional'));
-  bees.append(cabB, el('small', 'hint', 'Si querés, descargá los archivos de Bees y subilos acá para ver GPS, tareas y eficiencia.'), matArchivosBox('bees'));
-  caja.append(el('h4', 'mat-sec', 'Archivos'), bees);
+
   const recoger = () => MAT_TEMAS.map(t => ({ k: t.k, on: matOb(t, m) || refs[t.k].cb.checked, txt: refs[t.k].tx ? refs[t.k].tx.value : '', meses: refs[t.k].me ? Number(refs[t.k].me.value) || 3 : 3 }));
   const fila = el('div', 'mat-fila');
   const g = el('button', 'btn sec', 'Guardar'), a = el('button', 'btn', m.estado === 'activa' ? 'Guardar cambios' : 'Autorizar y activar');
@@ -366,8 +363,8 @@ async function matReunion() {
   });
   if (esJefe) {
     const bees = mat.archivos.filter(a => a.tema === 'bees');
-    if (bees.length) {
-      const c = el('section', 'mat-slide'); c.hidden = true; c.append(el('div', 'mat-slide-cab', ''), await beesPanel(m.fecha.slice(0, 7), { ultimo: true }), matArchivosLinks(bees)); c.firstChild.append(el('h3', null, 'Bees: cómo venimos')); caja.append(c);
+    { // Bees se baja solo desde Drive: siempre está disponible, sin subir archivos
+      const c = el('section', 'mat-slide'); c.hidden = true; c.append(el('div', 'mat-slide-cab', ''), await beesPanel(m.fecha.slice(0, 7), { ultimo: true }), ...(bees.length ? [matArchivosLinks(bees)] : [])); c.firstChild.append(el('h3', null, 'Bees: cómo venimos')); caja.append(c);
       const b = el('button', null, '🐝 Bees'); b.type = 'button'; b.addEventListener('click', () => mostrar(paginas.length)); nav.append(b); paginas.push({ t: { k: 'bees' }, sec: c, btn: b });
     }
   }

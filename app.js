@@ -897,7 +897,12 @@ $('#fCuentas').addEventListener('change', e => onFile(e.target, (rows_, f) => {
 
 /* ================= inicio ================= */
 (async () => {
-  await initAuth();
+  // Una sesión vencida o dañada ("Invalid Refresh Token") no puede dejar la app sin pantalla de ingreso: se limpia y se pide ingresar de nuevo
+  try { await initAuth(); } catch (e) {
+    logueado = false; perfilActual = null;
+    try { await sb.auth.signOut({ scope: 'local' }); } catch (e2) { /* nada que limpiar */ }
+    try { aplicarRol(); } catch (e3) { /* sin rol */ }
+  }
   // Toda la app requiere usuario y contraseña (y cuenta aprobada): sin eso solo se ve el ingreso
   if (sb && !logueado) {
     document.body.classList.add('bloqueo');

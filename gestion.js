@@ -398,9 +398,16 @@ async function cargarCuentas() {
     const cab = el('div', 'cc-grupo');
     const quien = E.vend === 'todos' ? 'todos los vendedores' : E.vend;
     cab.append(el('h3', null, multi ? `${E.dia === 'todos' ? 'Todos los días' : E.dia === 'x' ? 'Sin ruta de visita' : NOM_DIA[E.dia]} · ${quien}` : E.dia === 'x' ? 'Sin ruta de visita' : `${NOM_DIA[E.dia]} · ${nomSem(E.sem)}`), el('span', null, `${nf0.format(grupo.length)} cliente${grupo.length === 1 ? '' : 's'}`));
-    const t1 = el('span', 'cc-sum'); t1.append('Deuda total ', el('b', null, dinero(sumS)));
-    const t2 = el('span', 'cc-sum'); t2.append('Vencida ', el('b', 'rojo', dinero(sumV)));
-    cab.append(t1, t2); lista.append(cab);
+    if (!simple) {   // los montos los ve solo administración: el vendedor ve el estado de cada cliente, sin importes
+      const t1 = el('span', 'cc-sum'); t1.append('Deuda total ', el('b', null, dinero(sumS)));
+      const t2 = el('span', 'cc-sum'); t2.append('Vencida ', el('b', 'rojo', dinero(sumV)));
+      cab.append(t1, t2);
+    } else {
+      const nv = grupo.filter(i => i.venc > 0).length;
+      const t = el('span', 'cc-sum'); t.append('Con deuda vencida ', el('b', nv ? 'rojo' : '', String(nv)));
+      cab.append(t);
+    }
+    lista.append(cab);
 
     for (const i of grupo) {
       const est = i.saldo < 0 ? 'fav' : i.venc > 0 ? (i.atraso > 90 ? 'grave' : 'venc') : 'plazo';
@@ -415,8 +422,14 @@ async function cargarCuentas() {
       if (!simple) tags.append(el('span', 'tag', i.ruta ? `Ruta ${i.ruta.id_ruta}${i.dia ? ' · ' + NOM_DIA[i.dia] : ''}${i.sem && i.sem !== 'w' ? ' · ' + nomSem(i.sem) : ''}` : 'Sin ruta'));
       if (multi) tags.append(el('span', 'tag', i.idv ? `Vendedor ${i.idv} · ${i.vend}` : i.vend));
       izq.append(tags);
-      const d1 = el('div', 'cc-monto'); d1.append(el('small', null, 'Deuda total'), el('b', i.saldo < 0 ? 'ok' : '', dinero(i.saldo)));
-      const d2 = el('div', 'cc-monto'); d2.append(el('small', null, 'Vencida'), el('b', i.venc > 0 ? 'rojo' : '', dinero(i.venc)));
+      const d1 = el('div', 'cc-monto'), d2 = el('div', 'cc-monto');
+      if (simple) {   // sin importes: solo si hay deuda y si está vencida
+        d1.append(el('small', null, 'Deuda'), el('b', i.saldo < 0 ? 'ok' : '', i.saldo < 0 ? 'A favor' : i.saldo > 0 ? 'Sí' : 'No'));
+        d2.append(el('small', null, 'Vencida'), el('b', i.venc > 0 ? 'rojo' : '', i.venc > 0 ? 'Sí' : 'No'));
+      } else {
+        d1.append(el('small', null, 'Deuda total'), el('b', i.saldo < 0 ? 'ok' : '', dinero(i.saldo)));
+        d2.append(el('small', null, 'Vencida'), el('b', i.venc > 0 ? 'rojo' : '', dinero(i.venc)));
+      }
       c.append(izq, d1, d2);
       if (simple) c.classList.add('cc-simple');
       if (!simple && i.saldo > 0 && i.venc > 0) {

@@ -1,6 +1,6 @@
 /* "Carpeta del día": detalle de una ruta (día + semana) con sus clientes, qué compraron, qué categorías faltan y recomendaciones.
    El supervisor y los jefes ven todas las rutas; cada vendedor solo las suyas (lo controla la base de datos). */
-const CAT_EXCLUIR = /^(no aplicable|pop gen|nhscience|professional|)$/i;
+const CAT_EXCLUIR = /^(no aplicable|pop gen|professional|)$/i;
 const plata2 = n => (n < 0 ? '-' : '') + '$ ' + new Intl.NumberFormat('es-AR', { maximumFractionDigits: 0 }).format(Math.abs(Number(n) || 0));
 const fechaCorta = s => (s ? new Date(s + 'T12:00:00').toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' }) : '—');
 

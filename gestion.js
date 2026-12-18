@@ -325,7 +325,7 @@ async function cargarCuentas() {
     const prop = (rutasDe.get(f.codigo) || []).filter(r => f.tipo === 'CL');
     const r = prop.find(x => x.id_vendedor === id && diaDe(x)) || prop.find(diaDe) || null;
     const sem = !r ? null : Number(r.periodicidad) > 1 ? 's' + (Number(r.semana) || 1) : 'w';
-    items.push({ f, ruta: r, saldo, venc, atraso: Number(f.antiguedad) || 0, vend: id ? (nombreDe.get(id) || titulo(f.vendedor)) : 'Sin vendedor', idv: id, dia: r ? diaDe(r) : null, sem });
+    items.push({ f, ruta: r, saldo, venc, bol: Number(f.comprobantes) || 0, atraso: Number(f.antiguedad) || 0, vend: id ? (nombreDe.get(id) || titulo(f.vendedor)) : 'Sin vendedor', idv: id, dia: r ? diaDe(r) : null, sem });
   }
   const NOM_DIA = { 2: 'Lunes', 3: 'Martes', 4: 'Miércoles', 5: 'Jueves', 6: 'Viernes', 7: 'Sábado' };
   const vendedores = [...new Set(items.map(i => i.vend))].sort((a, b) => items.filter(i => i.vend === b).reduce((s, i) => s + Math.max(i.saldo, 0), 0) - items.filter(i => i.vend === a).reduce((s, i) => s + Math.max(i.saldo, 0), 0));
@@ -338,16 +338,16 @@ async function cargarCuentas() {
   function pintar() {
     const base = items.filter(i => E.vend === 'todos' || i.vend === E.vend);
     // Indicadores del vendedor elegido
-    const T = { deuda: 0, venc: 0, favor: 0, cli: 0, m90: 0 };
-    for (const i of base) { if (i.saldo > 0) { T.deuda += i.saldo; T.cli++; } else T.favor += -i.saldo; const v = Math.min(Math.max(i.venc, 0), Math.max(i.saldo, 0)); T.venc += v; if (v > 0 && i.atraso > 90) T.m90 += v; }
+    const T = { deuda: 0, venc: 0, favor: 0, cli: 0, m90: 0, bol: 0 };
+    for (const i of base) { if (i.saldo > 0) { T.deuda += i.saldo; T.cli++; T.bol += i.bol; } else T.favor += -i.saldo; const v = Math.min(Math.max(i.venc, 0), Math.max(i.saldo, 0)); T.venc += v; if (v > 0 && i.atraso > 90) T.m90 += v; }
     kp.replaceChildren();
     const kpi = (et, val, sub, tono) => {
       const c = el('div', 'kcard sin-medidor' + (tono ? ' ' + tono : '')), cab = el('div', 'k-cab'), ic = iconoTarjeta(et);
       if (ic) cab.append(ic);
       cab.append(el('small', 'k-et', et)); c.append(cab, el('div', 'k-val', val), el('div', 'k-lin', sub)); return c;
     };
-    if (!simple) kp.append(
-      kpi('Deuda total', plataCorta(T.deuda), `${nf0.format(T.cli)} clientes con deuda`),
+    kp.append(
+      kpi('Deuda total', plataCorta(T.deuda), `${nf0.format(T.cli)} clientes con deuda · ${nf0.format(T.bol)} boletas pendientes`),
       kpi('Vencida', plataCorta(T.venc), `${nf0.format(T.deuda ? T.venc / T.deuda * 100 : 0)}% de la deuda`, 'rojo'),
       kpi('No vencida', plataCorta(T.deuda - T.venc), 'Todavía en plazo'),
       kpi('Vencida hace más de 90 días', plataCorta(T.m90), `${nf0.format(T.venc ? T.m90 / T.venc * 100 : 0)}% de lo vencido`, 'rojo'),
@@ -398,14 +398,11 @@ async function cargarCuentas() {
     const cab = el('div', 'cc-grupo');
     const quien = E.vend === 'todos' ? 'todos los vendedores' : E.vend;
     cab.append(el('h3', null, multi ? `${E.dia === 'todos' ? 'Todos los días' : E.dia === 'x' ? 'Sin ruta de visita' : NOM_DIA[E.dia]} · ${quien}` : E.dia === 'x' ? 'Sin ruta de visita' : `${NOM_DIA[E.dia]} · ${nomSem(E.sem)}`), el('span', null, `${nf0.format(grupo.length)} cliente${grupo.length === 1 ? '' : 's'}`));
-    if (!simple) {   // los montos los ve solo administración: el vendedor ve el estado de cada cliente, sin importes
+    {
       const t1 = el('span', 'cc-sum'); t1.append('Deuda total ', el('b', null, dinero(sumS)));
       const t2 = el('span', 'cc-sum'); t2.append('Vencida ', el('b', 'rojo', dinero(sumV)));
-      cab.append(t1, t2);
-    } else {
-      const nv = grupo.filter(i => i.venc > 0).length;
-      const t = el('span', 'cc-sum'); t.append('Con deuda vencida ', el('b', nv ? 'rojo' : '', String(nv)));
-      cab.append(t);
+      const t3 = el('span', 'cc-sum'); t3.append('Boletas pendientes ', el('b', null, nf0.format(grupo.reduce((z, i) => z + (i.saldo > 0 ? i.bol : 0), 0))));
+      cab.append(t1, t2, t3);
     }
     lista.append(cab);
 
@@ -418,21 +415,16 @@ async function cargarCuentas() {
       if (i.saldo < 0) tags.append(el('span', 'tag ok', 'saldo a favor'));
       else if (i.venc > 0) tags.append(el('span', 'tag mal', `${nf0.format(i.atraso)} días de atraso`));
       else tags.append(el('span', 'tag', 'en plazo'));
+      if (i.saldo > 0 && i.bol > 0) tags.append(el('span', 'tag', `${nf0.format(i.bol)} boleta${i.bol === 1 ? '' : 's'} pendiente${i.bol === 1 ? '' : 's'}`));
       // Ruta de visita del cliente y número de vendedor
       if (!simple) tags.append(el('span', 'tag', i.ruta ? `Ruta ${i.ruta.id_ruta}${i.dia ? ' · ' + NOM_DIA[i.dia] : ''}${i.sem && i.sem !== 'w' ? ' · ' + nomSem(i.sem) : ''}` : 'Sin ruta'));
       if (multi) tags.append(el('span', 'tag', i.idv ? `Vendedor ${i.idv} · ${i.vend}` : i.vend));
       izq.append(tags);
       const d1 = el('div', 'cc-monto'), d2 = el('div', 'cc-monto');
-      if (simple) {   // sin importes: solo si hay deuda y si está vencida
-        d1.append(el('small', null, 'Deuda'), el('b', i.saldo < 0 ? 'ok' : '', i.saldo < 0 ? 'A favor' : i.saldo > 0 ? 'Sí' : 'No'));
-        d2.append(el('small', null, 'Vencida'), el('b', i.venc > 0 ? 'rojo' : '', i.venc > 0 ? 'Sí' : 'No'));
-      } else {
-        d1.append(el('small', null, 'Deuda total'), el('b', i.saldo < 0 ? 'ok' : '', dinero(i.saldo)));
-        d2.append(el('small', null, 'Vencida'), el('b', i.venc > 0 ? 'rojo' : '', dinero(i.venc)));
-      }
+      d1.append(el('small', null, 'Deuda total'), el('b', i.saldo < 0 ? 'ok' : '', dinero(i.saldo)));
+      d2.append(el('small', null, 'Vencida'), el('b', i.venc > 0 ? 'rojo' : '', dinero(i.venc)));
       c.append(izq, d1, d2);
-      if (simple) c.classList.add('cc-simple');
-      if (!simple && i.saldo > 0 && i.venc > 0) {
+      if (i.saldo > 0 && i.venc > 0) {
         const pv = Math.min(100, i.venc / i.saldo * 100), bar = el('div', 'cc-pbar'), fill = el('i'); fill.style.width = pv + '%';
         bar.append(fill); bar.title = `${nf0.format(pv)}% de la deuda está vencida`; c.append(bar);
       }

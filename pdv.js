@@ -168,7 +168,7 @@ function pdvSituacion() {
     inp.addEventListener('change', async () => { await pdvAgregarMedia([...inp.files]); inp.value = ''; });
     lab.append(el('span', null, txt), inp); botones.append(lab);
   };
-  mk('📷 Sacar foto', 'image/*', true, false); mk('🎥 Grabar video', 'video/*', true, false); mk('🖼️ Galería', 'image/*,video/*', false, true);
+  mk('📷 Sacar foto', 'image/*', true, false); mk('🎥 Grabar video', 'video/*', true, false); mk('🖼️ Fotos de galería', 'image/*', false, true); mk('🎞️ Videos de galería', 'video/*', false, true);
   b.append(botones);
   if (pdv.media.length) {
     const g = el('div', 'pdv-gal');
@@ -208,7 +208,7 @@ function pdvPop() {
   b.append(pdvSiNo('POP pesado', e.pesado, v => { e.pesado = v; if (!e.liviano && !e.pesado) pdv.foto = null; pdvPop(); }));
   if (e.liviano || e.pesado) {
     const lab = el('label', 'pdv-foto');
-    const inp = el('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.setAttribute('capture', 'environment');
+    const inp = el('input'); inp.type = 'file'; inp.accept = 'image/*';   // sin capture: el celular ofrece cámara o galería
     inp.addEventListener('change', async () => { if (inp.files[0]) { pdv.foto = await pdvComprimir(inp.files[0]); pdvPop(); } });
     lab.append(el('span', null, pdv.foto ? '📷 Cambiar foto del POP' : '📷 Sacar o elegir foto del POP *'), inp); b.append(lab);
     if (pdv.foto) { const im = el('img', 'pdv-img'); im.src = URL.createObjectURL(pdv.foto); b.append(im); }
@@ -425,7 +425,7 @@ function pdvPintarVend() {
   if (auto && e.primaria_ok === false) f.append(el('p', 'pdv-alerta', '⚠ No estamos en la góndola primaria: hay que conseguir el lugar.'));
   // foto de ejecución final
   const fb = el('div', 'pdv-blq'); fb.append(el('h4', null, 'Foto de ejecución final del punto de venta *'));
-  const lab = el('label', 'btn ghost pdv-mb'), inp = el('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.hidden = true; inp.setAttribute('capture', 'environment');
+  const lab = el('label', 'btn ghost pdv-mb'), inp = el('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.hidden = true;   // sin capture: cámara o galería
   inp.addEventListener('change', async () => {
     if (!inp.files[0]) return;
     const blob = await pdvComprimir(inp.files[0]); pdv.media.forEach(m => URL.revokeObjectURL(m.url));

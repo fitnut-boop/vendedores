@@ -3,7 +3,7 @@
    Kilos acumulados por categoría, proyección al cierre vs objetivo, comparación con el año y el mes anterior y kg/día necesarios.
    Los objetivos salen del Excel "Objetivos Plan Comercial Nestlé <mes>" (sección "Carga bot"); si el mes no está cargado se usan los del mes anterior. */
 
-const CAT_NOMBRE = { BEBIDAS: 'Bebidas', HILERET: 'Hileret', CPW: 'CPW', CAFE: 'Café', FORMULAS: 'Fórmulas', CULINARIOS: 'Culinarios', CHOCOLATES: 'Chocolates', LACTEOS: 'Lácteos', 'ALIMENTO PARA MASCOTAS': 'Alimento para mascotas' };
+const CAT_NOMBRE = { BEBIDAS: 'Bebidas', HILERET: 'Hileret', CPW: 'CPW', CAFE: 'Café', FORMULAS: 'Fórmulas', CULINARIOS: 'Culinarios', CHOCOLATES: 'Chocolates', LACTEOS: 'Lácteos', NHSCIENCE: 'NH Science (Nutren)', 'ALIMENTO PARA MASCOTAS': 'Alimento para mascotas' };
 const CAT_FUERA_NESTLE = new Set(['HILERET', 'ALIMENTO PARA MASCOTAS']);
 const catNom = c => CAT_NOMBRE[c] || (c ? c.charAt(0) + c.slice(1).toLowerCase() : '');
 

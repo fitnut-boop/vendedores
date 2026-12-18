@@ -19,7 +19,7 @@ function segTarjetas(filas, opts = {}) {
   const nodo = el('div', 'sg-lista'), estado = new Map(), tarjetas = [];
   for (const x of filas) {
     const hecho = !!x.marca;
-    const s = { sel: (opts.inicial && opts.inicial(x)) || x.segmento_actual, conf: false };
+    const s = { sel: (opts.inicial && opts.inicial(x)) || x.segmento_actual, conf: false, at: 0 };
     estado.set(x.id_cliente, s);
     const card = el('div', 'sg-card' + (hecho ? ' hecho' : '')), cab = el('div', 'sg-cab'), nom = el('div', 'sg-nom');
     nom.append(el('b', null, x.razon || ('Cliente ' + x.id_cliente)));
@@ -29,13 +29,13 @@ function segTarjetas(filas, opts = {}) {
     const nota = el('p', 'sg-nota');
     const botones = SEG_OPC.map(k => {
       const b = el('button', 'sg-op', `${SEG_ICO[k]} ${k}`); b.type = 'button'; b.disabled = hecho;
-      b.addEventListener('click', () => { s.sel = k; s.conf = false; pintar(); if (opts.alCambiar) opts.alCambiar(); });
+      b.addEventListener('click', () => { s.sel = k; s.conf = false; s.at = k !== x.segmento_actual ? Date.now() : 0; pintar(); ordenar(); if (opts.alCambiar) opts.alCambiar(); });
       grupo.append(b); return [k, b];
     });
     let bien = null;
     if (opts.confirmar && !hecho) {
       bien = el('button', 'sg-bien', '✓ El segmento está bien'); bien.type = 'button';
-      bien.addEventListener('click', () => { s.sel = x.segmento_actual; s.conf = !s.conf; pintar(); if (opts.alCambiar) opts.alCambiar(); });
+      bien.addEventListener('click', () => { s.sel = x.segmento_actual; s.conf = !s.conf; s.at = s.conf ? Date.now() : 0; pintar(); ordenar(); if (opts.alCambiar) opts.alCambiar(); });
     }
     function pintar() {
       for (const [k, b] of botones) { b.classList.toggle('on', s.sel === k); b.setAttribute('aria-pressed', String(s.sel === k)); }
@@ -51,6 +51,13 @@ function segTarjetas(filas, opts = {}) {
     tarjetas.push({ x, s, card, hecho, texto: norm((x.razon || '') + ' ' + (x.vendedor || '') + ' ' + x.id_cliente) });
   }
   const cambia = t => t.s.sel !== t.x.segmento_actual;
+  // Lo que ya se marcó (bien o cambio) se va pasando al fondo, antes de lo ya enviado; si se desmarca, vuelve a su lugar
+  const grupo = t => (t.hecho ? 2 : (cambia(t) || t.s.conf) ? 1 : 0);
+  function ordenar() {
+    if (!opts.ordenar) return;
+    const orden = tarjetas.map((t, i) => ({ t, i })).sort((a, b) => grupo(a.t) - grupo(b.t) || (grupo(a.t) === 1 ? a.t.s.at - b.t.s.at : a.i - b.i));
+    for (const o of orden) nodo.append(o.t.card);
+  }
   return {
     nodo, estado,
     cambios: () => tarjetas.filter(t => cambia(t) || t.s.conf).map(t => ({ id_cliente: t.x.id_cliente, id_vendedor: t.x.id_vendedor, segmento_nuevo: t.s.sel, confirmado: !cambia(t) && t.s.conf })),
@@ -64,7 +71,7 @@ function segTarjetas(filas, opts = {}) {
       }
       return vis;
     },
-    confirmarVisibles() { for (const t of tarjetas) if (!t.card.hidden && !t.hecho && !cambia(t)) { t.s.conf = true; t.card.dispatchEvent(new Event('sgrepintar')); } },
+    confirmarVisibles() { let k = 0; for (const t of tarjetas) if (!t.card.hidden && !t.hecho && !cambia(t) && !t.s.conf) { t.s.conf = true; t.s.at = Date.now() + (k++); t.card.dispatchEvent(new Event('sgrepintar')); } ordenar(); },
     tarjetas
   };
 }
@@ -117,7 +124,7 @@ async function segCargar() {
     resumen.classList.toggle('hay', nc > 0); btn.disabled = !cam.length; btn.textContent = cam.length ? `Enviar (${cam.length})` : 'Enviar';
     vacio.hidden = vis > 0;
   };
-  L = segTarjetas(filas, { verVendedor: varios, confirmar: true, alCambiar: refrescar });
+  L = segTarjetas(filas, { verVendedor: varios, confirmar: true, ordenar: true, alCambiar: refrescar });
   L.tarjetas.forEach(t => t.card.addEventListener('sgrepintar', refrescar));
   buscar.addEventListener('input', refrescar); solo.addEventListener('change', refrescar); selV.addEventListener('change', refrescar);
   const todos = el('button', 'btn ghost sg-todos', '✓ Marcar como bien los que veo'); todos.type = 'button';

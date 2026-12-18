@@ -8,3 +8,6 @@
 --   (guardar_articulo_mes). La categoría se resuelve al consultar: articulos_cat.segmento, o articulos_segmento_manual para artículos dados de baja.
 --   clientes con compra: tablas objetivos_ccc(periodo, clave, obj) y segmento_plan(id_articulo, clave); funcion ccc_avance(desde, hasta).
 --   Segmentos del plan Nestlé (objetivo nov-26): CAPSULAS DG 179, TORRADOS 712, BEBIDAS POLVO 567. Las categorías no tienen objetivo de clientes cargado todavía.
+
+-- 2026-12-18: NH Science (Nutren) pasa a ser categoría propia (antes se sumaba a FORMULAS).
+create or replace function public.categoria_de(seg text) returns text language sql immutable as $$ select nullif(upper(coalesce(seg, '')), '') $$;

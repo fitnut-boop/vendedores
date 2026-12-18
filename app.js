@@ -568,11 +568,11 @@ function infoPedido(it, sinStock) {
   const llega = p.ultimo && p.dias ? sumarDiasIso(p.ultimo, p.dias) : '';
   const aprox = llega ? (llega >= hoy ? ` · llega aprox. el ${fFecha(llega)}` : ' · ya debería haber llegado, consultá') : '';
   if (sinStock) {
-    if (p.fact > 0) return `Pedido y facturado (${bul(p.fact)}): ingresa en hasta 1 semana`;
+    if (p.fact > 0) return `Pedido y facturado (${bul(p.fact)})${p.fechaFact ? ' el ' + fFecha(p.fechaFact) : ''}: ingresa en hasta 1 semana`;
     if (p.bultos > 0) return `Pedido a Nestlé: ${bul(p.bultos)}${p.ultimo ? ' · último pedido el ' + fFecha(p.ultimo) : ''}${aprox}`;
     return 'No pedido a Nestlé';
   }
-  if (p.bultos > 0 || p.fact > 0) return `Pedido a Nestlé: ${bul(Math.max(p.bultos, p.fact))} más${p.fact > 0 ? ' (ya facturado)' : aprox}`;
+  if (p.bultos > 0 || p.fact > 0) return `Pedido a Nestlé: ${bul(Math.max(p.bultos, p.fact))} más${p.fact > 0 ? ` (ya facturado${p.fechaFact ? ' el ' + fFecha(p.fechaFact) : ''})` : aprox}`;
   return 'Sin pedido adicional';
 }
 function infoStock(it, pedidos) {

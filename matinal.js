@@ -213,7 +213,7 @@ function matElegirPdv(repintar) {
     for (const m of filas) {
       const ruta = 'pdv:' + m.ruta, w = el('figure', 'pdv-mosaico pdv-elegible'), src = sb.storage.from('pdv-fotos').getPublicUrl(m.ruta).data.publicUrl;
       if (m.tipo === 'video') { const v = el('video', 'pdv-th'); v.src = src; v.muted = true; v.preload = 'metadata'; w.append(v); } else { const im = el('img', 'pdv-th'); im.src = src; im.alt = ''; im.loading = 'lazy'; w.append(im); }
-      const nombre = `${m.cliente || 'N° ' + m.n}${m.categoria ? ' · ' + m.categoria : ''}${m.cargo ? ' · ' + m.cargo : ''}`;
+      const nombre = `${clienteN(m.n, m.cliente)}${m.categoria ? ' · ' + m.categoria : ''}${m.cargo ? ' · ' + m.cargo : ''}`;
       w.append(el('figcaption', null, `${new Date(m.fecha).toLocaleDateString('es-AR')} · ${nombre}`));
       const marca = el('span', 'pdv-tilde', '✓'); w.append(marca);
       const hay = () => mat.archivos.find(a => a.tema === 'ejecucion' && a.ruta === ruta);
@@ -590,16 +590,16 @@ function matCuerpo(body, t, e, datos, per, miId, av, extra) {
       else if (x.estado === 'total') r = ['Rechazo total' + mot, 'est-mal', 0, 'rt'];
       else if (x.estado === 'noSalio') r = ['No salió (no se facturó)', 'est-mal', 0, 'ns'];
       else r = [x.estado || 'Sin dato', 'est-pend', 4, 'otro'];
-      return { dia: x.dia, cliente: x.cliente, imp: x.importe, pago: matPagoTxt(x.det, x.pago), hora: matHoraDet(x.det), transp: x.transportista || '', mot: x.detalle || '', est: r[0], c: r[1], o: r[2], g: r[3] };
+      return { dia: x.dia, cliente: clienteN(x.id_cliente, x.cliente), imp: x.importe, pago: matPagoTxt(x.det, x.pago), hora: matHoraDet(x.det), transp: x.transportista || '', mot: x.detalle || '', est: r[0], c: r[1], o: r[2], g: r[3] };
     }).sort((a, b) => a.o - b.o || b.imp - a.imp);
     const estados = v => real ? estadosL(v) : [
       // reuniones guardadas antes del cambio: sin estado por pedido, se agrega lo facturado del período
-      ...(v.pedidos.some(x => x.facturado !== undefined) ? [] : v.facturado.map(x => ({ dia: x.fecha, cliente: x.cliente || x.id_cliente, imp: x.importe, est: 'Facturado', c: 'est-ok', o: 3 }))),
+      ...(v.pedidos.some(x => x.facturado !== undefined) ? [] : v.facturado.map(x => ({ dia: x.fecha, cliente: clienteN(x.id_cliente, x.cliente), imp: x.importe, est: 'Facturado', c: 'est-ok', o: 3 }))),
       ...v.pedidos.map(x => {
-        if (x.facturado === true) return { dia: x.fecha_pedido, cliente: x.cliente || x.id_cliente, imp: x.importe, est: 'Facturado', c: 'est-ok', o: 3 };
+        if (x.facturado === true) return { dia: x.fecha_pedido, cliente: clienteN(x.id_cliente, x.cliente), imp: x.importe, est: 'Facturado', c: 'est-ok', o: 3 };
         const e = x.fecha_entrega || '';
         const venc = e && e < hoy, esh = e && e === hoy;
-        return { dia: x.fecha_pedido, cliente: x.cliente || x.id_cliente, imp: x.importe, est: venc ? 'Sin facturar · entrega vencida' : esh ? 'Sin facturar · entrega hoy' : 'Sin facturar · entrega ' + (e || 'sin fecha'), c: venc ? 'est-mal' : esh ? 'est-hoy' : 'est-pend', o: venc ? 0 : esh ? 1 : 2 };
+        return { dia: x.fecha_pedido, cliente: clienteN(x.id_cliente, x.cliente), imp: x.importe, est: venc ? 'Sin facturar · entrega vencida' : esh ? 'Sin facturar · entrega hoy' : 'Sin facturar · entrega ' + (e || 'sin fecha'), c: venc ? 'est-mal' : esh ? 'est-hoy' : 'est-pend', o: venc ? 0 : esh ? 1 : 2 };
       })
     ].sort((a, b) => a.o - b.o || b.imp - a.imp);
     const todos = datos.flatMap(estados), cuenta = c => todos.filter(x => x.c === c).length;
@@ -650,11 +650,11 @@ function matCuerpo(body, t, e, datos, per, miId, av, extra) {
         tabs.append(btn); paneles.push(pan);
       };
       sub('Hace mucho que no nos compran', 'Clientes de la ruta de hoy sin compras hace más de 30 días.', ['Cliente', 'Última compra', 'Días sin comprar'],
-        R.inactivos.map(x => [x.cliente || x.id_cliente, x.ultima_compra || 'sin compras desde octubre', x.dias_sin_comprar ?? '']));
+        R.inactivos.map(x => [clienteN(x.id_cliente, x.cliente), x.ultima_compra || 'sin compras desde octubre', x.dias_sin_comprar ?? '']));
       sub('Grandes clientes que todavía no compraron este mes', 'Compraron fuerte en meses anteriores y este mes todavía no.', ['Cliente', 'Última compra'],
-        R.grandes.map(x => [x.cliente || x.id_cliente, x.ultima_compra || '']));
+        R.grandes.map(x => [clienteN(x.id_cliente, x.cliente), x.ultima_compra || '']));
       sub('Cuentas corrientes a revisar', 'Clientes de la ruta con deuda vencida.', [...['Cliente'], ...(esJefe ? ['Vencido', 'Saldo'] : []), 'Antigüedad', 'Última gestión'],
-        R.cuentas.map(x => [x.cliente || x.id_cliente, ...(esJefe ? [matPlata(x.vencido), matPlata(x.saldo)] : []), x.antiguedad != null ? x.antiguedad + ' días' : '', x.ultima_gestion || 'sin gestión']));
+        R.cuentas.map(x => [clienteN(x.id_cliente, x.cliente), ...(esJefe ? [matPlata(x.vencido), matPlata(x.saldo)] : []), x.antiguedad != null ? x.antiguedad + ' días' : '', x.ultima_gestion || 'sin gestión']));
       c.append(tabs, ...paneles);
     });
   } else if (t.k === 'altas') {
@@ -663,7 +663,7 @@ function matCuerpo(body, t, e, datos, per, miId, av, extra) {
     body.append(el('p', 'mat-lead', `Detalle de altas de los últimos ${meses} meses y cuántas ya compraron`));
     matPorVendedor(body, datos, t.k, miId, v => `${v.altas.altas} altas · ${v.altas.compraron} compraron`, (c, v) => {
       if (!v.altas.detalle.length) c.append(el('p', 'hint', 'Sin altas en el período.'));
-      else c.append(matTabla(['Cliente', 'Alta', 'Compró'], v.altas.detalle.map(x => [x.cliente, x.alta, x.compro ? 'Sí' : 'No'])));
+      else c.append(matTabla(['Cliente', 'Alta', 'Compró'], v.altas.detalle.map(x => [clienteN(x.id_cliente ?? x.n, x.cliente), x.alta, x.compro ? 'Sí' : 'No'])));
     });
   } else {
     if (t.k === 'stock' && esJefe) matStock(body, extra && extra.stock);
@@ -1401,7 +1401,7 @@ async function matSegmentos(body, fecha, miId) {
     for (const g of por.values()) {
       const rev = g.f.filter(x => x.revisado).length, mal = g.f.filter(x => x.revisado && !x.correcto);
       const d = el('details', 'mat-vend'); d.append(el('summary', null, `${g.n} · ${rev ? '✅ revisó' : '⏳ sin revisar'} ${rev}/${g.f.length} · ${mal.length} a cambiar`));
-      if (mal.length) d.append(matTabla(['Cliente', 'Segmento actual', 'Correcto'], mal.map(x => [x.razon, SEG_NOM[x.segmento_actual], SEG_NOM[x.segmento_correcto]])));
+      if (mal.length) d.append(matTabla(['Cliente', 'Segmento actual', 'Correcto'], mal.map(x => [clienteN(x.id_cliente, x.razon), SEG_NOM[x.segmento_actual], SEG_NOM[x.segmento_correcto]])));
       else d.append(el('p', 'hint', rev ? 'Todo está bien asignado.' : 'Todavía no guardó la revisión.'));
       caja.append(d);
     }

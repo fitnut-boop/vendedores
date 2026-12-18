@@ -1774,3 +1774,15 @@ body.bloqueo #login{background:var(--bg)}
 .sg-resumen.hay{color:#b45309}
 .sg-enviar{min-height:46px;padding:0 22px}
 @media (max-width:480px){.sg-lista{grid-template-columns:1fr}.sg-pie .sg-enviar{width:100%}.sg-op{font-size:12.5px}}
+
+.sg-chips{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0}
+.sg-chips-t{font-weight:700;color:var(--muted);font-size:13px;margin-right:2px}
+.sg-chip{border:1.5px solid #c9d3ea;background:#fff;color:#33415f;border-radius:999px;padding:6px 13px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;min-height:36px}
+.sg-chip.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.sg-todos{margin:8px 0 2px}
+.sg-bien{border:1.5px dashed #86c9a0;background:#f3fbf6;color:#15703a;border-radius:12px;padding:9px;font:inherit;font-size:13.5px;font-weight:700;cursor:pointer;min-height:42px}
+.sg-bien.on{background:#16a34a;border:1.5px solid #16a34a;color:#fff}
+.sg-card.conf{border-color:#16a34a;background:#f3fbf6}
+.sg-card.hecho{opacity:.72;background:#f6f8fc;border-style:dashed}
+.sg-card.hecho .sg-nota{color:#15703a}
+.sg-op:disabled{cursor:default}

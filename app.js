@@ -5,6 +5,8 @@ const IVA = 0.21;
 const SEGS = { g: 'General', m: 'Mayorista / Distribuidora', f: 'Farmacia' };
 const $ = (s, r = document) => r.querySelector(s);
 const money = n => new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' }).format(n || 0);
+// Cliente siempre con su número: "1234 · RAZON SOCIAL"
+const clienteN = (id, nombre) => (id == null || id === '' ? String(nombre || '') : nombre ? `${id} · ${nombre}` : String(id));
 const norm = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 const round2 = n => Math.round((n + Number.EPSILON) * 100) / 100;
 

@@ -31,7 +31,7 @@ function escPintar(res, pos) {
 
   out.append(el('h3', null, `Clientes cerca (${cli.length})`));
   if (!cli.length) out.append(el('p', 'hint', 'Ninguno en este radio.'));
-  for (const c of cli) out.append(escCard(c.razon, `N° ${c.n}${c.fantasia && c.fantasia !== c.razon ? ' · ' + c.fantasia : ''}`, [`📍 a ${c.dist} m`, c.vendedor ? '👤 Vendedor: ' + c.vendedor : '👤 Sin vendedor asignado']));
+  for (const c of cli) out.append(escCard(c.razon, `N° ${c.n}`, [`📍 a ${c.dist} m`, c.vendedor ? '👤 Vendedor: ' + c.vendedor : '👤 Sin vendedor asignado']));
 
   out.append(el('h3', null, `Potenciales sin alta (${pot.length})`));
   if (!pot.length) out.append(el('p', 'hint', 'No hay potenciales sin alta en este radio.'));

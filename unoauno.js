@@ -174,12 +174,12 @@ const UNO_RENDER = {
       const box = el('div', 'uno-seg ' + (ok / Math.max(1, filas.length) >= 0.5 ? 'bien' : 'mal'));
       box.append(el('b', null, `De las ${filas.length} cuentas sugeridas en el 1 a 1 anterior, resolvió ${ok} (${nf0.format(ok / Math.max(1, filas.length) * 100)}%)`));
       box.append(el('small', null, 'Se considera resuelta si la deuda vencida bajó al 20% o menos de lo que era.'));
-      body.append(box, matTabla(['Cliente', 'Vencido antes', 'Vencido hoy', 'Estado'], filas.map(f => [f.x.cliente || ('Cliente ' + f.x.id_cliente), matPlata(f.v0), matPlata(f.x.vencido), { t: f.resuelta ? 'Resuelta' : 'Sigue', c: 'mat-est2 ' + (f.resuelta ? 'est-ok' : 'est-mal') }])));
+      body.append(box, matTabla(['Cliente', 'Vencido antes', 'Vencido hoy', 'Estado'], filas.map(f => [clienteN(f.x.id_cliente, f.x.cliente), matPlata(f.v0), matPlata(f.x.vencido), { t: f.resuelta ? 'Resuelta' : 'Sigue', c: 'mat-est2 ' + (f.resuelta ? 'est-ok' : 'est-mal') }])));
     }
     body.append(el('h4', 'mat-sub-t', 'Para gestionar cuanto antes'));
     body.append(el('small', 'hint', 'Ordenadas por puntaje: 65% el monto vencido y 35% los días de antigüedad (tope 120 días). En el próximo 1 a 1 se ve cuántas resolvió.'));
     if (!c.sugeridas.length) body.append(el('p', 'hint', 'No tiene clientes con deuda vencida.'));
-    else body.append(matTabla(['Cliente', 'Vencido', 'Saldo', 'Antigüedad', 'Última gestión', 'Puntaje'], c.sugeridas.map(x => [x.cliente, matPlata(x.vencido), matPlata(x.saldo), x.antiguedad + ' días', x.ultima_gestion ? x.ultima_gestion.split('-').reverse().join('/') : 'sin gestión',
+    else body.append(matTabla(['Cliente', 'Vencido', 'Saldo', 'Antigüedad', 'Última gestión', 'Puntaje'], c.sugeridas.map(x => [clienteN(x.id_cliente, x.cliente), matPlata(x.vencido), matPlata(x.saldo), x.antiguedad + ' días', x.ultima_gestion ? x.ultima_gestion.split('-').reverse().join('/') : 'sin gestión',
       { t: String(x.puntaje), c: 'mat-est2 ' + (x.puntaje >= 70 ? 'est-mal' : x.puntaje >= 40 ? 'est-parc' : 'est-pend') }])));
   },
 
@@ -193,7 +193,7 @@ const UNO_RENDER = {
     const L = el('div', 'uno-perd');
     for (const x of lista) {
       const f = el('div', 'uno-perd-it'), t = el('div', 'uno-perd-t');
-      t.append(el('b', null, x.cliente), el('small', null, `Última compra ${x.ultima.split('-').reverse().join('/')} · compró ${x.compras} ${x.compras === 1 ? 'vez' : 'veces'} · ${matPlata(x.hist)}`));
+      t.append(el('b', null, clienteN(x.id_cliente, x.cliente)), el('small', null, `Última compra ${x.ultima.split('-').reverse().join('/')} · compró ${x.compras} ${x.compras === 1 ? 'vez' : 'veces'} · ${matPlata(x.hist)}`));
       f.append(t, el('span', 'uno-perd-d ' + (x.dias > 90 ? 'g' : x.dias > 60 ? 'm' : 'c'), `${x.dias} días`));
       L.append(f);
     }
@@ -234,7 +234,7 @@ const UNO_RENDER = {
     const mot = Object.entries(cont).sort((a, b) => b[1] - a[1]);
     if (mot.length) body.append(matPanel('Motivos', 'Los que pueden tener que ver con el vendedor.', matColumnas(mot.map(([et, n]) => ({ et, vals: [n] })), ['#b91c1c'])));
     const tab = (titulo, ayuda, arr) => { if (!arr.length) return; body.append(el('h4', 'mat-sub-t', titulo), el('small', 'hint', ayuda));
-      body.append(matTabla(['Día', 'Cliente', 'Importe', 'Tipo', 'Motivo'], arr.map(x => [x.dia.split('-').reverse().slice(0, 2).join('/'), x.cliente, matPlata(x.importe), { t: x.estado === 'total' ? 'Rechazo total' : x.estado === 'parcial' ? 'Rechazo parcial' : 'No salió', c: 'mat-est2 ' + (x.estado === 'total' ? 'est-mal' : 'est-parc') }, x.motivo]))); };
+      body.append(matTabla(['Día', 'Cliente', 'Importe', 'Tipo', 'Motivo'], arr.map(x => [x.dia.split('-').reverse().slice(0, 2).join('/'), clienteN(x.id_cliente, x.cliente), matPlata(x.importe), { t: x.estado === 'total' ? 'Rechazo total' : x.estado === 'parcial' ? 'Rechazo parcial' : 'No salió', c: 'mat-est2 ' + (x.estado === 'total' ? 'est-mal' : 'est-parc') }, x.motivo]))); };
     tab('Asociados al vendedor', 'No pidió, sin dinero, pedido duplicado, deuda, cliente cerrado o disconformidad con precios.', v);
     tab('Posiblemente asociados', 'Motivo "Otro" y pedidos que no se facturaron: conviene preguntarle qué pasó.', p);
     if (l.length) body.append(el('p', 'hint', `Además hubo ${l.length} rechazo${l.length === 1 ? '' : 's'} por causas del depósito o logística (picking, stock, mal estado, entrega cruzada): no dependen del vendedor.`));

@@ -141,3 +141,77 @@ begin
 end $$;
 revoke execute on function segmento_mis_clientes(integer), segmento_cambiar(jsonb, integer) from public, anon;
 grant execute on function segmento_mis_clientes(integer), segmento_cambiar(jsonb, integer) to authenticated;
+-- ===== v2 (2026-12-18): solo clientes activos (no anulados), razón social siempre, confirmaciones, marca de 7 días, día/semana de la ruta =====
+create or replace function _seg_lista(p_fecha date, p_vend integer) returns jsonb language sql stable security definer set search_path = public as $$
+  with c as (select _seg_ciclo(p_fecha) j),
+  dias as (
+    select r.id_vendedor, rc.id_cliente,
+      min(case when cardinality(string_to_array(r.dias_visita, ',')) > 1 then 2 + (rc.id_cliente % 5)
+               else least(greatest(nullif(trim(r.dias_visita), '')::integer, 2), 6) end) dia
+    from rutas r join ruta_clientes rc on (rc.id_sucursal, rc.id_fuerza, rc.id_modo, rc.id_ruta) = (r.id_sucursal, r.id_fuerza, r.id_modo, r.id_ruta)
+    where not coalesce(r.anulada, false) and r.id_vendedor is not null and r.dias_visita ~ '^[0-9]+(,[0-9]+)*$' and (p_vend is null or r.id_vendedor = p_vend)
+    group by r.id_vendedor, rc.id_cliente)
+  select coalesce(jsonb_agg(jsonb_build_object('id_vendedor', d.id_vendedor, 'vendedor', coalesce(vc.nombre_mostrar, 'Vendedor ' || d.id_vendedor),
+      'id_cliente', d.id_cliente, 'razon', coalesce(nullif(cl.razon, ''), cl.fantasia), 'segmento_actual', coalesce(sr.segmento_actual, _seg_de(cl.n)),
+      'revisado', sr.id_cliente is not null, 'correcto', coalesce(sr.correcto, true), 'segmento_correcto', sr.segmento_correcto) order by vc.orden, cl.razon), '[]'::jsonb)
+  from dias d join c on d.dia = (c.j->>'dia')::integer
+  join clientes cl on cl.n = d.id_cliente and not exists (select 1 from clientes_anulados ca where ca.n = cl.n)
+  left join vendedores_config vc on vc.id = d.id_vendedor
+  left join segmento_revisiones sr on sr.id_cliente = d.id_cliente and sr.ciclo = (c.j->>'ciclo')::date $$;
+
+create or replace function segmento_mis_clientes(p_vendedor integer default null) returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare mi integer; v integer;
+begin
+  if auth.uid() is null then raise exception 'Ingresá con tu usuario'; end if;
+  select id_vendedor into mi from perfiles where id = auth.uid();
+  v := case when es_jefe() then p_vendedor else mi end;
+  if v is null and not es_jefe() then raise exception 'Tu usuario no tiene un vendedor asignado'; end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('id_vendedor', x.id_vendedor, 'vendedor', coalesce(vc.nombre_mostrar, 'Vendedor ' || x.id_vendedor),
+      'id_cliente', cl.n, 'razon', coalesce(nullif(cl.razon, ''), cl.fantasia), 'segmento_actual', _seg_de(cl.n),
+      'dias', x.dias_visita, 'periodicidad', x.periodicidad, 'semana', x.semana,
+      'marca', m.marca, 'marca_seg', m.sc, 'marca_fecha', m.creado) order by vc.orden, cl.razon)
+    from (select distinct on (rc.id_cliente) r.id_vendedor, rc.id_cliente, r.dias_visita, r.periodicidad, r.semana
+          from rutas r join ruta_clientes rc on (rc.id_sucursal, rc.id_fuerza, rc.id_modo, rc.id_ruta) = (r.id_sucursal, r.id_fuerza, r.id_modo, r.id_ruta)
+          where not coalesce(r.anulada, false) and r.id_vendedor is not null and (v is null or r.id_vendedor = v)
+          order by rc.id_cliente, (coalesce(r.dias_visita, '') ~ '[2-7]') desc, r.id_ruta) x
+    join clientes cl on cl.n = x.id_cliente and not exists (select 1 from clientes_anulados ca where ca.n = cl.n)
+    left join vendedores_config vc on vc.id = x.id_vendedor
+    left join lateral (select case when sr.correcto then 'confirmado' else 'cambio' end marca, sr.segmento_correcto sc, sr.creado
+                       from segmento_revisiones sr where sr.id_cliente = cl.n and sr.creado > now() - interval '7 days' order by sr.creado desc limit 1) m on true), '[]'::jsonb);
+end $$;
+
+-- p_items: [{id_cliente, segmento_nuevo, confirmado}]. Si el segmento nuevo es distinto del actual se pide el cambio (mail); si es igual y confirmado = true, queda confirmado.
+create or replace function segmento_cambiar(p_items jsonb, p_vendedor integer default null) returns integer language plpgsql security definer set search_path = public as $$
+declare mi integer; v integer; cic date := date_trunc('week', current_date)::date; n integer := 0; x record; act text;
+begin
+  if auth.uid() is null then raise exception 'Ingresá con tu usuario'; end if;
+  select id_vendedor into mi from perfiles where id = auth.uid();
+  v := case when es_jefe() then coalesce(p_vendedor, mi) else mi end;
+  if v is null then raise exception 'Tu usuario no tiene un vendedor asignado'; end if;
+  for x in select (i->>'id_cliente')::integer id, i->>'segmento_nuevo' nuevo, coalesce((i->>'confirmado')::boolean, false) conf from jsonb_array_elements(p_items) i loop
+    if x.nuevo not in ('Kiosco', 'Almacén', 'Autoservicio') then continue; end if;
+    if not exists (select 1 from rutas r join ruta_clientes rc on (rc.id_sucursal, rc.id_fuerza, rc.id_modo, rc.id_ruta) = (r.id_sucursal, r.id_fuerza, r.id_modo, r.id_ruta)
+                   where rc.id_cliente = x.id and r.id_vendedor = v and not coalesce(r.anulada, false)) then continue; end if;
+    act := _seg_de(x.id);
+    if act = x.nuevo then
+      if not x.conf then continue; end if;
+      insert into segmento_revisiones (id_cliente, ciclo, id_vendedor, segmento_actual, correcto, segmento_correcto) values (x.id, cic, v, act, true, null)
+      on conflict (id_cliente, ciclo) do update set correcto = true, segmento_actual = excluded.segmento_actual, segmento_correcto = null, mail_enviado = true, creado = now();
+    else
+      insert into segmento_revisiones (id_cliente, ciclo, id_vendedor, segmento_actual, correcto, segmento_correcto) values (x.id, cic, v, act, false, x.nuevo)
+      on conflict (id_cliente, ciclo) do update set correcto = false, segmento_actual = excluded.segmento_actual, segmento_correcto = excluded.segmento_correcto, mail_enviado = false, creado = now();
+    end if;
+    n := n + 1;
+  end loop;
+  return n;
+end $$;
+
+-- Razón social primero (en vez del nombre de fantasía) en todas las funciones que armaban el nombre del cliente con coalesce(nullif(x.fantasia, ''), x.razon)
+do $$ declare r record; d text; nd text;
+begin
+  for r in select p.oid from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.prokind = 'f' and pg_get_functiondef(p.oid) ~ 'nullif\(\w+\.fantasia' loop
+    d := pg_get_functiondef(r.oid);
+    nd := regexp_replace(d, 'coalesce\(nullif\((\w+)\.fantasia\s*,\s*''''\)\s*,\s*\1\.razon', 'coalesce(nullif(\1.razon, ''''), \1.fantasia', 'g');
+    if nd <> d then execute nd; raise notice 'actualizada %', r.oid::regprocedure; end if;
+  end loop;
+end $$;

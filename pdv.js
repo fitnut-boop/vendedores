@@ -482,7 +482,7 @@ async function pdvRepositorio() {
       if (m.tipo === 'video') { const v = el('video', 'pdv-th'); v.src = src; v.controls = true; v.preload = 'metadata'; v.setAttribute('playsinline', ''); marco.append(v, el('span', 'pdv-card-tag', '🎥 Video')); }
       else { const im = el('img', 'pdv-th'); im.src = src; im.alt = 'Foto de ' + (m.cliente || 'punto de venta'); im.loading = 'lazy'; im.addEventListener('click', () => pdvVerFoto(src)); marco.append(im); }
       const info = el('figcaption', 'pdv-card-info');
-      info.append(el('b', null, m.cliente || 'N° ' + m.n));
+      info.append(el('b', null, clienteN(m.n, m.cliente)));
       const fila = el('div', 'pdv-card-meta');
       if (m.categoria) fila.append(el('span', 'pdv-chip', m.categoria));
       if (m.cargo) fila.append(el('span', 'pdv-card-quien', '👤 ' + m.cargo));

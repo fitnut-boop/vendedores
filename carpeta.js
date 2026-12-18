@@ -101,7 +101,7 @@ function pintarCarpeta() {
     const g = el('div', 'carp-top-grid');
     top4.forEach((c, i) => {
       const d = el('button', 'carp-topc'); d.type = 'button';
-      d.append(el('small', null, '★ ' + (i + 1)), el('b', null, c.razon), el('span', null, `${nf1.format(c.kg)} kg · ${(c.categorias || []).length} categ.`));
+      d.append(el('small', null, '★ ' + (i + 1)), el('b', null, clienteN(c.id, c.razon)), el('span', null, `${nf1.format(c.kg)} kg · ${(c.categorias || []).length} categ.`));
       d.addEventListener('click', () => { carp.abierto = c.id; carp.filtro = 'todos'; carp.busca = ''; pintarCarpeta(); document.getElementById('cli-' + c.id)?.scrollIntoView({ block: 'center' }); });
       g.append(d);
     });
@@ -168,7 +168,7 @@ function pintarLista() {
     if (carp.filtro === 'venc' && !(Number(c.vencido) > 0)) return false;
     if (carp.filtro === 'ped' && !c.pedido) return false;
     if (carp.filtro === 'top' && !carp.top.has(c.id)) return false;
-    return !q || String(c.razon).toLowerCase().includes(q) || String(c.fantasia || '').toLowerCase().includes(q) || String(c.id).includes(q);
+    return !q || String(c.razon).toLowerCase().includes(q) || String(c.id).includes(q);
   });
   const dist = new Map();
   if (carp.pos && geoCli) for (const c of cl) { const g = geoDe(c.id); if (g) dist.set(c.id, kmEntre(carp.pos, g)); }
@@ -180,7 +180,7 @@ function pintarLista() {
     n++;
     const w = el('div', 'carp-cli' + (carp.abierto === c.id ? ' abierto' : '')); w.id = 'cli-' + c.id;
     const fila = el('button', 'carp-fila'); fila.type = 'button';
-    const nom = el('div', 'carp-nom'); nom.append(el('b', null, c.razon), el('small', null, `N° ${c.id}${c.fantasia && c.fantasia !== c.razon ? ' · ' + c.fantasia : ''}`));
+    const nom = el('div', 'carp-nom'); nom.append(el('b', null, c.razon), el('small', null, `N° ${c.id}`));
     const comp = (c.categorias || []).filter(x => universo.includes(x)).length;
     fila.append(el('i', 'carp-mk ' + (c.compro ? 'si' : 'no'), carp.orden === 'cerca' ? String(n) : c.compro ? '✓' : '✗'), nom, el('span', 'carp-monto', c.compro ? `${nf1.format(c.kg)} kg` : '—'));
     const extra = el('div', 'carp-extra');

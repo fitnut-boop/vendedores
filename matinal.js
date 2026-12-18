@@ -975,15 +975,37 @@ function matReconocimientos(body, av, e) {
 
 /* ---------- Compromiso de venta del día: al terminar la ruta, cada vendedor se compromete con unos kilos ---------- */
 // Kilos que hay que vender por día para llegar al objetivo del mes: (objetivo − lo vendido hasta ayer) ÷ días hábiles que quedan, contando el día de la reunión.
+const esDiaVenta = i => i >= 1 && i <= 5;   // lunes a viernes (días hábiles)
 async function matRequerido(fecha, idV) {
   await cargarFeriados();
   const f = new Date(fecha + 'T12:00:00'), ini = primerDia(f), fin = new Date(f.getFullYear(), f.getMonth() + 1, 0), ayer = new Date(f); ayer.setDate(f.getDate() - 1);
   const [a, b] = await Promise.all([sb.rpc('tablero_publico', { desde: iso(ini), hasta: iso(fin) }), ayer >= ini ? sb.rpc('tablero_publico', { desde: iso(ini), hasta: iso(ayer) }) : Promise.resolve({ data: [] })]);
   const fa = (a.data || []).find(x => x.id_vendedor === idV), fb = (b.data || []).find(x => x.id_vendedor === idV);
   const obj = Math.max(0, Number(fa && fa.obj_kg) || 0), hecho = Math.max(0, Number(fb && fb.kg_total) || 0), rest = Math.max(1, contarHabiles(ini, fin));
-  const requerido = obj / rest;
+  const base = obj / rest;   // promedio por día hábil del mes
+  // Reparto semanal: los kilos de la semana (promedio × días hábiles de la semana) se distribuyen según el peso que tiene cada día en la venta del vendedor
+  const sem = [], dow = f.getDay();
+  { const lun = new Date(f); lun.setDate(f.getDate() - ((dow + 6) % 7)); for (let i = 0; i < 7; i++) { const d = new Date(lun); d.setDate(lun.getDate() + i); if (d >= ini && d <= fin && esHabil(d)) sem.push(iso(d)); } }
+  let peso = 1, pesoTotal = sem.length || 1, conPeso = false;
+  try {
+    const desdeH = new Date(f); desdeH.setDate(f.getDate() - 56);
+    const h = await sb.rpc('kg_por_dia', { p_vendedor: idV, p_desde: iso(desdeH), p_hasta: iso(ayer) });
+    if (!h.error && Array.isArray(h.data) && h.data.length) {
+      const kgDe = new Map(h.data.map(x => [String(x.fecha).slice(0, 10), Math.max(0, Number(x.kg) || 0)]));
+      const suma = Array(7).fill(0), cant = Array(7).fill(0);
+      for (let d = new Date(desdeH); d <= ayer; d.setDate(d.getDate() + 1)) if (esHabil(d)) { suma[d.getDay()] += kgDe.get(iso(d)) || 0; cant[d.getDay()]++; }
+      const prom = suma.map((x, i) => cant[i] ? x / cant[i] : 0), validos = prom.filter((x, i) => cant[i] && esDiaVenta(i));
+      const media = validos.length ? validos.reduce((a, b) => a + b, 0) / validos.length : 0;
+      if (media > 0 && sem.includes(iso(f))) {
+        const w = i => Math.max(prom[i], media * 0.25);   // un día flojo nunca queda en cero
+        peso = w(dow) / media; pesoTotal = sem.reduce((a, x) => a + w(new Date(x + 'T12:00:00').getDay()) / media, 0); conPeso = true;
+      }
+    }
+  } catch (e) { /* sin historial: queda parejo */ }
+  const kgSemana = base * (sem.length || 1);
+  const requerido = conPeso ? kgSemana * peso / pesoTotal : base;
   const objC = fa ? Math.max(0, objetivoClientes(fa) || 0) : 0, hechoC = Math.max(0, Number(fb && fb.clientes_con_compra) || 0), reqC = objC > 0 ? Math.max(0, objC - hechoC) / rest : 0;
-  return { obj, hecho, rest, requerido, minimo: Math.max(1, Math.ceil(requerido * 0.75)), objC, hechoC, reqC, minC: Math.max(1, Math.ceil(reqC * 0.75)) };
+  return { obj, hecho, rest, base, kgSemana, diasSemana: sem.length, pesoDia: conPeso ? peso / pesoTotal * (sem.length || 1) : 1, conPeso, requerido, minimo: Math.max(1, Math.ceil(requerido * 0.75)), objC, hechoC, reqC, minC: Math.max(1, Math.ceil(reqC * 0.75)) };
 }
 
 function matCompromiso(body, fecha, idV) {
@@ -995,7 +1017,9 @@ function matCompromiso(body, fecha, idV) {
     if (!datos) { card.append(el('p', 'hint', 'Calculando lo que hay que vender hoy…')); return; }
     if (previo != null) card.append(el('p', 'mat-comp-ok', `Te comprometiste a vender ${kgf(previo)} y a lograr ${previoC != null ? previoC + ' clientes con compra' : 'clientes con compra (falta cargarlos)'} hoy.`));
     card.append(el('p', 'hint', datos.obj > 0
-      ? `Kilos: para llegar al objetivo del mes hay que vender ${kgf(datos.requerido)} por día. Mínimo ${kgf(datos.minimo)} (el 75%).`
+      ? (datos.conPeso
+        ? `Kilos: para llegar al objetivo del mes hay que vender ${kgf(datos.kgSemana)} esta semana (${datos.diasSemana} día${datos.diasSemana === 1 ? '' : 's'} hábil${datos.diasSemana === 1 ? '' : 'es'}). Según lo que vendés cada día de la semana, hoy te toca ${kgf(datos.requerido)} (${datos.pesoDia >= 1 ? '+' : '−'}${nf0.format(Math.abs(datos.pesoDia - 1) * 100)}% respecto de un día promedio). Mínimo ${kgf(datos.minimo)} (el 75%).`
+        : `Kilos: para llegar al objetivo del mes hay que vender ${kgf(datos.requerido)} por día. Mínimo ${kgf(datos.minimo)} (el 75%).`)
       : 'No hay objetivo de kilos cargado para este mes: elegí cuántos te comprometés a vender hoy.'));
     card.append(el('p', 'hint', datos.objC > 0
       ? `Clientes con compra: te faltan ${nf0.format(Math.max(0, datos.objC - datos.hechoC))} para el objetivo del mes, o sea ${nf1.format(datos.reqC)} por día. Mínimo ${datos.minC} (el 75%).`

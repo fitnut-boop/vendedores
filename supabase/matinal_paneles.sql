@@ -42,3 +42,11 @@ end $b$;
 
 -- La tabla matinales solo deja leer columnas permitidas: sumar la nueva
 grant select (pagina_liberada) on matinales to authenticated;
+
+-- Kilos vendidos por día de un vendedor (para repartir el objetivo semanal según el peso de cada día en la matinal)
+create or replace function kg_por_dia(p_vendedor integer, p_desde date, p_hasta date)
+returns table (fecha date, kg numeric) language sql stable security definer set search_path = public as $$
+  select vd.fecha, sum(vd.kg) from ventas_dia vd where vd.id_vendedor = p_vendedor and vd.fecha between p_desde and p_hasta group by vd.fecha
+$$;
+revoke execute on function kg_por_dia(integer, date, date) from public, anon;
+grant execute on function kg_por_dia(integer, date, date) to authenticated;

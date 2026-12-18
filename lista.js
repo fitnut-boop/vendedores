@@ -20,7 +20,17 @@ function filasLista(seg) {
 }
 
 function fechaHoy() { return new Date().toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' }); }
-const nombreArchivo = (seg, ext) => `Lista de precios ${LP_NOMBRE[seg]} FitNut ${new Date().toISOString().slice(0, 10)}.${ext}`;
+const hoyLocal = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const nombreArchivo = (seg, ext) => `Lista de precios ${LP_NOMBRE[seg]} FitNut ${hoyLocal()}.${ext}`;
+
+// Guarda un archivo en el celular o la compu: enlace temporal con el nombre; si el navegador no lo deja bajar (algunos navegadores de apps), lo abre en otra pestaña
+function guardarArchivo(blob, nombre) {
+  const url = URL.createObjectURL(blob), a = document.createElement('a');
+  a.href = url; a.download = nombre; a.rel = 'noopener'; a.style.display = 'none'; document.body.append(a); a.click();
+  setTimeout(() => { a.remove(); }, 1000);
+  setTimeout(() => URL.revokeObjectURL(url), 120000);
+  if (!('download' in a)) window.open(url, '_blank');
+}
 
 function descargarPdf(seg) {
   const filas = filasLista(seg);
@@ -45,7 +55,7 @@ function descargarPdf(seg) {
       doc.text(`Página ${doc.internal.getCurrentPageInfo().pageNumber}`, doc.internal.pageSize.getWidth() - 40, doc.internal.pageSize.getHeight() - 18, { align: 'right' });
     }
   });
-  doc.save(nombreArchivo(seg, 'pdf'));
+  guardarArchivo(doc.output('blob'), nombreArchivo(seg, 'pdf'));
   return filas.length;
 }
 
@@ -57,7 +67,7 @@ function descargarExcel(seg) {
   ]);
   ws['!cols'] = [{ wch: 9 }, { wch: 44 }, { wch: 11 }, { wch: 18 }, { wch: 20 }];
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Lista ' + LP_NOMBRE[seg]);
-  XLSX.writeFile(wb, nombreArchivo(seg, 'xlsx'));
+  guardarArchivo(new Blob([XLSX.write(wb, { bookType: 'xlsx', type: 'array' })], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), nombreArchivo(seg, 'xlsx'));
   return filas.length;
 }
 
@@ -78,3 +88,19 @@ for (const [id, fn, ext] of [['#lpPdf', descargarPdf, 'PDF'], ['#lpXls', descarg
   });
 }
 document.querySelectorAll('[data-sub="lp"]').forEach(b => b.addEventListener('click', pintarLista));
+
+// Catálogo (PDF de 24 MB): se baja con aviso de progreso y se guarda con nombre; si falla, se abre el PDF directo
+$('#lpCatalogo')?.addEventListener('click', async e => {
+  e.preventDefault();
+  const a = e.currentTarget, m = $('#lpMsg'), txt = a.textContent;
+  if (a.dataset.bajando) return; a.dataset.bajando = '1'; a.textContent = 'Descargando… (24 MB)'; m.className = 'msg'; m.textContent = '';
+  try {
+    const r = await fetch(a.getAttribute('href'), { cache: 'no-cache' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const b = await r.blob();
+    if (b.size < 1000000) throw new Error('archivo incompleto');
+    guardarArchivo(new Blob([b], { type: 'application/pdf' }), a.getAttribute('download') || 'Catalogo FitNut.pdf');
+    m.textContent = 'Listo: el catálogo se está guardando en tus descargas.';
+  } catch (err) { window.open(a.href, '_blank'); m.className = 'msg'; m.textContent = 'Se abrió el catálogo en otra pestaña; desde ahí podés guardarlo.'; }
+  a.textContent = txt; delete a.dataset.bajando;
+});

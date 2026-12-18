@@ -1409,33 +1409,19 @@ async function matSegmentos(body, fecha, miId) {
   }
   const filas = todas.filter(x => miId == null || x.id_vendedor === miId);
   if (!filas.length) { caja.append(el('p', 'hint', 'No tenés clientes para revisar esta semana.')); return; }
-  caja.append(el('p', 'hint', 'Mirá el segmento de cada cliente. Si está bien, no hace falta tocar nada. Si no, destildá "Está bien" y elegí cuál es el correcto.'));
-  const estado = new Map(filas.map(x => [x.id_cliente, { ok: x.correcto, sc: x.segmento_correcto || '' }]));
-  const lista = el('div', 'seg-lista'); caja.append(lista);
-  const info = el('p', 'seg-info'), btn = el('button', 'btn', 'Guardar revisión'); btn.type = 'button';
-  const resumen = () => { const mal = [...estado.values()].filter(v => !v.ok).length; info.textContent = `${filas.length} clientes · ${mal ? mal + ' a cambiar de segmento' : 'todos bien asignados'}`; };
-  for (const x of filas) {
-    const s = estado.get(x.id_cliente), fila = el('div', 'seg-fila');
-    const cab = el('div', 'seg-cab'); cab.append(el('b', null, x.razon || ('Cliente ' + x.id_cliente)), el('span', 'seg-chip', SEG_NOM[x.segmento_actual]));
-    const lb = el('label', 'seg-ok'), cb = el('input'); cb.type = 'checkbox'; cb.checked = s.ok; lb.append(cb, document.createTextNode(' Está bien'));
-    const sel = el('select', 'seg-sel'); sel.append(new Option('¿Cuál es el correcto?', ''));
-    Object.keys(SEG_NOM).filter(k => k !== x.segmento_actual).forEach(k => sel.append(new Option(SEG_NOM[k], k))); sel.value = s.sc; sel.hidden = s.ok;
-    cb.addEventListener('change', () => { s.ok = cb.checked; sel.hidden = s.ok; fila.classList.toggle('mal', !s.ok); sel.classList.remove('falta'); resumen(); });
-    sel.addEventListener('change', () => { s.sc = sel.value; sel.classList.remove('falta'); });
-    fila.classList.toggle('mal', !s.ok); fila.append(cab, lb, sel); lista.append(fila);
-    fila._sel = sel; fila._s = s;
-  }
+  caja.append(el('p', 'hint', 'Cada cliente tiene marcado su segmento actual. Si está bien, no toques nada; si no, tocá el segmento correcto. Al final guardá la revisión.'));
+  const L = segTarjetas(filas, { inicial: x => (x.revisado && !x.correcto && x.segmento_correcto) ? x.segmento_correcto : x.segmento_actual, alCambiar: () => resumen() });
+  const info = el('p', 'sg-resumen'), btn = el('button', 'btn sg-enviar', 'Guardar revisión'); btn.type = 'button';
+  const resumen = () => { const n = L.cambios().length; info.textContent = n ? `${filas.length} clientes · ${n} a cambiar de segmento` : `${filas.length} clientes · todos bien asignados`; info.classList.toggle('hay', n > 0); };
   btn.addEventListener('click', async () => {
-    const faltan = [...lista.children].filter(f => !f._s.ok && !f._s.sc);
-    faltan.forEach(f => f._sel.classList.add('falta'));
-    if (faltan.length) { info.textContent = `Falta indicar el segmento correcto en ${faltan.length} cliente(s).`; faltan[0].scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
     btn.disabled = true;
-    const items = filas.map(x => { const s = estado.get(x.id_cliente); return { id_cliente: x.id_cliente, correcto: s.ok, segmento_correcto: s.ok ? null : s.sc }; });
+    const cam = new Map(L.cambios().map(c => [c.id_cliente, c.segmento_nuevo]));
+    const items = filas.map(x => ({ id_cliente: x.id_cliente, correcto: !cam.has(x.id_cliente), segmento_correcto: cam.get(x.id_cliente) || null }));
     const g = await sb.rpc('segmento_revision_guardar', { p_fecha: fecha, p_items: items, p_vendedor: miId });
     btn.disabled = false;
     if (g.error) { info.textContent = msgErr(g.error); return; }
     const mal = items.filter(i => !i.correcto).length;
     info.textContent = `✅ Revisión guardada. ${mal ? mal + ' cliente(s) a cambiar: se avisa a Administración y a Comercial.' : 'Todo está bien asignado.'} Podés modificarla y volver a guardar.`;
   });
-  resumen(); caja.append(info, btn);
+  resumen(); const pie = el('div', 'sg-pie'); pie.append(info, btn); caja.append(L.nodo, pie);
 }

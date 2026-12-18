@@ -99,3 +99,45 @@ end $$;
 
 revoke execute on function segmento_revision(date), segmento_revision_guardar(date, jsonb, integer), segmento_mails_pendientes(text), segmento_mail_marcar(text, integer, date) from public;
 grant execute on function segmento_revision(date), segmento_revision_guardar(date, jsonb, integer), segmento_mails_pendientes(text), segmento_mail_marcar(text, integer, date) to anon, authenticated;
+
+-- ===== Apartado "Segmentos" en Vendedores: cada vendedor ve todos sus clientes y pide cambiar el segmento cuando quiere =====
+-- Usa la misma tabla y el mismo mail (Administración y Comercial) que la revisión semanal de la matinal: ciclo = lunes de la semana actual.
+create or replace function segmento_mis_clientes(p_vendedor integer default null) returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare mi integer; v integer;
+begin
+  if auth.uid() is null then raise exception 'Ingresá con tu usuario'; end if;
+  select id_vendedor into mi from perfiles where id = auth.uid();
+  v := case when es_jefe() then p_vendedor else mi end;
+  if v is null and not es_jefe() then raise exception 'Tu usuario no tiene un vendedor asignado'; end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('id_vendedor', x.id_vendedor, 'vendedor', coalesce(vc.nombre_mostrar, 'Vendedor ' || x.id_vendedor),
+      'id_cliente', cl.n, 'razon', coalesce(nullif(cl.fantasia, ''), cl.razon), 'segmento_actual', _seg_de(cl.n),
+      'pendiente', (select sr.segmento_correcto from segmento_revisiones sr where sr.id_cliente = cl.n and not sr.correcto and sr.creado > now() - interval '45 days' order by sr.creado desc limit 1)) order by vc.orden, coalesce(nullif(cl.fantasia, ''), cl.razon))
+    from (select distinct on (rc.id_cliente) r.id_vendedor, rc.id_cliente
+          from rutas r join ruta_clientes rc on (rc.id_sucursal, rc.id_fuerza, rc.id_modo, rc.id_ruta) = (r.id_sucursal, r.id_fuerza, r.id_modo, r.id_ruta)
+          where not coalesce(r.anulada, false) and r.id_vendedor is not null and (v is null or r.id_vendedor = v)
+          order by rc.id_cliente, r.id_vendedor) x
+    join clientes cl on cl.n = x.id_cliente left join vendedores_config vc on vc.id = x.id_vendedor), '[]'::jsonb);
+end $$;
+
+-- p_items: [{id_cliente, segmento_nuevo}]. Solo se aceptan clientes del vendedor (el jefe puede indicar p_vendedor).
+create or replace function segmento_cambiar(p_items jsonb, p_vendedor integer default null) returns integer language plpgsql security definer set search_path = public as $$
+declare mi integer; v integer; cic date := date_trunc('week', current_date)::date; n integer := 0; x record; act text;
+begin
+  if auth.uid() is null then raise exception 'Ingresá con tu usuario'; end if;
+  select id_vendedor into mi from perfiles where id = auth.uid();
+  v := case when es_jefe() then coalesce(p_vendedor, mi) else mi end;
+  if v is null then raise exception 'Tu usuario no tiene un vendedor asignado'; end if;
+  for x in select (i->>'id_cliente')::integer id, i->>'segmento_nuevo' nuevo from jsonb_array_elements(p_items) i loop
+    if x.nuevo not in ('Kiosco', 'Almacén', 'Autoservicio') then continue; end if;
+    if not exists (select 1 from rutas r join ruta_clientes rc on (rc.id_sucursal, rc.id_fuerza, rc.id_modo, rc.id_ruta) = (r.id_sucursal, r.id_fuerza, r.id_modo, r.id_ruta)
+                   where rc.id_cliente = x.id and r.id_vendedor = v and not coalesce(r.anulada, false)) then continue; end if;
+    act := _seg_de(x.id);
+    if act = x.nuevo then continue; end if;
+    insert into segmento_revisiones (id_cliente, ciclo, id_vendedor, segmento_actual, correcto, segmento_correcto) values (x.id, cic, v, act, false, x.nuevo)
+    on conflict (id_cliente, ciclo) do update set correcto = false, segmento_actual = excluded.segmento_actual, segmento_correcto = excluded.segmento_correcto, mail_enviado = false, creado = now();
+    n := n + 1;
+  end loop;
+  return n;
+end $$;
+revoke execute on function segmento_mis_clientes(integer), segmento_cambiar(jsonb, integer) from public, anon;
+grant execute on function segmento_mis_clientes(integer), segmento_cambiar(jsonb, integer) to authenticated;

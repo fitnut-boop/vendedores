@@ -470,12 +470,24 @@ async function pdvRepositorio() {
   if (q.error) { est.textContent = /does not exist|schema cache/i.test(q.error.message) ? 'Todavía no está creado el repositorio. Avisá al administrador.' : msgErr(q.error); return; }
   const filas = q.data || [];
   est.textContent = filas.length ? `${filas.length} ${filas.length === 1 ? 'archivo' : 'archivos'} en el mes.` : 'No hay fotos cargadas en este mes.';
-  for (const m of filas) {
-    const src = sb.storage.from('pdv-fotos').getPublicUrl(m.ruta).data.publicUrl, w = el('figure', 'pdv-mosaico');
-    if (m.tipo === 'video') { const v = el('video', 'pdv-th'); v.src = src; v.controls = true; v.preload = 'metadata'; v.setAttribute('playsinline', ''); w.append(v); }
-    else { const im = el('img', 'pdv-th'); im.src = src; im.alt = 'Foto'; im.loading = 'lazy'; im.addEventListener('click', () => pdvVerFoto(src)); w.append(im); }
-    w.append(el('figcaption', null, `${new Date(m.fecha).toLocaleDateString('es-AR')} · ${m.cliente || 'N° ' + m.n}${m.categoria ? ' · ' + m.categoria : ''}${m.cargo ? ' · Cargó: ' + m.cargo : ''}`));
-    lista.append(w);
+  // Agrupado por día (el más nuevo primero): cada foto es una tarjeta con la imagen arriba y los datos abajo
+  const dia = m => String(m.fecha).slice(0, 10), grupos = new Map();
+  for (const m of [...filas].sort((x, y) => String(y.fecha).localeCompare(String(x.fecha)))) { if (!grupos.has(dia(m))) grupos.set(dia(m), []); grupos.get(dia(m)).push(m); }
+  for (const [d, ms] of grupos) {
+    const f = new Date(d + 'T12:00:00'), tit = f.toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' });
+    const cab = el('h4', 'pdv-repo-dia', tit.charAt(0).toUpperCase() + tit.slice(1)); cab.append(el('small', null, `${ms.length} ${ms.length === 1 ? 'archivo' : 'archivos'}`));
+    const grid = el('div', 'pdv-repo-grid'); lista.append(cab, grid);
+    for (const m of ms) {
+      const src = sb.storage.from('pdv-fotos').getPublicUrl(m.ruta).data.publicUrl, card = el('figure', 'pdv-card'), marco = el('div', 'pdv-card-img');
+      if (m.tipo === 'video') { const v = el('video', 'pdv-th'); v.src = src; v.controls = true; v.preload = 'metadata'; v.setAttribute('playsinline', ''); marco.append(v, el('span', 'pdv-card-tag', '🎥 Video')); }
+      else { const im = el('img', 'pdv-th'); im.src = src; im.alt = 'Foto de ' + (m.cliente || 'punto de venta'); im.loading = 'lazy'; im.addEventListener('click', () => pdvVerFoto(src)); marco.append(im); }
+      const info = el('figcaption', 'pdv-card-info');
+      info.append(el('b', null, m.cliente || 'N° ' + m.n));
+      const fila = el('div', 'pdv-card-meta');
+      if (m.categoria) fila.append(el('span', 'pdv-chip', m.categoria));
+      if (m.cargo) fila.append(el('span', 'pdv-card-quien', '👤 ' + m.cargo));
+      info.append(fila); card.append(marco, info); grid.append(card);
+    }
   }
 }
 

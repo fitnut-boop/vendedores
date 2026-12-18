@@ -1732,3 +1732,45 @@ body.bloqueo #login{background:var(--bg)}
 .stk-vtos li{padding:.15rem 0}
 .stk-vtos li.naranja{color:#b45309;font-weight:600}
 .stk-vtos li.rojo{color:#b91c1c;font-weight:700}
+
+/* Repositorio de fotos: tarjetas agrupadas por día */
+.pdv-repo-dia{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:18px 0 8px;font-size:15px;color:var(--navy)}
+.pdv-repo-dia small{color:var(--muted);font-weight:600}
+.pdv-repo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
+.pdv-card{margin:0;background:#fff;border:1px solid #e1e7f3;border-radius:16px;overflow:hidden;box-shadow:0 2px 8px rgba(10,26,63,.07);display:flex;flex-direction:column;transition:transform .15s,box-shadow .15s}
+.pdv-card:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(10,26,63,.14)}
+.pdv-card-img{position:relative;aspect-ratio:4/3;background:#0f172a}
+.pdv-card-img .pdv-th{width:100%;height:100%;object-fit:cover;border-radius:0;cursor:zoom-in}
+.pdv-card-tag{position:absolute;top:8px;left:8px;background:rgba(15,23,42,.75);color:#fff;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:700}
+.pdv-card-info{padding:10px 12px 12px;display:flex;flex-direction:column;gap:6px}
+.pdv-card-info b{font-size:14px;line-height:1.25;color:var(--navy);overflow-wrap:anywhere}
+.pdv-card-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;font-size:12.5px;color:var(--muted)}
+.pdv-chip{background:#e8eef9;color:#14306f;border-radius:999px;padding:2px 10px;font-weight:700;font-size:12px}
+@media (max-width:480px){.pdv-repo-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.pdv-card-info{padding:8px 9px 10px}.pdv-card-info b{font-size:13px}}
+
+/* Segmentos de clientes (matinal y apartado de Vendedores) */
+.sg-barra{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:12px 0}
+.sg-buscar{flex:1 1 220px;min-width:0;padding:11px 14px;border:1px solid var(--line);border-radius:12px;font-size:15px;background:#fff}
+.sg-vend{padding:10px 12px;border:1px solid var(--line);border-radius:12px;font-size:14px;background:#fff}
+.sg-solo{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--muted);font-weight:600}
+.sg-solo input{width:18px;height:18px}
+.sg-lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:12px;margin:10px 0}
+.sg-card{background:#fff;border:1.5px solid #dbe3f3;border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;gap:10px;box-shadow:0 1px 4px rgba(10,26,63,.06);transition:border-color .15s,background .15s}
+.sg-card[hidden]{display:none}
+.sg-card.cambia{border-color:#f59e0b;background:#fffbeb}
+.sg-cab{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.sg-nom{display:flex;flex-direction:column;gap:1px;min-width:0}
+.sg-nom b{font-size:15px;line-height:1.25;color:var(--navy);overflow-wrap:anywhere}
+.sg-nom small{color:var(--muted);font-size:12.5px}
+.sg-hoy{flex:none;background:#eef2fb;color:#14306f;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;white-space:nowrap}
+.sg-opc{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.sg-op{border:1.5px solid #c9d3ea;background:#fff;color:#33415f;border-radius:12px;padding:9px 4px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;min-height:44px;line-height:1.2}
+.sg-op.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.sg-card.cambia .sg-op.on{background:#d97706;border-color:#d97706}
+.sg-nota{margin:0;font-size:13px;font-weight:600;color:#92400e}
+.sg-nota[hidden]{display:none}
+.sg-pie{position:sticky;bottom:0;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;margin:14px -4px 0;background:rgba(255,255,255,.96);backdrop-filter:blur(4px);border-top:1px solid var(--line);border-radius:14px 14px 0 0;z-index:5}
+.sg-resumen{margin:0;font-weight:700;color:var(--muted)}
+.sg-resumen.hay{color:#b45309}
+.sg-enviar{min-height:46px;padding:0 22px}
+@media (max-width:480px){.sg-lista{grid-template-columns:1fr}.sg-pie .sg-enviar{width:100%}.sg-op{font-size:12.5px}}

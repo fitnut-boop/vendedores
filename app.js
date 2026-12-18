@@ -560,10 +560,12 @@ const fFecha = iso => iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) : '';
 const sumarDiasIso = (iso, d) => { const x = new Date(iso + 'T12:00:00'); x.setDate(x.getDate() + d); return x.toISOString().slice(0, 10); };
 // Qué se le pidió al proveedor (solo Nestlé por ahora): se muestra debajo del estado del stock
 function infoPedido(it, sinStock) {
-  const p = pedidoMap[it.c];   // solo están los artículos de Nestlé (los que figuran en el punto de pedido)
-  if (!p) return '';
+  const p0 = pedidoMap[it.c];   // solo están los artículos de Nestlé (los que figuran en el punto de pedido)
+  if (!p0) return '';
+  const d = new Date(), hoy = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  // Pedidos cargados = solo los del mes corriente: un pedido con fecha de otro mes no cuenta (ni su cantidad ni su fecha)
+  const p = p0.ultimo && String(p0.ultimo).slice(0, 7) === hoy.slice(0, 7) ? p0 : { ...p0, bultos: 0, ultimo: '' };
   const llega = p.ultimo && p.dias ? sumarDiasIso(p.ultimo, p.dias) : '';
-  const hoy = new Date().toISOString().slice(0, 10);
   const aprox = llega ? (llega >= hoy ? ` · llega aprox. el ${fFecha(llega)}` : ' · ya debería haber llegado, consultá') : '';
   if (sinStock) {
     if (p.fact > 0) return `Pedido y facturado (${bul(p.fact)}): ingresa en hasta 1 semana`;

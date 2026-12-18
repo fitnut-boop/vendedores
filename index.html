@@ -1,18 +1,18 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="es">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0a1a3f">
 <title>App Vendedores</title>
-<link rel="stylesheet" href="styles.css?v=202612189001">
+<link rel="stylesheet" href="styles.css?v=202612189002">
 </head>
 <body>
 <header class="top">
   <div class="marca"><b>FITNUT</b><small>Excelencia comercial</small></div>
   <div class="centro">
     <small>Distribuidor oficial</small>
-    <strong>NESTLÉ</strong>
+    <strong>NESTLÃ‰</strong>
     <em id="datosAl">Dashboard comercial</em>
   </div>
   <div class="usuario">
@@ -59,7 +59,7 @@
 
 <div id="login" hidden>
   <form id="loginForm" class="card">
-    <button type="button" id="lCerrar" class="cerrar" aria-label="Cerrar">×</button>
+    <button type="button" id="lCerrar" class="cerrar" aria-label="Cerrar">Ã—</button>
     <h2 id="lTitulo">Ingresar</h2>
     <p id="lAviso" class="hint" hidden></p>
     <div id="lNombreBox" hidden>
@@ -68,19 +68,19 @@
     </div>
     <label for="lEmail">Usuario o email</label>
     <input id="lEmail" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required>
-    <label for="lPass" style="margin-top:10px">Contraseña</label>
+    <label for="lPass" style="margin-top:10px">ContraseÃ±a</label>
     <input id="lPass" type="password" autocomplete="current-password" required>
-    <small id="lAyuda" hidden>Mínimo 8 caracteres.</small>
+    <small id="lAyuda" hidden>MÃ­nimo 8 caracteres.</small>
     <button class="btn" id="lBtn" type="submit" style="width:100%;margin-top:14px">Entrar</button>
     <p id="lMsg" class="msg" role="alert"></p>
-    <button type="button" id="lToggle" class="link">¿Sos vendedor y todavía no tenés cuenta? Crear cuenta</button>
-    <button type="button" id="lOlvide" class="link">Olvidé mi contraseña</button>
+    <button type="button" id="lToggle" class="link">Â¿Sos vendedor y todavÃ­a no tenÃ©s cuenta? Crear cuenta</button>
+    <button type="button" id="lOlvide" class="link">OlvidÃ© mi contraseÃ±a</button>
   </form>
 
   <form id="recForm" class="card" hidden>
-    <button type="button" id="rcCerrar" class="cerrar" aria-label="Cerrar">×</button>
-    <h2>Recuperar contraseña</h2>
-    <p class="hint">Escribí tu usuario (o tu mail). Te mandamos un link al mail que cargaste en "Mi cuenta".</p>
+    <button type="button" id="rcCerrar" class="cerrar" aria-label="Cerrar">Ã—</button>
+    <h2>Recuperar contraseÃ±a</h2>
+    <p class="hint">EscribÃ­ tu usuario (o tu mail). Te mandamos un link al mail que cargaste en "Mi cuenta".</p>
     <label for="rcUsuario">Usuario o email</label>
     <input id="rcUsuario" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required>
     <button class="btn" type="submit" style="width:100%;margin-top:14px">Enviarme el link</button>
@@ -89,78 +89,78 @@
   </form>
 
   <form id="nuevaForm" class="card" hidden>
-    <button type="button" id="nvCerrar" class="cerrar" aria-label="Cerrar">×</button>
-    <h2>Elegí tu contraseña nueva</h2>
-    <label for="nvPass">Contraseña nueva</label>
+    <button type="button" id="nvCerrar" class="cerrar" aria-label="Cerrar">Ã—</button>
+    <h2>ElegÃ­ tu contraseÃ±a nueva</h2>
+    <label for="nvPass">ContraseÃ±a nueva</label>
     <input id="nvPass" type="password" autocomplete="new-password" minlength="8" required>
     <label for="nvPass2" style="margin-top:10px">Repetila</label>
     <input id="nvPass2" type="password" autocomplete="new-password" minlength="8" required>
-    <small>Mínimo 8 caracteres.</small>
-    <button class="btn" type="submit" style="width:100%;margin-top:14px">Guardar contraseña</button>
+    <small>MÃ­nimo 8 caracteres.</small>
+    <button class="btn" type="submit" style="width:100%;margin-top:14px">Guardar contraseÃ±a</button>
     <p id="nvMsg" class="msg" role="alert"></p>
   </form>
 
   <div id="pendiente" class="card" hidden>
-    <button type="button" id="pCerrar" class="cerrar" aria-label="Cerrar">×</button>
-    <h2>Cuenta pendiente de aprobación</h2>
-    <p class="hint">Tu cuenta ya fue creada. El administrador tiene que aprobarla antes de que puedas ver el detalle. Mientras tanto podés usar el resumen y el cotizador. Cuando te aprueben, tocá "Revisar".</p>
+    <button type="button" id="pCerrar" class="cerrar" aria-label="Cerrar">Ã—</button>
+    <h2>Cuenta pendiente de aprobaciÃ³n</h2>
+    <p class="hint">Tu cuenta ya fue creada. El administrador tiene que aprobarla antes de que puedas ver el detalle. Mientras tanto podÃ©s usar el resumen y el cotizador. Cuando te aprueben, tocÃ¡ "Revisar".</p>
     <button type="button" id="pRevisar" class="btn" style="width:100%">Revisar</button>
     <button type="button" id="pSalir" class="link">Salir</button>
   </div>
 </div>
 
-<!-- ===== Resumen comercial (público): se completa en tablero.js ===== -->
+<!-- ===== Resumen comercial (pÃºblico): se completa en tablero.js ===== -->
 <main id="tab-res">
   <section class="mes-pills" id="mesPills" aria-label="Mes"></section>
 
   <section class="kpi-strip" id="kpiMes"></section>
 
   <section class="res-cab">
-    <h2 id="resTitulo">Resumen · Total Fitnut</h2>
+    <h2 id="resTitulo">Resumen Â· Total Fitnut</h2>
     <p id="resFrase" class="frase"></p>
     <div class="subtabs" role="tablist" aria-label="Vista del resumen">
       <button type="button" data-v="res" class="on">Resumen</button>
-      <button type="button" data-v="cat">Categorías</button>
+      <button type="button" data-v="cat">CategorÃ­as</button>
       <button type="button" data-v="bees">Bees</button>
     </div>
   </section>
 
   <div id="vistaRes">
-    <!-- Solo para el supervisor y los jefes: ver el avance con lo facturado, o sumando también los pedidos pendientes de facturar -->
+    <!-- Solo para el supervisor y los jefes: ver el avance con lo facturado, o sumando tambiÃ©n los pedidos pendientes de facturar -->
     <div id="modoFact" class="modo-fact" hidden>
-      <div class="seg" role="group" aria-label="Qué pedidos se cuentan">
+      <div class="seg" role="group" aria-label="QuÃ© pedidos se cuentan">
         <button type="button" class="on" data-m="fact">Facturado</button>
         <button type="button" data-m="pend">Facturado + pendiente de facturar</button>
       </div>
       <small id="modoNota"></small>
     </div>
-    <label class="cmp-mes"><input type="checkbox" id="cmpMes"> Comparar con el mes anterior <small>(hasta el mismo día)</small></label>
+    <label class="cmp-mes"><input type="checkbox" id="cmpMes"> Comparar con el mes anterior <small>(hasta el mismo dÃ­a)</small></label>
     <section class="kcards" id="kCards"></section>
     <p id="resEstado" class="hint"></p>
     <div class="paneles">
       <section class="panel">
         <div class="panel-cab">
-          <div><h3>Proyección vs objetivo (kg)</h3><small>Proyectado al cierre ÷ objetivo · la línea marca el 100%</small></div>
+          <div><h3>ProyecciÃ³n vs objetivo (kg)</h3><small>Proyectado al cierre Ã· objetivo Â· la lÃ­nea marca el 100%</small></div>
           <div class="seg" role="group" aria-label="Proveedor">
             <button type="button" data-k="total" class="on">Total</button>
-            <button type="button" data-k="nestle">Nestlé</button>
+            <button type="button" data-k="nestle">NestlÃ©</button>
             <button type="button" data-k="otros">Purina + Hileret</button>
           </div>
         </div>
         <div id="barrasKg" class="tbarras"></div>
       </section>
       <section class="panel">
-        <div class="panel-cab"><div><h3>Clientes con compra (CCC)</h3><small id="notaCcc">Real ÷ objetivo · la línea marca el 100%</small></div></div>
+        <div class="panel-cab"><div><h3>Clientes con compra (CCC)</h3><small id="notaCcc">Real Ã· objetivo Â· la lÃ­nea marca el 100%</small></div></div>
         <div id="barrasCcc" class="tbarras"></div>
       </section>
     </div>
-    <p class="leyenda"><i class="d ok"></i> En ritmo ≥ 100% <i class="d med"></i> Cerca ≥ 85% <i class="d bajo"></i> Atrasado</p>
+    <p class="leyenda"><i class="d ok"></i> En ritmo â‰¥ 100% <i class="d med"></i> Cerca â‰¥ 85% <i class="d bajo"></i> Atrasado</p>
   </div>
 
   <div id="vistaCat" hidden>
     <div class="cat-cab">
-      <h3 class="cat-tit">Proyección por categoría · <span id="catMes"></span></h3>
-      <div class="seg" role="group" aria-label="Qué medir"><button type="button" data-cm="kg" class="on">Kilos</button><button type="button" data-cm="ccc">Clientes con compra</button></div>
+      <h3 class="cat-tit">ProyecciÃ³n por categorÃ­a Â· <span id="catMes"></span></h3>
+      <div class="seg" role="group" aria-label="QuÃ© medir"><button type="button" data-cm="kg" class="on">Kilos</button><button type="button" data-cm="ccc">Clientes con compra</button></div>
     </div>
     <p id="catEstado" class="hint"></p>
     <section class="kcards" id="catCards"></section>
@@ -170,20 +170,20 @@
   </div>
 
   <div id="vistaBees" hidden></div>
-  <!-- Solo supervisor/jefes (Reconocimientos) y Brenda + supervisor/jefes (su métrica): al final del Resumen -->
+  <!-- Solo supervisor/jefes (Reconocimientos) y Brenda + supervisor/jefes (su mÃ©trica): al final del Resumen -->
   <section class="res-extra" id="resExtra">
     <details class="res-det" id="detRec" hidden>
-      <summary>🏆 Reconocimientos</summary>
+      <summary>ðŸ† Reconocimientos</summary>
       <div class="mes">
-        <button type="button" id="recAnt" aria-label="Mes anterior">‹</button>
+        <button type="button" id="recAnt" aria-label="Mes anterior">â€¹</button>
         <b id="recMes"></b>
-        <button type="button" id="recSig" aria-label="Mes siguiente">›</button>
+        <button type="button" id="recSig" aria-label="Mes siguiente">â€º</button>
       </div>
       <p id="recEstado" class="hint"></p>
       <div id="recLista"></div>
     </details>
     <details class="res-det" id="detBre" hidden>
-      <summary>📊 Métrica de Brenda</summary>
+      <summary>ðŸ“Š MÃ©trica de Brenda</summary>
       <p id="breEstado" class="hint"></p>
       <div id="breCont"></div>
     </details>
@@ -200,8 +200,8 @@
     <div class="f cli">
       <label for="cliente">Cliente</label>
       <div class="wrap">
-        <input id="cliente" value="General" autocomplete="off" inputmode="search" placeholder="Nombre o número de cliente">
-        <button id="cliClear" type="button" hidden aria-label="Quitar cliente">×</button>
+        <input id="cliente" value="General" autocomplete="off" inputmode="search" placeholder="Nombre o nÃºmero de cliente">
+        <button id="cliClear" type="button" hidden aria-label="Quitar cliente">Ã—</button>
       </div>
       <small id="cliInfo"></small>
     </div>
@@ -210,13 +210,13 @@
       <select id="segmento">
         <option value="g">General</option>
         <option value="m">Mayorista / Distribuidora</option>
-        <option value="f" disabled>Farmacia (próximamente)</option>
+        <option value="f" disabled>Farmacia (prÃ³ximamente)</option>
       </select>
     </div>
     <div class="f">
       <label for="accTipo">Acciones comerciales</label>
       <select id="accTipo">
-        <option value="auto">Según el segmento</option>
+        <option value="auto">SegÃºn el segmento</option>
         <option value="AASS">Autoservicios</option>
       </select>
     </div>
@@ -225,7 +225,7 @@
   <section class="card cot-prod">
     <h3 class="cot-h cot-h-prod">Productos</h3>
     <div class="head row-grid">
-      <span>Código</span><span>Descripción</span><span>Bultos</span><span>Unidades</span>
+      <span>CÃ³digo</span><span>DescripciÃ³n</span><span>Bultos</span><span>Unidades</span>
       <span>Precio lista (bulto)</span><span>Bonif. %</span><span>Precio c/IVA</span><span></span>
     </div>
     <div id="rows"></div>
@@ -234,7 +234,7 @@
 
   <section class="card tot">
     <div><span>Subtotal</span><b id="tSub">$ 0,00</b></div>
-    <div><span>Bonificación</span><b id="tBon">$ 0,00</b></div>
+    <div><span>BonificaciÃ³n</span><b id="tBon">$ 0,00</b></div>
     <div><span>Neto</span><b id="tNeto">$ 0,00</b></div>
     <div><span>IVA 21%</span><b id="tIva">$ 0,00</b></div>
     <div class="grand"><span>Total con IVA</span><b id="tTot">$ 0,00</b></div>
@@ -244,7 +244,7 @@
     <button id="btnWa" type="button" class="btn">Enviar por WhatsApp</button>
     <button id="btnCopy" type="button" class="btn ghost">Copiar</button>
     <button id="btnPrint" type="button" class="btn ghost">Descargar PDF</button>
-    <button id="btnNew" type="button" class="btn ghost danger">Nueva cotización</button>
+    <button id="btnNew" type="button" class="btn ghost danger">Nueva cotizaciÃ³n</button>
   </div>
 
   <!-- Barra fija con el total, solo en celular -->
@@ -259,66 +259,66 @@
   <div class="vgrid">
     <section class="card" id="vMenu">
       <h2>Detalle de los vendedores</h2>
-      <p class="hint">El resumen de avance está en la solapa <b>Resumen</b>. Acá está el detalle por cliente.</p>
+      <p class="hint">El resumen de avance estÃ¡ en la solapa <b>Resumen</b>. AcÃ¡ estÃ¡ el detalle por cliente.</p>
       <div class="menu">
-        <button type="button" class="item t-azul" data-sub="rut"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="2.2"/><circle cx="18" cy="5" r="2.2"/><path d="M8.2 19H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h6.8"/></svg></span><b>Rutas de los vendedores</b><small>Grilla de días y semanas con la cobertura de cada ruta</small><span class="go" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span></button>
-        <button type="button" class="item t-celeste" data-sub="esc"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-5.6 7-11a7 7 0 0 0-14 0c0 5.4 7 11 7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg></span><b>¿Es cliente?</b><small>Con tu ubicación: clientes cerca, quién los atiende y potenciales sin alta</small><span class="go" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span></button>
-        <button type="button" class="item t-violeta" data-sub="pdv" id="menuPdv" hidden><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l1.5-5h15L21 9"/><path d="M4 9v11h16V9"/><path d="M9 20v-6h6v6"/></svg></span><b>Gestor de puntos de venta</b><small>Categoría, POP, precios de la competencia y góndola de cada punto de venta</small><span class="go" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span></button>
-        <button type="button" class="item t-ambar" data-sub="stk" id="menuStk" hidden><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8 12 3 3 8l9 5 9-5Z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg></span><b>Stock</b><small>Buscá un producto: stock disponible y vencimientos y excesos al día</small><span class="go" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span></button>
-        <button type="button" class="item t-verde" data-sub="ped"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1Z"/><path d="M8 6H6a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1h-2"/><path d="M9 12h6M9 16h4"/></svg></span><b>Pedidos cargados</b><small>Los pedidos de cada día, con origen, hora y kilos</small><span class="go" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span></button>
+        <button type="button" class="item t-azul" data-sub="rut"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="2.2"/><circle cx="18" cy="5" r="2.2"/><path d="M8.2 19H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h6.8"/></svg></span><b>Rutas de los vendedores</b><small>Grilla de dÃ­as y semanas con la cobertura de cada ruta</small><span class="go" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span></button>
+        <button type="button" class="item t-celeste" data-sub="esc"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-5.6 7-11a7 7 0 0 0-14 0c0 5.4 7 11 7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg></span><b>Â¿Es cliente?</b><small>Con tu ubicaciÃ³n: clientes cerca, quiÃ©n los atiende y potenciales sin alta</small><span class="go" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span></button>
+        <button type="button" class="item t-violeta" data-sub="pdv" id="menuPdv" hidden><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l1.5-5h15L21 9"/><path d="M4 9v11h16V9"/><path d="M9 20v-6h6v6"/></svg></span><b>Gestor de puntos de venta</b><small>CategorÃ­a, POP, precios de la competencia y gÃ³ndola de cada punto de venta</small><span class="go" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span></button>
+        <button type="button" class="item t-ambar" data-sub="stk" id="menuStk" hidden><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8 12 3 3 8l9 5 9-5Z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg></span><b>Stock</b><small>BuscÃ¡ un producto: stock disponible y vencimientos y excesos al dÃ­a</small><span class="go" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span></button>
+        <button type="button" class="item t-verde" data-sub="ped"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1Z"/><path d="M8 6H6a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1h-2"/><path d="M9 12h6M9 16h4"/></svg></span><b>Pedidos cargados</b><small>Los pedidos de cada dÃ­a, con origen, hora y kilos</small><span class="go" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span></button>
         <button type="button" class="item t-rojo" data-sub="cc"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18"/><path d="M7 15h4"/></svg></span><b>Cuentas corrientes</b><small>Deuda de los clientes de cada vendedor</small><span class="go" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span></button>
-        <button type="button" class="item t-verde" data-sub="lp"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.2"/></svg></span><b>Lista de precios, catálogo y acciones</b><small>Lista General o Distribuidora (PDF/Excel), catálogo, acciones y combos</small><span class="go" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span></button>
+        <button type="button" class="item t-verde" data-sub="lp"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.2"/></svg></span><b>Lista de precios, catÃ¡logo y acciones</b><small>Lista General o Distribuidora (PDF/Excel), catÃ¡logo, acciones y combos</small><span class="go" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span></button>
         <button type="button" class="item t-azul" data-sub="links"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></span><b>Formularios y links</b><small>Pedidos fuera de ruta y cambios</small><span class="go" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span></button>
-        <a class="item t-celeste" href="https://ruteando.advantageconsultora.com/vendedores.html" target="_blank" rel="noopener noreferrer"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 7h12l-1 13H7L6 7Z"/><path d="M9 7V6a3 3 0 0 1 6 0v1"/></svg></span><b>Pedidos entregados y horarios</b><small>Consultá tus pedidos entregados y cargá los horarios de entrega de tus clientes. Se abre Ruteando en otra pestaña</small><span class="go" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M9 7h8v8"/></svg></span></a>
+        <a class="item t-celeste" href="https://ruteando.advantageconsultora.com/vendedores.html" target="_blank" rel="noopener noreferrer"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 7h12l-1 13H7L6 7Z"/><path d="M9 7V6a3 3 0 0 1 6 0v1"/></svg></span><b>Pedidos entregados y horarios</b><small>ConsultÃ¡ tus pedidos entregados y cargÃ¡ los horarios de entrega de tus clientes. Se abre Ruteando en otra pestaÃ±a</small><span class="go" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M9 7h8v8"/></svg></span></a>
       </div>
     </section>
 
     <section class="card sub" id="sub-lp" hidden>
-      <button type="button" class="link volver">‹ Volver</button>
-      <h2>Lista de precios y catálogo</h2>
-      <p class="hint">Lista simple de venta con los precios vigentes. Por defecto se descarga la <b>General</b>; si la necesitás, elegí la <b>Distribuidora</b>.</p>
+      <button type="button" class="link volver">â€¹ Volver</button>
+      <h2>Lista de precios y catÃ¡logo</h2>
+      <p class="hint">Lista simple de venta con los precios vigentes. Por defecto se descarga la <b>General</b>; si la necesitÃ¡s, elegÃ­ la <b>Distribuidora</b>.</p>
       <div class="seg" id="lpSeg" role="group" aria-label="Lista">
         <button type="button" class="on" data-lp="g">General</button>
         <button type="button" data-lp="m">Distribuidora</button>
       </div>
       <p id="lpInfo" class="hint"></p>
       <div class="obj-acc">
-        <button type="button" class="btn" id="lpPdf">Descargar PDF · General</button>
+        <button type="button" class="btn" id="lpPdf">Descargar PDF Â· General</button>
         <button type="button" class="btn ghost" id="lpXls">Descargar Excel</button>
       </div>
       <p id="lpMsg" class="msg"></p>
 
-      <h3 class="lp-sub">Catálogo de productos</h3>
-      <p class="hint">Catálogo FitNut de noviembre 2026: Nestlé, Purina e Hileret, con los códigos de cada producto (PDF, 24 MB).</p>
-      <a class="btn" id="lpCatalogo" href="descargas/Catalogo_FitNut.pdf" download="Catalogo FitNut Nov 2026.pdf">Descargar catálogo (PDF)</a>
+      <h3 class="lp-sub">CatÃ¡logo de productos</h3>
+      <p class="hint">CatÃ¡logo FitNut de noviembre 2026: NestlÃ©, Purina e Hileret, con los cÃ³digos de cada producto (PDF, 24 MB).</p>
+      <a class="btn" id="lpCatalogo" href="descargas/Catalogo_FitNut.pdf" download="Catalogo FitNut Nov 2026.pdf">Descargar catÃ¡logo (PDF)</a>
 
       <h3 class="lp-sub">Acciones y combos vigentes</h3>
-      <p class="hint">Acciones comerciales y combos de cada proveedor, según el tipo de cliente. En el cotizador, cuando los productos cumplen el mínimo, te <b>sugiere</b> el descuento (no lo aplica solo).</p>
+      <p class="hint">Acciones comerciales y combos de cada proveedor, segÃºn el tipo de cliente. En el cotizador, cuando los productos cumplen el mÃ­nimo, te <b>sugiere</b> el descuento (no lo aplica solo).</p>
       <div class="seg" id="accSeg" role="group" aria-label="Segmento">
         <button type="button" class="on" data-s="GENERAL">General</button>
         <button type="button" data-s="AASS">Autoservicios</button>
         <button type="button" data-s="MAYORISTA">Mayorista</button>
       </div>
       <div class="seg" id="accProv" role="group" aria-label="Proveedor" style="margin-top:8px"></div>
-      <label class="cmp-mes"><input type="checkbox" id="accVencidas"> Ver también las vencidas</label>
+      <label class="cmp-mes"><input type="checkbox" id="accVencidas"> Ver tambiÃ©n las vencidas</label>
       <p id="accInfo" class="hint"></p>
       <div id="accCont" class="acc-cont"></div>
     </section>
 
     <section class="card sub" id="sub-esc" hidden>
-      <button type="button" class="link volver">‹ Volver</button>
-      <h2>¿Es cliente?</h2>
-      <p class="hint">Parate en el local y tocá el botón: te muestra qué clientes hay cerca, quién los atiende y qué comercios potenciales todavía no están dados de alta.</p>
+      <button type="button" class="link volver">â€¹ Volver</button>
+      <h2>Â¿Es cliente?</h2>
+      <p class="hint">Parate en el local y tocÃ¡ el botÃ³n: te muestra quÃ© clientes hay cerca, quiÃ©n los atiende y quÃ© comercios potenciales todavÃ­a no estÃ¡n dados de alta.</p>
       <div class="esc-fila">
-        <select id="escRadio" aria-label="Radio de búsqueda"><option value="100">100 m</option><option value="200" selected>200 m</option><option value="300">300 m</option><option value="500">500 m</option></select>
-        <button type="button" id="escGo" class="btn">📍 Consultar acá</button>
+        <select id="escRadio" aria-label="Radio de bÃºsqueda"><option value="100">100 m</option><option value="200" selected>200 m</option><option value="300">300 m</option><option value="500">500 m</option></select>
+        <button type="button" id="escGo" class="btn">ðŸ“ Consultar acÃ¡</button>
       </div>
       <p id="escMsg" class="msg err" role="status"></p>
       <div id="escOut"></div>
     </section>
 
     <section class="card sub" id="sub-links" hidden>
-      <button type="button" class="link volver">‹ Volver</button>
+      <button type="button" class="link volver">â€¹ Volver</button>
       <h2>Formularios o links relevantes</h2>
       <div class="menu">
         <a class="item t-verde" href="https://docs.google.com/forms/d/e/1FAIpQLScWg1Ldf27C8rwz6_7v4LgPI4vBuzlPhP14vJXmvhEpr6i5CA/viewform" target="_blank" rel="noopener noreferrer"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg></span><b>Pedidos fuera de ruta y cambios</b><small>Formulario para cargar pedidos fuera de ruta y cambios</small><span class="go" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span></a>
@@ -326,12 +326,12 @@
     </section>
 
     <section class="card sub" id="sub-pdv" hidden>
-      <button type="button" class="link volver">‹ Volver</button>
+      <button type="button" class="link volver">â€¹ Volver</button>
       <h2>Gestor de puntos de venta</h2>
       <p id="pdvEstado" class="hint"></p>
       <div id="pdvBuscador">
-        <input id="pdvBus" type="search" placeholder="Buscar por nombre o número" autocomplete="off">
-        <button type="button" id="pdvCerca" class="btn ghost pdv-cerca">📍 Cerca mío</button>
+        <input id="pdvBus" type="search" placeholder="Buscar por nombre o nÃºmero" autocomplete="off">
+        <button type="button" id="pdvCerca" class="btn ghost pdv-cerca">ðŸ“ Cerca mÃ­o</button>
         <div id="pdvRes"></div>
       </div>
       <div id="pdvFicha" hidden></div>
@@ -344,22 +344,22 @@
     </section>
 
     <section class="card sub" id="sub-stk" hidden>
-      <button type="button" class="link volver">‹ Volver</button>
+      <button type="button" class="link volver">â€¹ Volver</button>
       <h2>Stock</h2>
-      <input type="search" id="stkBuscar" class="stk-buscar" placeholder="Buscar producto por código o nombre" autocomplete="off" aria-label="Buscar producto">
+      <input type="search" id="stkBuscar" class="stk-buscar" placeholder="Buscar producto por cÃ³digo o nombre" autocomplete="off" aria-label="Buscar producto">
       <div id="stkResultado"></div>
       <p id="stkEstado" class="hint"></p>
       <div id="stkCuerpo"></div>
     </section>
 
     <section class="card sub" id="sub-ped" hidden>
-      <button type="button" class="link volver">‹ Volver</button>
+      <button type="button" class="link volver">â€¹ Volver</button>
       <h2>Pedidos cargados</h2>
       <div class="ped-filtros">
         <div class="mes ped-dia">
-          <button type="button" id="pedAnt" aria-label="Día anterior">‹</button>
-          <input type="date" id="pedFecha" aria-label="Día">
-          <button type="button" id="pedSig" aria-label="Día siguiente">›</button>
+          <button type="button" id="pedAnt" aria-label="DÃ­a anterior">â€¹</button>
+          <input type="date" id="pedFecha" aria-label="DÃ­a">
+          <button type="button" id="pedSig" aria-label="DÃ­a siguiente">â€º</button>
         </div>
         <button type="button" class="btn sec" id="pedHoy">Hoy</button>
         <select id="pedVend" aria-label="Vendedor" hidden></select>
@@ -370,7 +370,7 @@
     </section>
 
     <section class="card sub" id="sub-cc" hidden>
-      <button type="button" class="link volver">‹ Volver</button>
+      <button type="button" class="link volver">â€¹ Volver</button>
       <h2>Cuentas corrientes</h2>
       <p id="ccEstado" class="hint"></p>
       <div id="ccKpis" class="kcards cc-kpis"></div>
@@ -378,12 +378,12 @@
     </section>
 
     <section class="card sub" id="sub-rut" hidden>
-      <button type="button" class="link volver">‹ Volver</button>
+      <button type="button" class="link volver">â€¹ Volver</button>
       <h2>Rutas de los vendedores</h2>
       <div class="mes">
-        <button type="button" id="rutAnt" aria-label="Mes anterior">‹</button>
+        <button type="button" id="rutAnt" aria-label="Mes anterior">â€¹</button>
         <b id="rutMes"></b>
-        <button type="button" id="rutSig" aria-label="Mes siguiente">›</button>
+        <button type="button" id="rutSig" aria-label="Mes siguiente">â€º</button>
       </div>
       <p id="rutEstado" class="hint"></p>
       <div id="rutLista" class="rutas-grid"></div>
@@ -404,11 +404,11 @@
   <section class="card">
     <h2 class="cot-h cot-h-obj">Objetivos del mes</h2>
     <div class="mes">
-      <button type="button" id="objAnt" aria-label="Mes anterior">‹</button>
+      <button type="button" id="objAnt" aria-label="Mes anterior">â€¹</button>
       <b id="objMes"></b>
-      <button type="button" id="objSig" aria-label="Mes siguiente">›</button>
+      <button type="button" id="objSig" aria-label="Mes siguiente">â€º</button>
     </div>
-    <p class="hint">Cargá los kilos objetivo de cada vendedor. Los clientes con compra se calculan solos (85% de su padrón activo, 70% en Javier y Brenda); si querés fijar otro número, completá la última columna.</p>
+    <p class="hint">CargÃ¡ los kilos objetivo de cada vendedor. Los clientes con compra se calculan solos (85% de su padrÃ³n activo, 70% en Javier y Brenda); si querÃ©s fijar otro nÃºmero, completÃ¡ la Ãºltima columna.</p>
     <div id="objTabla" class="obj-tabla"></div>
     <div class="obj-acc">
       <button type="button" id="objCopiar" class="btn ghost" hidden>Copiar los del mes anterior</button>
@@ -427,12 +427,12 @@
   <section class="card">
     <div class="rs-cab">
       <h2 class="cot-h cot-h-cal">Calendario</h2>
-      <a id="calAbrir" class="ext" href="https://calendar.google.com/" target="_blank" rel="noopener">Abrir en Google Calendar ↗</a>
+      <a id="calAbrir" class="ext" href="https://calendar.google.com/" target="_blank" rel="noopener">Abrir en Google Calendar â†—</a>
     </div>
     <div class="cal-wrap"><iframe id="calFrame" title="Google Calendar" loading="lazy"></iframe></div>
     <details class="ayuda">
-      <summary>¿No ves los eventos?</summary>
-      <p>Este calendario es el de la cuenta de Google conectada (y los feriados de Argentina). Para que lo vea cada usuario tiene que tener permiso: en Google Calendar → Configuración del calendario → <b>Compartir con personas específicas</b> (agregar su email) o <b>Hacer disponible públicamente</b> si querés que lo vean todos. Si lo ves vacío, también revisá que estés con tu cuenta de Google abierta en este navegador.</p>
+      <summary>Â¿No ves los eventos?</summary>
+      <p>Este calendario es el de la cuenta de Google conectada (y los feriados de Argentina). Para que lo vea cada usuario tiene que tener permiso: en Google Calendar â†’ ConfiguraciÃ³n del calendario â†’ <b>Compartir con personas especÃ­ficas</b> (agregar su email) o <b>Hacer disponible pÃºblicamente</b> si querÃ©s que lo vean todos. Si lo ves vacÃ­o, tambiÃ©n revisÃ¡ que estÃ©s con tu cuenta de Google abierta en este navegador.</p>
     </details>
   </section>
 </main>
@@ -440,7 +440,7 @@
 <main id="tab-datos" hidden>
   <section class="card" id="cardComo">
     <h2>Ver la app como un vendedor</h2>
-    <p class="hint">Sirve para ver exactamente lo que ve cada vendedor, sin usar su usuario ni su contraseña. Para volver, tocá "Volver a administración" en la barra de arriba.</p>
+    <p class="hint">Sirve para ver exactamente lo que ve cada vendedor, sin usar su usuario ni su contraseÃ±a. Para volver, tocÃ¡ "Volver a administraciÃ³n" en la barra de arriba.</p>
     <div class="como-fila"><select id="comoSel" aria-label="Vendedor"></select><button type="button" id="comoGo" class="btn">Ver como este vendedor</button></div>
   </section>
 
@@ -452,32 +452,32 @@
 
   <section class="card">
     <h2>Estado de los datos</h2>
-    <p id="status" class="status">Cargando…</p>
+    <p id="status" class="status">Cargandoâ€¦</p>
     <p id="sync" class="status"></p>
   </section>
 
   <section class="card">
     <h2>Carga manual (respaldo)</h2>
-    <p class="hint">Los datos se sincronizan solos desde Chess. Usá esto solo si la sincronización falla: subí los Excel y se guardan en la base de datos para todos los vendedores.</p>
+    <p class="hint">Los datos se sincronizan solos desde Chess. UsÃ¡ esto solo si la sincronizaciÃ³n falla: subÃ­ los Excel y se guardan en la base de datos para todos los vendedores.</p>
 
     <label class="file">
-      <span>1. Padrón de clientes <small>(Padron de clientes.xlsx)</small></span>
+      <span>1. PadrÃ³n de clientes <small>(Padron de clientes.xlsx)</small></span>
       <input type="file" id="fClientes" accept=".xlsx,.xls">
     </label>
 
     <label class="file">
-      <span>2. Artículos <small>(…plantillaArticulosAR.xlsx → unidades por bulto)</small></span>
+      <span>2. ArtÃ­culos <small>(â€¦plantillaArticulosAR.xlsx â†’ unidades por bulto)</small></span>
       <input type="file" id="fArticulos" accept=".xlsx,.xls">
     </label>
 
     <div class="file">
       <span>3. Lista de precios de un proveedor <small>(ej. 2026-10-15 Nestle Carga sistema.xlsx)</small></span>
-      <input type="text" id="provNombre" placeholder="Proveedor (ej. Nestlé)" value="Nestlé">
+      <input type="text" id="provNombre" placeholder="Proveedor (ej. NestlÃ©)" value="NestlÃ©">
       <input type="file" id="fLista" accept=".xlsx,.xls">
     </div>
 
     <label class="file">
-      <span>4. Cuentas corrientes <small>(el Excel más reciente de la carpeta de cobranzas, por_prioridad_dia_….xlsx)</small></span>
+      <span>4. Cuentas corrientes <small>(el Excel mÃ¡s reciente de la carpeta de cobranzas, por_prioridad_dia_â€¦.xlsx)</small></span>
       <input type="file" id="fCuentas" accept=".xlsx,.xls">
     </label>
 
@@ -492,39 +492,39 @@
     <p id="cuAviso" class="hint"></p>
     <label for="cuEmail">Mail asociado</label>
     <input id="cuEmail" type="email" autocomplete="email" required placeholder="tu-mail@gmail.com">
-    <small>Sirve para recuperar tu contraseña y para ver tu Google Calendar en la solapa Calendario.</small>
-    <label for="cuPass" style="margin-top:12px">Contraseña nueva <span id="cuOpc"></span></label>
+    <small>Sirve para recuperar tu contraseÃ±a y para ver tu Google Calendar en la solapa Calendario.</small>
+    <label for="cuPass" style="margin-top:12px">ContraseÃ±a nueva <span id="cuOpc"></span></label>
     <input id="cuPass" type="password" autocomplete="new-password" minlength="8">
-    <label for="cuPass2">Repetí la contraseña</label>
+    <label for="cuPass2">RepetÃ­ la contraseÃ±a</label>
     <input id="cuPass2" type="password" autocomplete="new-password" minlength="8">
-    <small>Mínimo 8 caracteres, con letras y números.</small>
+    <small>MÃ­nimo 8 caracteres, con letras y nÃºmeros.</small>
     <p id="cuMsg" class="msg" role="status"></p>
     <div class="cuenta-acc"><button type="submit" class="btn" id="cuGuardar">Guardar</button><button type="button" class="btn ghost" id="cuCerrar">Cancelar</button><button type="button" class="btn ghost" id="cuSalir" hidden>Salir</button></div>
   </form>
 </div>
-<div id="carpeta" class="carpeta" role="dialog" aria-modal="true" aria-label="Carpeta del día" hidden><div class="carp-panel" id="carpCont"></div></div>
+<div id="carpeta" class="carpeta" role="dialog" aria-modal="true" aria-label="Carpeta del dÃ­a" hidden><div class="carp-panel" id="carpCont"></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=202612189001"></script>
-<script src="app.js?v=202612189001"></script>
-<script src="gestion.js?v=202612189001"></script>
-<script src="tablero.js?v=202612189001"></script>
-<script src="reconocimientos.js?v=202612189001"></script>
-<script src="concursos.js?v=202612189001"></script>
-<script src="lista.js?v=202612189001"></script>
-<script src="cuenta.js?v=202612189001"></script>
-<script src="brenda.js?v=202612189001"></script>
-<script src="categorias.js?v=202612189001"></script>
-<script src="acciones.js?v=202612189001"></script>
-<script src="recuperar.js?v=202612189001"></script>
-<script src="carpeta.js?v=202612189001"></script>
-<script src="escliente.js?v=202612189001"></script>
-<script src="pdv.js?v=202612189001"></script>
-<script src="matinal.js?v=202612189001"></script>
-<script src="pedidos.js?v=202612189001"></script>
-<script src="unoauno.js?v=202612189001"></script>
-<script src="bees.js?v=202612189001"></script>
+<script src="config.js?v=202612189002"></script>
+<script src="app.js?v=202612189002"></script>
+<script src="gestion.js?v=202612189002"></script>
+<script src="tablero.js?v=202612189002"></script>
+<script src="reconocimientos.js?v=202612189002"></script>
+<script src="concursos.js?v=202612189002"></script>
+<script src="lista.js?v=202612189002"></script>
+<script src="cuenta.js?v=202612189002"></script>
+<script src="brenda.js?v=202612189002"></script>
+<script src="categorias.js?v=202612189002"></script>
+<script src="acciones.js?v=202612189002"></script>
+<script src="recuperar.js?v=202612189002"></script>
+<script src="carpeta.js?v=202612189002"></script>
+<script src="escliente.js?v=202612189002"></script>
+<script src="pdv.js?v=202612189002"></script>
+<script src="matinal.js?v=202612189002"></script>
+<script src="pedidos.js?v=202612189002"></script>
+<script src="unoauno.js?v=202612189002"></script>
+<script src="bees.js?v=202612189002"></script>
 </body>
 </html>

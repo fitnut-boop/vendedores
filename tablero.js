@@ -13,7 +13,7 @@ const NOMBRE_MES = m => MESES[m.getMonth()].charAt(0).toUpperCase() + MESES[m.ge
 
 let mesRes = primerDia(new Date());
 let cmpMes = false;           // comparar contra el mes anterior (se tilda y destilda desde el Resumen)
-let modoPend = false;        // false = solo facturado · true = facturado + pendiente de facturar (solo jefes)
+let pendKg = false, pendCcc = false;   // solo jefes: sumar lo pendiente de facturar al volumen (kg) y/o a los clientes con compra, por separado
 let kgSel = 'total';          // 'total' | 'nestle' | 'otros'
 let vistaRes = 'res';         // 'res' | 'bees'
 let feriados = null;          // Set de 'YYYY-MM-DD'
@@ -161,20 +161,21 @@ async function cargarResumen() {
   const caja = $('#modoFact');
   caja.hidden = !esJefe;
   const puede = esJefe && info.estado === 'en curso';
-  document.querySelector('#modoFact button[data-m="pend"]').disabled = !puede;
-  if (modoPend && puede) {
+  $('#pendKg').disabled = $('#pendCcc').disabled = !puede;
+  if ((pendKg || pendCcc) && puede) {
     const rp = await sb.rpc('tablero_pendiente', { desde: iso(info.ini), hasta: iso(info.fin) });
-    if (rp.error) { est.textContent = msgErr(rp.error); modoPend = false; syncModo(); }
+    if (rp.error) { est.textContent = msgErr(rp.error); pendKg = pendCcc = false; syncModo(); }
     else {
       const m = new Map((rp.data || []).map(x => [x.id_vendedor, x])), n = v => Number(v) || 0;
       pend = { kg: 0, nes: 0, otr: 0, cli: 0 };
       filas = filas.map(f => {
         const p = m.get(f.id_vendedor); if (!p) return f;
-        pend.kg += n(p.kg_total); pend.nes += n(p.kg_nestle); pend.otr += n(p.kg_otros); pend.cli += n(p.clientes_nuevos);
-        return { ...f, kg_total: n(f.kg_total) + n(p.kg_total), kg_nestle: n(f.kg_nestle) + n(p.kg_nestle), kg_otros: n(f.kg_otros) + n(p.kg_otros), clientes_con_compra: n(f.clientes_con_compra) + n(p.clientes_nuevos) };
+        const g = pendKg ? 1 : 0, c = pendCcc ? 1 : 0;
+        pend.kg += g * n(p.kg_total); pend.nes += g * n(p.kg_nestle); pend.otr += g * n(p.kg_otros); pend.cli += c * n(p.clientes_nuevos);
+        return { ...f, kg_total: n(f.kg_total) + g * n(p.kg_total), kg_nestle: n(f.kg_nestle) + g * n(p.kg_nestle), kg_otros: n(f.kg_otros) + g * n(p.kg_otros), clientes_con_compra: n(f.clientes_con_compra) + c * n(p.clientes_nuevos) };
       });
     }
-  } else if (modoPend) { modoPend = false; }
+  } else if (pendKg || pendCcc) { pendKg = pendCcc = false; }
   syncModo(pend);
   // Comparativo opcional contra el mes anterior, hasta el mismo día del mes (o el mes completo si el mes elegido ya cerró)
   let prev = null;
@@ -206,15 +207,14 @@ $('#cmpMes').addEventListener('change', e => { cmpMes = e.target.checked; cargar
 
 // Marca el botón activo y explica qué se está viendo
 function syncModo(pend) {
-  document.querySelectorAll('#modoFact button').forEach(b => b.classList.toggle('on', (b.dataset.m === 'pend') === modoPend));
-  const nota = $('#modoNota');
-  if (modoPend && pend) nota.textContent = `Se suman ${kgTxt(pend.kg)} de pedidos pendientes de facturar (Nestlé ${kgTxt(pend.nes)} · Purina + Hileret ${kgTxt(pend.otr)}) y ${nf0.format(pend.cli)} clientes que todavía no compraron facturado. Es una simulación: lo oficial es lo facturado.`;
-  else nota.textContent = 'Solo se cuenta lo facturado, que es lo que suma al cumplimiento de los objetivos. Para ver cómo vas si se factura todo lo pendiente, elegí la otra opción.';
+  $('#pendKg').checked = pendKg; $('#pendCcc').checked = pendCcc;
+  const nota = $('#modoNota'), partes = [];
+  if (pend && pendKg) partes.push(`${kgTxt(pend.kg)} de pedidos pendientes de facturar al volumen (Nestlé ${kgTxt(pend.nes)} · Purina + Hileret ${kgTxt(pend.otr)})`);
+  if (pend && pendCcc) partes.push(`${nf0.format(pend.cli)} clientes que todavía no compraron facturado a los clientes con compra`);
+  if (partes.length) nota.textContent = `Se suman ${partes.join(' y ')}. Es una simulación: lo oficial es lo facturado.`;
+  else nota.textContent = 'Solo se cuenta lo facturado, que es lo que suma al cumplimiento de los objetivos. Tildá lo que quieras simular con lo pendiente de facturar.';
 }
-document.querySelectorAll('#modoFact button').forEach(b => b.addEventListener('click', () => {
-  if (b.disabled) return;
-  modoPend = b.dataset.m === 'pend'; cargarResumen();
-}));
+for (const [id, set] of [['#pendKg', v => { pendKg = v; }], ['#pendCcc', v => { pendCcc = v; }]]) $(id).addEventListener('change', e => { if (e.target.disabled) return; set(e.target.checked); cargarResumen(); });
 
 function renderPills() {
   const cont = $('#mesPills'), hoy = new Date(), anio = mesRes.getFullYear();
@@ -266,7 +266,7 @@ function renderResumen() {
   const frase = $('#resFrase');
   if (!filas.length || tot.kg === 0) frase.textContent = 'Todavía no hay ventas registradas para este mes.';
   else {
-    frase.replaceChildren(document.createTextNode(resDatos.pend ? `Entre lo facturado y lo pendiente de facturar, Fitnut suma ${kgTxt(tot.kg)} en el mes` : `Fitnut lleva vendidos ${kgTxt(tot.kg)} en el mes`));
+    frase.replaceChildren(document.createTextNode((resDatos.pend && pendKg) ? `Entre lo facturado y lo pendiente de facturar, Fitnut suma ${kgTxt(tot.kg)} en el mes` : `Fitnut lleva vendidos ${kgTxt(tot.kg)} en el mes`));
     if (tot.objKg > 0 && T.est) {
       frase.append(` de un objetivo de ${kgTxt(tot.objKg)} (${nf0.format(T.pct)}%): `, el('b', 'f-' + T.est, ETQ[T.est].toLowerCase()), '.');
     } else if (tot.objKg > 0) frase.append(` de un objetivo de ${kgTxt(tot.objKg)} (${nf0.format(T.pct)}%).`);
@@ -351,8 +351,9 @@ document.querySelectorAll('.seg button[data-k]').forEach(b => b.addEventListener
 document.querySelectorAll('.subtabs button[data-v]').forEach(b => b.addEventListener('click', () => {
   vistaRes = b.dataset.v;
   document.querySelectorAll('.subtabs button[data-v]').forEach(x => x.classList.toggle('on', x === b));
-  $('#vistaRes').hidden = vistaRes !== 'res'; $('#vistaBees').hidden = vistaRes !== 'bees'; $('#vistaCat').hidden = vistaRes !== 'cat';
+  $('#vistaRes').hidden = vistaRes !== 'res'; $('#vistaBees').hidden = vistaRes !== 'bees'; $('#vistaCat').hidden = vistaRes !== 'cat'; $('#vistaRech').hidden = vistaRes !== 'rech';
   if (vistaRes === 'bees') renderBees();
+  if (vistaRes === 'rech') cargarRechazos();
   if (vistaRes === 'cat') { $('#catMes').textContent = `${NOMBRE_MES(mesRes)} ${mesRes.getFullYear()}`; cargarCategorias(); }
 }));
 document.addEventListener('tabcambio', e => { if (e.detail === 'res') cargarResumen(); });

@@ -1825,3 +1825,14 @@ body.bloqueo #login{background:var(--bg)}
 .cc-ctl select,.cc-ctl input{padding:8px 10px;border:1px solid var(--line);border-radius:10px;font:inherit;min-width:0;width:100%}
 @media (max-width:640px){.cc-ctl{grid-template-columns:1fr}}
 .mat-cc-ayuda{margin:12px 0}
+.pend-opc{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;font-size:14px}
+.pend-opc label{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.pend-opc input:disabled{cursor:not-allowed}
+.sg-opc{grid-template-columns:repeat(4,1fr)}
+.sg-otro{width:100%;border:1.5px solid #d97706;border-radius:12px;padding:9px 10px;font:inherit;font-size:14px;background:#fff;min-height:44px}
+.sg-otro[hidden]{display:none}
+@media (max-width:480px){.sg-opc{grid-template-columns:repeat(2,1fr)}}
+.subtabs button[hidden]{display:none}
+.rech-vend{margin:8px 0}
+.rech-vend summary{cursor:pointer;padding:8px 2px}
+.rech-res{color:var(--muted);font-weight:400;font-size:13px}

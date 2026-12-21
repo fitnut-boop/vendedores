@@ -6,7 +6,10 @@
    Los cambios le llegan por mail a Administración (Vico) y Comercial, que los hacen en Chess. */
 
 const SEG_OPC = ['Kiosco', 'Almacén', 'Autoservicio'];
-const SEG_ICO = { Kiosco: '🏪', 'Almacén': '🛒', Autoservicio: '🏬' };
+const SEG_ICO = { Kiosco: '🏪', 'Almacén': '🛒', Autoservicio: '🏬', Otros: '➕' };
+// "Otros": hay que decir qué es. Se guarda como "Otros - Pollería", etc.
+const SEG_OTROS = ['Pollería', 'Verdulería', 'Farmacia', 'Cantina', 'Peluquería', 'Panadería', 'Oficina', 'Varios'];
+const segEsOtros = v => /^Otros/.test(v || '');
 
 const SEG_DIAS = { 2: 'Lunes', 3: 'Martes', 4: 'Miércoles', 5: 'Jueves', 6: 'Viernes', 7: 'Sábado' };
 const segDiaDe = x => String(x.dias || '').split(/[,\s]+/).find(d => /^[2-7]$/.test(d)) || 'x';
@@ -27,9 +30,13 @@ function segTarjetas(filas, opts = {}) {
     cab.append(nom, el('span', 'sg-hoy', 'Hoy: ' + x.segmento_actual));
     const grupo = el('div', 'sg-opc'); grupo.setAttribute('role', 'group'); grupo.setAttribute('aria-label', `Segmento del cliente ${x.id_cliente}`);
     const nota = el('p', 'sg-nota');
-    const botones = SEG_OPC.map(k => {
+    const selOtro = el('select', 'sg-otro'); selOtro.setAttribute('aria-label', `Qué tipo de comercio es el cliente ${x.id_cliente}`); selOtro.disabled = hecho;
+    selOtro.append(new Option('¿Qué es?', '')); SEG_OTROS.forEach(o => selOtro.append(new Option(o, o)));
+    if (segEsOtros(s.sel)) selOtro.value = s.sel.replace(/^Otros( - )?/, '');
+    selOtro.addEventListener('change', () => { s.sel = selOtro.value ? 'Otros - ' + selOtro.value : 'Otros'; s.conf = false; s.at = Date.now(); pintar(); ordenar(); if (opts.alCambiar) opts.alCambiar(); });
+    const botones = [...SEG_OPC, 'Otros'].map(k => {
       const b = el('button', 'sg-op', `${SEG_ICO[k]} ${k}`); b.type = 'button'; b.disabled = hecho;
-      b.addEventListener('click', () => { s.sel = k; s.conf = false; s.at = k !== x.segmento_actual ? Date.now() : 0; pintar(); ordenar(); if (opts.alCambiar) opts.alCambiar(); });
+      b.addEventListener('click', () => { s.sel = k; if (k === 'Otros') selOtro.value = ''; s.conf = false; s.at = k !== x.segmento_actual ? Date.now() : 0; pintar(); ordenar(); if (opts.alCambiar) opts.alCambiar(); });
       grupo.append(b); return [k, b];
     });
     let bien = null;
@@ -38,19 +45,20 @@ function segTarjetas(filas, opts = {}) {
       bien.addEventListener('click', () => { s.sel = x.segmento_actual; s.conf = !s.conf; s.at = s.conf ? Date.now() : 0; pintar(); ordenar(); if (opts.alCambiar) opts.alCambiar(); });
     }
     function pintar() {
-      for (const [k, b] of botones) { b.classList.toggle('on', s.sel === k); b.setAttribute('aria-pressed', String(s.sel === k)); }
-      const cambia = s.sel !== x.segmento_actual;
+      for (const [k, b] of botones) { const on = k === 'Otros' ? segEsOtros(s.sel) : s.sel === k; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }
+      selOtro.hidden = !segEsOtros(s.sel);
+      const cambia = s.sel !== x.segmento_actual && s.sel !== 'Otros';
       card.classList.toggle('cambia', cambia); card.classList.toggle('conf', s.conf && !cambia);
       if (bien) { bien.classList.toggle('on', s.conf && !cambia); bien.textContent = s.conf && !cambia ? '✓ Confirmado: está bien' : '✓ El segmento está bien'; }
       if (hecho) nota.textContent = x.marca === 'cambio' ? `✅ Ya se mandó la modificación${x.marca_seg ? ' a ' + x.marca_seg : ''} · ${segFechaCorta(x.marca_fecha)}` : `✅ Confirmado como bien · ${segFechaCorta(x.marca_fecha)}`;
-      else nota.textContent = cambia ? `Cambia de ${x.segmento_actual} a ${s.sel}` : (s.conf ? 'Queda confirmado que está bien' : '');
+      else nota.textContent = s.sel === 'Otros' ? 'Elegí qué tipo de comercio es (pollería, farmacia, etc.); mientras tanto no se envía.' : cambia ? `Cambia de ${x.segmento_actual} a ${s.sel}` : (s.conf ? 'Queda confirmado que está bien' : '');
       nota.hidden = !nota.textContent;
     }
     card.addEventListener('sgrepintar', () => { pintar(); });
-    pintar(); card.append(cab, grupo); if (bien) card.append(bien); card.append(nota); nodo.append(card);
+    pintar(); card.append(cab, grupo, selOtro); if (bien) card.append(bien); card.append(nota); nodo.append(card);
     tarjetas.push({ x, s, card, hecho, texto: norm((x.razon || '') + ' ' + (x.vendedor || '') + ' ' + x.id_cliente) });
   }
-  const cambia = t => t.s.sel !== t.x.segmento_actual;
+  const cambia = t => t.s.sel !== t.x.segmento_actual && t.s.sel !== 'Otros';
   // Lo que ya se marcó (bien o cambio) se va pasando al fondo, antes de lo ya enviado; si se desmarca, vuelve a su lugar
   const grupo = t => (t.hecho ? 2 : (cambia(t) || t.s.conf) ? 1 : 0);
   function ordenar() {

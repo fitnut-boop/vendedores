@@ -733,31 +733,29 @@ function matAvance(body, av) {
   if (!av || av.error) { body.append(el('p', 'hint', av ? av.error : 'Sin datos de avance.')); return; }
   if (!esJefe) { matAvanceCuerpo(body, av); return; }
   const puedePend = av.info && av.info.estado === 'en curso' && !mat.snapOn;
-  const caja = el('div', 'modo-fact'), seg = el('div', 'seg'), nota = el('small'), cont = el('div');
-  seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', 'Qué pedidos se cuentan');
-  const bF = el('button', null, 'Facturado'), bP = el('button', null, 'Facturado + pendiente de facturar'); bF.type = bP.type = 'button'; bP.disabled = !puedePend;
-  seg.append(bF, bP);
+  const caja = el('div', 'modo-fact'), opc = el('div', 'pend-opc'), nota = el('small'), cont = el('div');
+  const chk = (txt, k) => { const l = el('label'), c = el('input'); c.type = 'checkbox'; c.checked = !!mat[k]; c.disabled = !puedePend; c.addEventListener('change', () => { mat[k] = c.checked; pintar(); }); l.append(c, document.createTextNode(' ' + txt)); return l; };
+  opc.append(el('b', null, 'Sumar lo pendiente de facturar:'), chk('al volumen (kg)', 'avPendKg'), chk('a clientes con compra', 'avPendCcc'));
   const lc = el('label', 'cmp-mes'), cb = el('input'); cb.type = 'checkbox'; cb.checked = !!mat.avCmp; lc.append(cb, document.createTextNode(' Comparar con el mes anterior '), el('small', null, '(hasta el mismo día)'));
-  caja.append(seg, nota); body.append(caja, lc, cont);
-  if (!puedePend) mat.avPend = false;
+  caja.append(opc, nota); body.append(caja, lc, cont);
+  if (!puedePend) mat.avPendKg = mat.avPendCcc = false;
   const pintar = async () => {
-    bF.classList.toggle('on', !mat.avPend); bP.classList.toggle('on', !!mat.avPend);
     let a2 = { ...av, cmp: !!mat.avCmp };
-    if (mat.avPend && puedePend) {
+    const g = mat.avPendKg ? 1 : 0, cc = mat.avPendCcc ? 1 : 0;
+    if ((g || cc) && puedePend) {
       if (!av._pend) { const rp = await sb.rpc('tablero_pendiente', { desde: av.info.ini, hasta: av.info.fin }); av._pend = rp.error ? { error: msgErr(rp.error) } : { data: rp.data || [] }; }
-      if (av._pend.error) { nota.textContent = av._pend.error; mat.avPend = false; bF.classList.add('on'); bP.classList.remove('on'); }
+      if (av._pend.error) { nota.textContent = av._pend.error; mat.avPendKg = mat.avPendCcc = false; opc.querySelectorAll('input').forEach(i => { i.checked = false; }); }
       else {
         const m = new Map(av._pend.data.map(x => [x.id_vendedor, x])), n = v => Number(v) || 0, pd = { kg: 0, nes: 0, otr: 0, cli: 0 };
-        a2.filas = av.filas.map(f => { const q = m.get(f.id_vendedor); if (!q) return f; pd.kg += n(q.kg_total); pd.nes += n(q.kg_nestle); pd.otr += n(q.kg_otros); pd.cli += n(q.clientes_nuevos);
-          return { ...f, kg_total: n(f.kg_total) + n(q.kg_total), kg_nestle: n(f.kg_nestle) + n(q.kg_nestle), kg_otros: n(f.kg_otros) + n(q.kg_otros), clientes_con_compra: n(f.clientes_con_compra) + n(q.clientes_nuevos) }; });
-        nota.textContent = `Se suman ${kgTxt(pd.kg)} de pedidos pendientes de facturar (Nestlé ${kgTxt(pd.nes)} · Purina + Hileret ${kgTxt(pd.otr)}) y ${nf0.format(pd.cli)} clientes que todavía no compraron facturado. Es una simulación: lo oficial es lo facturado.`;
+        a2.filas = av.filas.map(f => { const q = m.get(f.id_vendedor); if (!q) return f; pd.kg += g * n(q.kg_total); pd.nes += g * n(q.kg_nestle); pd.otr += g * n(q.kg_otros); pd.cli += cc * n(q.clientes_nuevos);
+          return { ...f, kg_total: n(f.kg_total) + g * n(q.kg_total), kg_nestle: n(f.kg_nestle) + g * n(q.kg_nestle), kg_otros: n(f.kg_otros) + g * n(q.kg_otros), clientes_con_compra: n(f.clientes_con_compra) + cc * n(q.clientes_nuevos) }; });
+        const partes = []; if (g) partes.push(`${kgTxt(pd.kg)} de pedidos pendientes de facturar al volumen (Nestlé ${kgTxt(pd.nes)} · Purina + Hileret ${kgTxt(pd.otr)})`); if (cc) partes.push(`${nf0.format(pd.cli)} clientes que todavía no compraron facturado a los clientes con compra`);
+        nota.textContent = `Se suman ${partes.join(' y ')}. Es una simulación: lo oficial es lo facturado.`;
       }
     }
-    if (!mat.avPend) nota.textContent = puedePend ? 'Solo se cuenta lo facturado, que es lo que suma al cumplimiento de los objetivos.' : 'Solo se cuenta lo facturado (lo pendiente de facturar se puede sumar solo en el mes en curso).';
+    if (!(mat.avPendKg || mat.avPendCcc)) nota.textContent = puedePend ? 'Solo se cuenta lo facturado, que es lo que suma al cumplimiento de los objetivos. Tildá lo que quieras simular con lo pendiente de facturar.' : 'Solo se cuenta lo facturado (lo pendiente de facturar se puede sumar solo en el mes en curso).';
     cont.replaceChildren(); matAvanceCuerpo(cont, a2);
   };
-  bF.addEventListener('click', () => { mat.avPend = false; pintar(); });
-  bP.addEventListener('click', () => { if (bP.disabled) return; mat.avPend = true; pintar(); });
   cb.addEventListener('change', () => { mat.avCmp = cb.checked; pintar(); });
   pintar();
 }
@@ -1263,11 +1261,12 @@ async function matRequerido(fecha, idV) {
 
 function matCompromiso(body, fecha, idV) {
   const card = el('section', 'mat-comp'); body.append(card);
-  let datos = null, previo = null, previoC = null;
+  let datos = null, previo = null, previoC = null, semAnt = null;
   const kgf = n => nf0.format(n) + ' kg';
   const pintar = () => {
     card.replaceChildren(el('h4', null, '🎯 Tu compromiso de hoy'));
     if (!datos) { card.append(el('p', 'hint', 'Calculando lo que hay que vender hoy…')); return; }
+    if (semAnt) card.append(el('p', 'hint', `Hace una semana (${matFecha(semAnt.f)}) te comprometiste a ${kgf(semAnt.kg)}${semAnt.cl != null ? ' y ' + nf0.format(semAnt.cl) + ' clientes con compra' : ''}.`));
     if (previo != null) card.append(el('p', 'mat-comp-ok', `Te comprometiste a vender ${kgf(previo)} y a lograr ${previoC != null ? previoC + ' clientes con compra' : 'clientes con compra (falta cargarlos)'} hoy.`));
     card.append(el('p', 'hint', datos.obj > 0
       ? (datos.conPeso
@@ -1298,7 +1297,10 @@ function matCompromiso(body, fecha, idV) {
   pintar();
   (async () => {
     try {
-      const [d, q] = await Promise.all([matRequerido(fecha, idV), sb.from('compromisos_dia').select('kg_compromiso,clientes_compromiso').eq('fecha', fecha).eq('id_vendedor', idV).maybeSingle()]);
+      const d7 = new Date(fecha + 'T12:00:00'); d7.setDate(d7.getDate() - 7);
+      const [d, q, q7] = await Promise.all([matRequerido(fecha, idV), sb.from('compromisos_dia').select('kg_compromiso,clientes_compromiso').eq('fecha', fecha).eq('id_vendedor', idV).maybeSingle(),
+        sb.from('compromisos_dia').select('kg_compromiso,clientes_compromiso').eq('fecha', iso(d7)).eq('id_vendedor', idV).maybeSingle()]);
+      semAnt = q7.data ? { f: iso(d7), kg: Number(q7.data.kg_compromiso), cl: q7.data.clientes_compromiso != null ? Number(q7.data.clientes_compromiso) : null } : null;
       datos = d; previo = q.data ? Number(q.data.kg_compromiso) : null; previoC = q.data && q.data.clientes_compromiso != null ? Number(q.data.clientes_compromiso) : null; pintar();
     } catch (e) { card.append(el('p', 'hint', 'No se pudo calcular el compromiso de hoy.')); }
   })();
@@ -1309,13 +1311,21 @@ async function matCompromisosJefe(body, fecha) {
   const caja = el('section', 'mat-comp'); body.append(caja);
   const pintar = async () => {
     caja.replaceChildren(el('h4', null, '🎯 Compromisos y asistencia de hoy'));
-    const q = await sb.from('compromisos_dia').select('id_vendedor,kg_compromiso,kg_requerido,kg_minimo,clientes_compromiso,clientes_requerido,actualizado_en').eq('fecha', fecha);
+    const f7 = (() => { const d = new Date(fecha + 'T12:00:00'); d.setDate(d.getDate() - 7); return iso(d); })();
+    const [q, qs, qa] = await Promise.all([sb.from('compromisos_dia').select('id_vendedor,kg_compromiso,kg_requerido,kg_minimo,clientes_compromiso,clientes_requerido,actualizado_en').eq('fecha', fecha),
+      sb.from('compromisos_dia').select('id_vendedor,kg_compromiso,clientes_compromiso').eq('fecha', f7), sb.rpc('compromiso_cumplimiento', { p_fecha: fecha })]);
     if (q.error) { caja.append(el('p', 'hint', msgErr(q.error))); return; }
+    const sem = new Map((qs.data || []).map(x => [x.id_vendedor, x])), aye = qa.error ? new Map() : new Map(((qa.data || {}).filas || []).map(f => [f.id_vendedor, f])), fAye = qa.error ? null : (qa.data || {}).fecha;
     const por = new Map((q.data || []).map(x => [x.id_vendedor, x])), kgf = n => nf0.format(n) + ' kg';
     const vs = mat.vendedores.filter(v => v.id !== 1 || new Date(fecha + 'T12:00:00').getDay() === 1);
-    const filas = vs.map(v => { const c = por.get(v.id); return [v.nombre_mostrar, c ? { t: 'Presente', c: 'mat-est2 est-ok' } : { t: 'Todavía no cargó', c: 'mat-est2 est-pend' }, c ? kgf(c.kg_compromiso) : '', c && c.clientes_compromiso != null ? nf0.format(c.clientes_compromiso) + ' clientes' : (c ? 'falta' : ''), c ? kgf(c.kg_requerido) : '']; });
+    const llego = (lo, co, u) => co == null || Number(co) <= 0 ? { t: '—' } : { t: `${Number(lo) >= Number(co) ? '✓ Llegó' : '✗ No llegó'}: ${nf0.format(lo)} de ${nf0.format(co)}${u}`, c: 'mat-est2 ' + (Number(lo) >= Number(co) ? 'est-ok' : 'est-mal') };
+    const dif = (hoy, antes, u) => { if (hoy == null) return ''; const d = Number(hoy) - Number(antes); return `${nf0.format(antes)}${u}` + (d ? ` (${d > 0 ? '▲ +' : '▼ −'}${nf0.format(Math.abs(d))} hoy)` : ' (igual hoy)'); };
+    const filas = vs.map(v => { const c = por.get(v.id), a = aye.get(v.id), w = sem.get(v.id);
+      return [v.nombre_mostrar, c ? { t: 'Presente', c: 'mat-est2 est-ok' } : { t: 'Todavía no cargó', c: 'mat-est2 est-pend' }, c ? kgf(c.kg_compromiso) : '', c && c.clientes_compromiso != null ? nf0.format(c.clientes_compromiso) + ' clientes' : (c ? 'falta' : ''), c ? kgf(c.kg_requerido) : '',
+        a ? llego(a.kg_vendido, a.kg_compromiso, ' kg') : '—', a ? llego(a.clientes_logrados, a.clientes_compromiso, ' cl.') : '—',
+        w ? dif(c && c.kg_compromiso, w.kg_compromiso, ' kg') + (w.clientes_compromiso != null ? ' · ' + dif(c && c.clientes_compromiso, w.clientes_compromiso, ' cl.') : '') : 'No cargó']; });
     const pres = vs.filter(v => por.has(v.id)).length;
-    caja.append(el('small', 'hint', 'Cada vendedor presente carga su compromiso de kilos y de clientes con compra: así queda registrada su asistencia a la matinal.'), matChips([['Presentes (con compromiso)', `${pres} de ${vs.length}`]]), matTabla(['Vendedor', 'Asistencia', 'Compromiso de kg', 'Compromiso de clientes', 'Hay que vender por día'], filas));
+    caja.append(el('small', 'hint', 'Cada vendedor presente carga su compromiso de kilos y de clientes con compra: así queda registrada su asistencia a la matinal.'), matChips([['Presentes (con compromiso)', `${pres} de ${vs.length}`]]), matTabla(['Vendedor', 'Asistencia', 'Compromiso de kg', 'Compromiso de clientes', 'Hay que vender por día', `Kg: ¿llegó el ${fAye ? matDiaCorto(fAye) : 'día anterior'}?`, `Clientes: ¿llegó el ${fAye ? matDiaCorto(fAye) : 'día anterior'}?`, `Se comprometió hace una semana (${matDiaCorto(f7)})`], filas));
     // El dueño de la matinal puede corregir o cargar el compromiso de cualquier vendedor (sin el mínimo del 75%)
     const ed = el('details', 'mat-comp-edit'); ed.append(el('summary', null, '✏️ Editar compromisos'));
     ed.append(el('small', 'hint', 'Cambiá los kilos o los clientes de un vendedor y tocá Guardar. Queda registrado como presente.'));

@@ -1,0 +1,85 @@
+'use strict';
+/* Resumen > Rechazos (solo supervisor y jefes): análisis de los pedidos que se rechazaron (parcial o total) o que no salieron, según la app de logística.
+   3 gráficos (rechazos por vendedor, motivos, evolución por semana) y, por vendedor, sus clientes con más rechazos y los motivos asociados a él. */
+
+const RECH_MOT = [[/no pid[ií]o/i, 'No pidió', 'v'], [/sin dinero/i, 'Sin dinero', 'v'], [/duplicad/i, 'Pedido duplicado', 'v'], [/deuda/i, 'Posee deuda', 'v'], [/cerrado/i, 'Cliente cerrado', 'v'], [/precio/i, 'Disconformidad con precios', 'v'],
+  [/otro/i, 'Otro', 'p'], [/picking/i, 'Mal picking del depósito', 'l'], [/stock/i, 'Sin stock', 'l'], [/vencido|mal estado/i, 'Vencido / mal estado', 'l'], [/cruzada/i, 'Entrega cruzada', 'l']];
+const RECH_GRUPO = { v: ['Asociado al vendedor', '#dc2626'], p: ['A confirmar con el vendedor', '#f59e0b'], l: ['Depósito o logística', '#94a3b8'] };
+let rechDias = 30;
+
+function rechClasif(x) {
+  if (x.estado === 'noSalio') return { t: 'No salió (no se facturó)', g: 'p' };
+  const hit = RECH_MOT.filter(m => m[0].test(x.detalle || '')), m = hit.find(h => h[2] === 'v') || hit.find(h => h[2] === 'p') || hit[0];
+  return m ? { t: m[1], g: m[2] } : { t: x.detalle || 'Sin motivo', g: 'p' };
+}
+const rechNom = s => String(s || 'Sin vendedor').trim().toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase());
+
+function rechPintar(cont, d) {
+  const H = [...cont.querySelectorAll('.rech-dinamico')]; H.forEach(n => n.remove());
+  const caja = el('div', 'rech-dinamico'); cont.append(caja);
+  const L = (d.detalle || []).map(x => { const c = rechClasif(x); return { ...x, motivo: c.t, g: c.g, vend: rechNom(x.vendedor) }; });
+  const ped = new Map((d.pedidos || []).map(x => [rechNom(x.vendedor), Number(x.n) || 0])), totPed = [...ped.values()].reduce((a, b) => a + b, 0);
+  if (!totPed) { caja.append(el('p', 'hint', 'No hay pedidos de la app de logística en este período.')); return; }
+  const cnt = g => L.filter(x => x.g === g).length;
+  caja.append(matChips([['Pedidos del período', nf0.format(totPed)], ['Con rechazo o sin salir', nf0.format(L.length) + ' (' + nf1.format(L.length / totPed * 100) + '%)'],
+    ['Asociados al vendedor', nf0.format(cnt('v'))], ['A confirmar', nf0.format(cnt('p'))], ['Depósito o logística', nf0.format(cnt('l'))]]));
+  if (!L.length) { caja.append(el('p', 'ped-ok', '✅ No hubo rechazos ni pedidos sin salir en el período.')); return; }
+
+  const graf = el('div', 'ped-graf');
+  // 1) Por vendedor: % de sus pedidos con problema (solo causas que no son del depósito)
+  const vend = new Map([...ped.keys(), ...L.map(x => x.vend)].map(k => [k, { nom: k, ped: ped.get(k) || 0, v: 0, p: 0, l: 0, items: [] }]));
+  for (const x of L) { const o = vend.get(x.vend); o[x.g]++; o.items.push(x); }
+  const lista = [...vend.values()].filter(o => o.ped || o.items.length).sort((a, b) => (b.v + b.p) - (a.v + a.p));
+  graf.append(matPanel('Rechazos por vendedor', 'Pedidos con rechazo o sin salir, sin contar los que son culpa del depósito. Entre paréntesis, el % de sus pedidos.',
+    matBarras(lista.filter(o => o.v + o.p > 0).map(o => ({ et: o.nom, v: o.v + o.p, c: '#dc2626', sub: o.ped ? nf1.format((o.v + o.p) / o.ped * 100) + '%' : '' })))));
+  // 2) Motivos
+  const mot = new Map(); for (const x of L) { const k = x.motivo + '|' + x.g; mot.set(k, (mot.get(k) || 0) + 1); }
+  const motArr = [...mot].map(([k, n]) => { const [t, g] = k.split('|'); return { et: t, v: n, c: RECH_GRUPO[g][1], sub: nf0.format(n / L.length * 100) + '%' }; }).sort((a, b) => b.v - a.v).slice(0, 10);
+  const pm = el('div'); pm.append(matBarras(motArr), matLeyenda(Object.values(RECH_GRUPO).map(([t, c]) => [c, t])));
+  graf.append(matPanel('Principales motivos', 'Por qué se rechazaron los pedidos (todos los vendedores).', pm));
+  // 3) Evolución por semana
+  const lun = f => { const x = new Date(f + 'T12:00:00'); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return iso(x); };
+  const sem = new Map(); for (const x of L) { const k = lun(x.dia); if (!sem.has(k)) sem.set(k, { v: 0, p: 0, l: 0 }); sem.get(k)[x.g]++; }
+  const ks = [...sem.keys()].sort();
+  const pe = el('div'); pe.append(matColumnas(ks.map(k => ({ et: k.split('-').reverse().slice(0, 2).join('/'), vals: [sem.get(k).v, sem.get(k).p, sem.get(k).l] })), ['#dc2626', '#f59e0b', '#94a3b8'], { apilado: true }),
+    matLeyenda(Object.values(RECH_GRUPO).map(([t, c]) => [c, t])), el('small', 'hint', 'Cada columna es una semana (se muestra el lunes).'));
+  graf.append(matPanel('Evolución por semana', null, pe));
+  caja.append(graf);
+
+  // Listado por vendedor
+  caja.append(el('h4', 'mat-sub-t', 'Detalle por vendedor'), el('small', 'hint', 'Tocá un vendedor para ver los clientes que más rechazaron y los motivos asociados a él.'));
+  for (const o of lista.filter(o => o.items.length)) {
+    const det = el('details', 'res-det rech-vend'), sm = el('summary');
+    sm.append(el('b', null, o.nom), el('span', 'rech-res', ` · ${o.v + o.p} con causa del vendedor o a confirmar${o.l ? ` · ${o.l} del depósito` : ''}${o.ped ? ` · ${nf1.format((o.v + o.p) / o.ped * 100)}% de ${nf0.format(o.ped)} pedidos` : ''}`));
+    det.append(sm);
+    const mv = new Map(); for (const x of o.items) if (x.g !== 'l') mv.set(x.motivo, (mv.get(x.motivo) || 0) + 1);
+    if (mv.size) { det.append(el('h5', null, 'Motivos asociados al vendedor'), matBarras([...mv].sort((a, b) => b[1] - a[1]).map(([et, v]) => ({ et, v, c: '#dc2626' })))); }
+    else det.append(el('p', 'hint', 'Todos sus rechazos fueron por causas del depósito o logística.'));
+    const cl = new Map();
+    for (const x of o.items) { const k = x.cod || x.cliente; if (!cl.has(k)) cl.set(k, { cod: x.cod, cliente: x.cliente, n: 0, imp: 0, mot: new Map(), ult: x.dia }); const c = cl.get(k); c.n++; c.imp += Number(x.importe) || 0; c.mot.set(x.motivo, (c.mot.get(x.motivo) || 0) + 1); if (x.dia > c.ult) c.ult = x.dia; }
+    const top = [...cl.values()].sort((a, b) => b.n - a.n || b.imp - a.imp).slice(0, 10);
+    det.append(el('h5', null, 'Clientes con más pedidos rechazados'));
+    det.append(matTabla(['Cliente', 'Pedidos', 'Importe', 'Motivos', 'Último'], top.map(c => [clienteN(c.cod, c.cliente), { t: String(c.n), c: c.n > 1 ? 'mat-est2 est-mal' : '' }, matPlata(c.imp),
+      [...c.mot].sort((a, b) => b[1] - a[1]).map(([t, n]) => n > 1 ? `${t} ×${n}` : t).join(', '), c.ult.split('-').reverse().slice(0, 2).join('/')]), 'cards'));
+    caja.append(det);
+  }
+}
+
+async function cargarRechazos() {
+  const cont = $('#vistaRech'); if (!cont) return;
+  if (!cont.dataset.listo) {
+    cont.dataset.listo = '1';
+    const seg = el('div', 'seg'); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', 'Período');
+    for (const n of [30, 60, 90]) { const b = el('button', n === rechDias ? 'on' : '', `Últimos ${n} días`); b.type = 'button'; b.addEventListener('click', () => { rechDias = n; seg.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); cargarRechazos(); }); seg.append(b); }
+    cont.append(el('h3', 'cat-tit', 'Análisis de rechazos'), seg, el('p', 'hint rech-estado'));
+  }
+  const est = cont.querySelector('.rech-estado'); est.textContent = 'Cargando…';
+  const hasta = new Date(), desde = new Date(); desde.setDate(desde.getDate() - rechDias + 1);
+  const r = await sb.rpc('analisis_rechazos', { p_desde: iso(desde), p_hasta: iso(hasta) });
+  if (r.error) { est.textContent = msgErr(r.error); return; }
+  est.textContent = `Del ${iso(desde).split('-').reverse().join('/')} al ${iso(hasta).split('-').reverse().join('/')} · pedidos de la app de logística. Los motivos los carga el repartidor.`;
+  rechPintar(cont, r.data || {});
+}
+function rechMenu() { const b = document.querySelector('.subtabs button[data-v="rech"]'); if (b) b.hidden = !esJefe; }
+document.addEventListener('tabcambio', e => { if (e.detail === 'res') rechMenu(); });
+rechMenu();

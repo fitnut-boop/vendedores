@@ -794,7 +794,7 @@ function matAvanceCuerpo(body, av) {
   // Cómo viene cada vendedor en cada categoría (kg del mes y comparación con el mes anterior al mismo día)
   const D = el('div', 'panel'); D.append(el('h4', null, `Cómo vienen los vendedores por categoría${av.prev ? ` · vs. mes anterior al día ${av.prev.dia}` : ''}`), el('small', 'hint', 'Kilos del mes en cada categoría. Verde: igual o mejor que el mes anterior a esta altura; rojo: por debajo.'));
   body.append(D);
-  matCategoriasVendedor(D, info, kg.map(i => ({ id: i.f.id_vendedor, nombre: i.f.nombre })), av.prev ? av.mes.slice(0, 8) + String(av.prev.dia).padStart(2, '0') : null);
+  matCategoriasVendedor(D, info, kg.map(i => ({ id: i.f.id_vendedor, nombre: i.f.nombre })), av.prev && info.estado === 'en curso' ? av.mes.slice(0, 8) + String(av.prev.dia).padStart(2, '0') : iso(info.fin));
   const CP = el('div', 'panel'); CP.append(el('h4', null, 'Avance por categoría'), el('small', 'hint', 'Kilos acumulados y proyección al cierre contra el objetivo de cada categoría.')); body.append(CP);
   matAvanceCategorias(CP, info);
 }

@@ -25,7 +25,7 @@ function rechPintar(cont, d) {
     ['Asociados al vendedor', nf0.format(cnt('v'))], ['A confirmar', nf0.format(cnt('p'))], ['Depósito o logística', nf0.format(cnt('l'))]]));
   if (!L.length) { caja.append(el('p', 'ped-ok', '✅ No hubo rechazos ni pedidos sin salir en el período.')); return; }
 
-  const graf = el('div', 'ped-graf');
+  const graf = el('div', 'ped-graf rech-graf');
   // 1) Por vendedor: % de sus pedidos con problema (solo causas que no son del depósito)
   const vend = new Map([...ped.keys(), ...L.map(x => x.vend)].map(k => [k, { nom: k, ped: ped.get(k) || 0, v: 0, p: 0, l: 0, items: [] }]));
   for (const x of L) { const o = vend.get(x.vend); o[x.g]++; o.items.push(x); }

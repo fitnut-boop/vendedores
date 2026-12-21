@@ -7,7 +7,7 @@ const MAT_TEMAS = [
   { k: 'reconocimientos', ico: '🏅', n: 'Reconocimientos', ayuda: 'Lo mejor de cada vendedor del mes que cerró. Se sugiere en la primera reunión del mes; en esa reunión el avance muestra el cierre del mes anterior.', texto: true },
   { k: 'pedidos', ico: '🧾', n: 'Pedidos cargados', ob: true },
   { k: 'entregas', ico: '🚚', n: 'Pedidos entregados y no entregados', ob: true },
-  { k: 'ruta', ico: '🗺️', n: 'Análisis de la ruta del día', ob: true },
+  { k: 'ruta', ico: '🗺️', n: 'Análisis de la ruta del día (en la vespertina, la de mañana)', ob: true },
   { k: 'compromiso', ico: '🎯', n: 'Compromiso del día', ob: true },
   { k: 'ejecucion', ico: '📸', n: 'Ejecución', ayuda: 'Cómo gestionar las ejecuciones y en qué hacer foco. Las fotos nuevas se cargan desde el Gestor de PDV.', texto: true },
   { k: 'stock', ico: '📦', n: 'Stock', ayuda: 'Productos con muchos días de stock que hay que salir a vender y los de pocos días, para cuidar la venta.', archivos: true, texto: true },
@@ -256,7 +256,7 @@ async function matGuardarFoto(m, per, datos, av, extra) {
 }
 async function matCapturar(m) {
   const per = matPeriodo(m.fecha, m);
-  const r = await sb.rpc('matinal_general', { p_desde: per.desde, p_hasta: per.hasta, p_fecha: m.fecha, p_meses: (m.temas.find(t => t.k === 'altas') || {}).meses || 3 });
+  const r = await sb.rpc('matinal_general', { p_desde: per.desde, p_hasta: per.hasta, p_fecha: matFechaRuta(m), p_meses: (m.temas.find(t => t.k === 'altas') || {}).meses || 3 });
   const av = await matAvanceDatos(matFechaAvance(m));
   if (r.error || av.error) return false;
   const ex = await matExtra(m);
@@ -286,6 +286,12 @@ function matPeriodo(f, m) {
     if (prev) { const tope = new Date(d); tope.setDate(d.getDate() - 7); const p = new Date(prev + 'T12:00:00'); return { desde: iso(p < tope ? tope : p), hasta: iso(h) }; }
   }
   return { desde: iso(s), hasta: iso(h) };
+}
+// Fecha de la ruta que se analiza: la matinal ve la ruta de hoy; la vespertina, la del día siguiente (los domingos no hay ruta: pasa al lunes)
+function matFechaRuta(m) {
+  if (!m || m.tipo !== 'vespertina') return m.fecha;
+  const d = new Date(m.fecha + 'T12:00:00'); d.setDate(d.getDate() + 1); if (d.getDay() === 0) d.setDate(d.getDate() + 1);
+  return iso(d);
 }
 const matDiaCorto = s => new Date(s + 'T12:00:00').toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric' });
 function matEtiquetaPeriodo(p) {
@@ -323,7 +329,7 @@ async function matReunion() {
   let datos = null, err = '', av = null, extra = null;
   if (snap) { datos = snap.datos; av = snap.avance; extra = snap.extra || null; }
   else {
-    const r = await sb.rpc('matinal_general', { p_desde: per.desde, p_hasta: per.hasta, p_fecha: m.fecha, p_meses: (m.temas.find(t => t.k === 'altas') || {}).meses || 3 });
+    const r = await sb.rpc('matinal_general', { p_desde: per.desde, p_hasta: per.hasta, p_fecha: matFechaRuta(m), p_meses: (m.temas.find(t => t.k === 'altas') || {}).meses || 3 });
     datos = r.error ? null : r.data; err = r.error ? msgErr(r.error) : '';
     av = esJefe ? await matAvanceDatos(matFechaAvance(m)) : null;
     extra = await matExtra(m);
@@ -639,18 +645,18 @@ function matCuerpo(body, t, e, datos, per, miId, av, extra) {
       else c.append(matTabla([...(multi ? ['Día'] : []), 'Cliente', 'Estado', ...(real ? ['Hora', 'Transportista', 'Pago'] : [])], l.map(x => [...(multi ? [matDiaCorto(x.dia)] : []), x.cliente, { t: x.est, c: 'mat-est2 ' + x.c }, ...(real ? [x.hora ? x.hora + ' hs' : '—', x.transp || '—', x.pago ? { t: x.pago, c: 'mat-est2 ' + matPagoCls(x.pago) } : '—'] : [])]), 'cards'));
     });
   } else if (t.k === 'ruta') {
-    body.append(el('p', 'mat-lead', `Ruta de hoy, ${matFecha(mat.actual.fecha)}`));
+    body.append(el('p', 'mat-lead', mat.actual.tipo === 'vespertina' ? `Ruta de mañana, ${matFecha(matFechaRuta(mat.actual))}` : `Ruta de hoy, ${matFecha(mat.actual.fecha)}`));
     const N = R => (R && !Array.isArray(R) ? R : null);
     matMapaRutas(body, mat.rutasMapa || [], miId);
     matPorVendedor(body, datos, t.k, miId, v => N(v.ruta) ? `${v.ruta.total} clientes · ${v.ruta.inactivos.length} sin comprar · ${v.ruta.grandes.length} grandes · ${v.ruta.cuentas.length} con deuda` : `${(v.ruta || []).length} clientes`, (c, v) => {
       const R = N(v.ruta);
       if (!R) { c.append(el('p', 'hint', 'Esta reunión se guardó con el formato anterior de la ruta.')); return; }
-      if (!R.total) { c.append(el('p', 'hint', 'No tiene clientes en la ruta de hoy.')); return; }
+      if (!R.total) { c.append(el('p', 'hint', 'No tiene clientes en esta ruta.')); return; }
       if (R.clientes) {
         const cc = new Map((R.cuentas || []).map(x => [x.id_cliente, x]));
         const FIL = [['todos', 'Todos', () => true], ['inactivo', 'Hace mucho que no nos compran', x => x.inactivo], ['grande', 'Grandes que todavía no compraron', x => x.grande], ['deuda', 'Cuenta corriente vencida', x => x.deuda], ['nomes', 'No compraron este mes', x => !x.compro_mes]];
         const barra = el('div', 'mat-rtabs'), tabla = el('div'); let sel = 'todos', det = null;
-        sb.rpc('ruta_detalle', { p_ids: R.clientes.map(x => x.id_cliente), p_fecha: mat.actual.fecha }).then(q => { if (!q.error && q.data) { det = q.data; pintarR(); } }); cargarGeo().then(() => pintarR());
+        sb.rpc('ruta_detalle', { p_ids: R.clientes.map(x => x.id_cliente), p_fecha: matFechaRuta(mat.actual) }).then(q => { if (!q.error && q.data) { det = q.data; pintarR(); } }); cargarGeo().then(() => pintarR());
         const pintarR = () => {
           const f = FIL.find(z => z[0] === sel), l = R.clientes.filter(f[2]);
           if (sel === 'inactivo') l.sort((a, b) => (b.dias_sin_comprar ?? 1e9) - (a.dias_sin_comprar ?? 1e9));

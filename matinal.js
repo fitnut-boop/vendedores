@@ -794,13 +794,15 @@ function matAvanceCuerpo(body, av) {
   // Cómo viene cada vendedor en cada categoría (kg del mes y comparación con el mes anterior al mismo día)
   const D = el('div', 'panel'); D.append(el('h4', null, `Cómo vienen los vendedores por categoría${av.prev ? ` · vs. mes anterior al día ${av.prev.dia}` : ''}`), el('small', 'hint', 'Kilos del mes en cada categoría. Verde: igual o mejor que el mes anterior a esta altura; rojo: por debajo.'));
   body.append(D);
-  matCategoriasVendedor(D, info, kg.map(i => ({ id: i.f.id_vendedor, nombre: i.f.nombre })));
+  matCategoriasVendedor(D, info, kg.map(i => ({ id: i.f.id_vendedor, nombre: i.f.nombre })), av.prev ? av.mes.slice(0, 8) + String(av.prev.dia).padStart(2, '0') : null);
   const CP = el('div', 'panel'); CP.append(el('h4', null, 'Avance por categoría'), el('small', 'hint', 'Kilos acumulados y proyección al cierre contra el objetivo de cada categoría.')); body.append(CP);
   matAvanceCategorias(CP, info);
 }
-async function matCategoriasVendedor(caja, info, vend) {
+// hasta: último día que se cuenta (por defecto, hoy o el fin del mes): el mes anterior se compara hasta ese mismo día
+async function matCategoriasVendedor(caja, info, vend, hasta) {
   try {
-    const { data, error } = await sb.rpc('categorias_por_vendedor', { desde: iso(info.ini), hasta: iso(info.fin) });
+    const hoy = iso(new Date()), tope = iso(info.fin), corte = hasta || (hoy < tope ? hoy : tope);
+    const { data, error } = await sb.rpc('categorias_por_vendedor', { desde: iso(info.ini), hasta: corte });
     if (error) { caja.append(el('p', 'hint', /does not exist|schema cache/i.test(error.message) ? 'Todavía no está creada esta consulta en la base. Avisá al administrador.' : msgErr(error))); return; }
     const n = v => Number(v) || 0, filas = data || [];
     if (!filas.some(f => n(f.kg_acum) > 0)) { caja.append(el('p', 'hint', 'Todavía no hay ventas por categoría en este mes.')); return; }

@@ -92,6 +92,13 @@ async function cargarCategorias() {
   tabla.append(fila(total), fila(nestle));
   cont.replaceChildren(tabla);
   if (esJefe && typeof matTopProductos === 'function') matTopProductos($('#catTop'), iso(corte));
+  // Cómo viene cada vendedor en cada categoría (kg del mes vs. mes anterior al mismo día)
+  if (esJefe && typeof matCategoriasVendedor === 'function') {
+    const tv = await sb.rpc('tablero_publico', { desde: iso(info.ini), hasta: iso(info.fin) });
+    const vend = (tv.data || []).filter(f => !esSupervisor(f)).sort((x, y) => String(x.nombre).localeCompare(String(y.nombre), 'es')).map(f => ({ id: f.id_vendedor, nombre: f.nombre }));
+    const caja = el('section', 'panel'); caja.append(el('h4', null, 'Cómo vienen los vendedores por categoría'), el('small', 'hint', 'Kilos del mes en cada categoría. Verde: igual o mejor que el mes anterior a esta altura; rojo: por debajo.'));
+    cont.append(caja); await matCategoriasVendedor(caja, info, vend, iso(corte));
+  }
   const sinAnio = filas.some(f => f.anio == null);
   $('#catNota').textContent = `Proyección = acumulado ÷ días hábiles trabajados × días hábiles del mes. En ritmo si la proyección llega al 100% del objetivo. Kg/día nec. = kilos que faltan ÷ días hábiles restantes.` +
     (sinAnio ? ` La comparación con ${etAnio} aparece cuando se cargue ese mes.` : '') +

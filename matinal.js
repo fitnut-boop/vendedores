@@ -80,19 +80,24 @@ function matPanelJefe() {
   const crear = el('button', 'btn', 'Crear reunión'); crear.type = 'button';
   const vsel = el('select'); for (const v of mat.vendedores) { const o = el('option', null, v.nombre_mostrar); o.value = String(v.id); vsel.append(o); }
   const lv = el('label', null, 'Vendedor'); lv.append(vsel); lv.hidden = true;
-  tipo.addEventListener('change', () => { const u = tipo.value === 'uno_a_uno'; lv.hidden = !u; crear.textContent = u ? 'Abrir 1 a 1' : 'Crear reunión'; });
+  // Reconocimientos: se elige acá, antes de crear la reunión
+  const recSel = el('select'); for (const [v, t] of [['no', 'Sin reconocimientos'], ['sem', 'De la semana anterior'], ['mes', 'Del mes anterior'], ['ambos', 'Los dos (semana y mes)']]) { const o = el('option', null, t); o.value = v; recSel.append(o); }
+  const lr = el('label', null, 'Reconocimientos'); lr.append(recSel);
+  const primeraDe = f => !mat.lista.some(x => x.fecha.slice(0, 7) === f.slice(0, 7) && x.fecha <= f);
+  const sugerirRec = () => { recSel.value = primeraDe(fecha.value) ? 'mes' : 'no'; };
+  fecha.addEventListener('change', sugerirRec); sugerirRec();
+  tipo.addEventListener('change', () => { const u = tipo.value === 'uno_a_uno'; lv.hidden = !u; lr.hidden = u; crear.textContent = u ? 'Abrir 1 a 1' : 'Crear reunión'; });
   crear.addEventListener('click', async () => {
     crear.disabled = true;
     if (tipo.value === 'uno_a_uno') { await matUnoAbrir(Number(vsel.value), fecha.value); crear.disabled = false; return; }
-    const primera = !mat.lista.some(x => x.fecha.slice(0, 7) === fecha.value.slice(0, 7) && x.fecha <= fecha.value);
-    const temas = MAT_TEMAS.map(t => ({ k: t.k, on: !!t.ob || (t.k === 'reconocimientos' && primera), txt: '', meses: 3 }));
+    const temas = MAT_TEMAS.map(t => (t.k === 'reconocimientos' ? { k: t.k, on: recSel.value !== 'no', rec: recSel.value === 'no' ? 'mes' : recSel.value, txt: '', meses: 3 } : { k: t.k, on: !!t.ob, txt: '', meses: 3 }));
     const { data, error } = await sb.from('matinales').insert({ tipo: tipo.value, fecha: fecha.value, temas }).select('id,tipo,fecha,estado,temas,creada_por,creada_en,activada_en,snapshot_en').single();
     crear.disabled = false;
     if (error) { alert(msgErr(error)); return; }
     mat.actual = data; mat.editando = true; await cargarMatinal();
   });
   const lt = el('label', null, 'Tipo'), lf = el('label', null, 'Fecha'); lt.append(tipo); lf.append(fecha);
-  fila.append(lt, lv, lf, crear); izq.append(fila); caja.append(izq);
+  fila.append(lt, lv, lf, lr, crear); izq.append(fila); caja.append(izq);
   if (mat.lista.length || mat.uno.length) {
     const der = el('section', 'card mat-hist'); der.append(el('h3', null, 'Reuniones'));
     const ul = el('div', 'mat-lista'), todas = [...mat.lista, ...mat.uno].sort((x, y) => (y.fecha + y.creada_en).localeCompare(x.fecha + x.creada_en));
@@ -1148,9 +1153,10 @@ function matReconocimientos(body, av, e) {
   const dom0 = new Date(lun0); dom0.setDate(lun0.getDate() + 6);
   const mesAnt = new Date(d.getFullYear(), d.getMonth() - 1, 1);
   const tabs = el('div', 'mat-chips'), cont = el('div');
-  let modo = 'sem'; const cache = {};
+  const elegido = (e && e.rec) || 'ambos';   // lo que se eligió al crear la reunión (las anteriores muestran los dos)
+  let modo = elegido === 'mes' ? 'mes' : 'sem'; const cache = {};
   const pintar = async () => {
-    tabs.replaceChildren(...[['sem', '📅 De la semana'], ['mes', `🗓️ De ${NOMBRE_MES(mesAnt)}`]].map(([k, t]) => { const b = el('button', 'btn ' + (modo === k ? '' : 'sec'), t); b.type = 'button'; b.onclick = () => { modo = k; pintar(); }; return b; }));
+    tabs.replaceChildren(...[['sem', '📅 De la semana'], ['mes', `🗓️ De ${NOMBRE_MES(mesAnt)}`]].filter(([k]) => elegido === 'ambos' || k === elegido).map(([k, t]) => { const b = el('button', 'btn ' + (modo === k ? '' : 'sec'), t); b.type = 'button'; b.onclick = () => { modo = k; pintar(); }; return b; }));
     cont.replaceChildren(el('p', 'hint', 'Cargando…'));
     try {
       if (modo === 'sem') {
@@ -1172,7 +1178,7 @@ function matReconocimientos(body, av, e) {
       }
     } catch (err) { cont.replaceChildren(el('p', 'hint', msgErr(err))); }
   };
-  body.append(tabs, cont);
+  if (elegido === 'ambos') body.append(tabs, cont); else body.append(cont);
   if (e && e.txt) body.append(el('p', 'mat-txt', e.txt));
   pintar();
 }

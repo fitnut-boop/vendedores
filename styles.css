@@ -1786,3 +1786,10 @@ body.bloqueo #login{background:var(--bg)}
 .sg-card.hecho{opacity:.72;background:#f6f8fc;border-style:dashed}
 .sg-card.hecho .sg-nota{color:#15703a}
 .sg-op:disabled{cursor:default}
+
+.mat-comp-edit{margin:12px 0;border:1px solid var(--line);border-radius:12px;padding:8px 12px;background:#fff}
+.mat-comp-edit>summary{font-weight:700;cursor:pointer;color:var(--navy);padding:4px 0}
+.mat-comp-ed{display:grid;grid-template-columns:minmax(90px,1.2fr) 110px 110px auto;gap:8px;align-items:center;margin:8px 0}
+.mat-comp-ed input{padding:8px 10px;border:1px solid var(--line);border-radius:10px;font-size:15px;width:100%;min-width:0}
+.mat-comp-ed .mat-comp-msg{grid-column:1/-1;font-size:12.5px;color:#b91c1c;margin:0}
+@media (max-width:520px){.mat-comp-ed{grid-template-columns:1fr 1fr}.mat-comp-ed b{grid-column:1/-1}.mat-comp-ed .btn{grid-column:1/-1}}

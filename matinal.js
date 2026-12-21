@@ -725,20 +725,32 @@ function matAvance(body, av) {
   B.append(bc); dos.append(A, B); body.append(dos);
   if (esJefe && mat.actual) matTopProductos(body, matFechaAvance(mat.actual));
 
-  // Detalle completo por vendedor, con el mes anterior al mismo día
-  const prev = new Map(((av.prev && av.prev.filas) || []).map(f => [f.id_vendedor, f]));
-  const pj = (a, o) => (o > 0 ? nf0.format(a / o * 100) + '%' : '-');
-  const detalle = kg.map(i => {
-    const f = i.f, pv = prev.get(f.id_vendedor), pa = pv ? n(pv.kg_total) : null;
-    const oc = objetivoClientes(f), cc = n(f.clientes_con_compra);
-    return [f.nombre, kgTxt(i.a), i.o > 0 ? kgTxt(i.o) : '-', pj(i.a, i.o), i.est ? ETQ[i.est] : '-', pa == null ? '-' : kgTxt(pa), pa > 0 ? (i.a >= pa ? '+' : '') + nf0.format((i.a - pa) / pa * 100) + '%' : '-',
-      kgTxt(n(f.kg_nestle)), pj(n(f.kg_nestle), n(f.obj_kg_nestle)), kgTxt(n(f.kg_otros)), pj(n(f.kg_otros), n(f.obj_kg_otros)), nf0.format(cc), oc > 0 ? nf0.format(oc) : '-', pj(cc, oc), nf0.format(n(f.altas))];
-  });
-  const D = el('div', 'panel'); D.append(el('h4', null, `Detalle por vendedor${av.prev ? ` · mes anterior al día ${av.prev.dia}` : ''}`));
-  D.append(matTabla(['Vendedor', 'Kg total', 'Objetivo', 'Logrado', 'Estado', 'Mes anterior', 'Variación', 'Nestlé kg', 'Nestlé %', 'Purina+Hileret kg', 'P+H %', 'Clientes con compra', 'Objetivo clientes', 'CCC %', 'Altas'], detalle, true));
+  // Cómo viene cada vendedor en cada categoría (kg del mes y comparación con el mes anterior al mismo día)
+  const D = el('div', 'panel'); D.append(el('h4', null, `Cómo vienen los vendedores por categoría${av.prev ? ` · vs. mes anterior al día ${av.prev.dia}` : ''}`), el('small', 'hint', 'Kilos del mes en cada categoría. Verde: igual o mejor que el mes anterior a esta altura; rojo: por debajo.'));
   body.append(D);
+  matCategoriasVendedor(D, info, kg.map(i => ({ id: i.f.id_vendedor, nombre: i.f.nombre })));
   const CP = el('div', 'panel'); CP.append(el('h4', null, 'Avance por categoría'), el('small', 'hint', 'Kilos acumulados y proyección al cierre contra el objetivo de cada categoría.')); body.append(CP);
   matAvanceCategorias(CP, info);
+}
+async function matCategoriasVendedor(caja, info, vend) {
+  try {
+    const { data, error } = await sb.rpc('categorias_por_vendedor', { desde: iso(info.ini), hasta: iso(info.fin) });
+    if (error) { caja.append(el('p', 'hint', /does not exist|schema cache/i.test(error.message) ? 'Todavía no está creada esta consulta en la base. Avisá al administrador.' : msgErr(error))); return; }
+    const n = v => Number(v) || 0, filas = data || [];
+    if (!filas.some(f => n(f.kg_acum) > 0)) { caja.append(el('p', 'hint', 'Todavía no hay ventas por categoría en este mes.')); return; }
+    const por = new Map(); for (const f of filas) por.set(f.id_vendedor + '|' + f.categoria, f);
+    const cats = [...new Set(filas.map(f => f.categoria))].map(c => ({ c, kg: filas.filter(f => f.categoria === c).reduce((a, f) => a + n(f.kg_acum), 0) })).filter(x => x.kg > 0).sort((a, b) => b.kg - a.kg).map(x => x.c);
+    const celda = (a, p) => {
+      if (!a && !p) return { t: '—' };
+      const txt = kgTxt(a);
+      if (!(p > 0)) return { t: txt + ' · nuevo', c: 'mat-est2 est-ok' };
+      const v = (a - p) / p * 100;
+      return { t: `${txt} ${v >= 0 ? '▲' : '▼'} ${nf0.format(Math.abs(v))}%`, c: 'mat-est2 ' + (v >= 0 ? 'est-ok' : 'est-mal') };
+    };
+    const lineas = vend.map(v => [v.nombre, ...cats.map(c => { const f = por.get(v.id + '|' + c); return celda(f ? n(f.kg_acum) : 0, f ? n(f.kg_mes_ant) : 0); })]);
+    const tot = ['Total', ...cats.map(c => { const fs = filas.filter(f => f.categoria === c && vend.some(v => v.id === f.id_vendedor)); return celda(fs.reduce((a, f) => a + n(f.kg_acum), 0), fs.reduce((a, f) => a + n(f.kg_mes_ant), 0)); })];
+    caja.append(matTabla(['Vendedor', ...cats.map(c => catNom(c))], [...lineas, tot], true));
+  } catch (e) { caja.append(el('p', 'hint', 'No se pudo cargar el avance por categoría de cada vendedor.')); }
 }
 async function matAvanceCategorias(caja, info) {
   try {
@@ -1056,13 +1068,37 @@ async function matCompromisosJefe(body, fecha) {
   const caja = el('section', 'mat-comp'); body.append(caja);
   const pintar = async () => {
     caja.replaceChildren(el('h4', null, '🎯 Compromisos y asistencia de hoy'));
-    const q = await sb.from('compromisos_dia').select('id_vendedor,kg_compromiso,kg_requerido,kg_minimo,clientes_compromiso,actualizado_en').eq('fecha', fecha);
+    const q = await sb.from('compromisos_dia').select('id_vendedor,kg_compromiso,kg_requerido,kg_minimo,clientes_compromiso,clientes_requerido,actualizado_en').eq('fecha', fecha);
     if (q.error) { caja.append(el('p', 'hint', msgErr(q.error))); return; }
     const por = new Map((q.data || []).map(x => [x.id_vendedor, x])), kgf = n => nf0.format(n) + ' kg';
     const vs = mat.vendedores.filter(v => v.id !== 1 || new Date(fecha + 'T12:00:00').getDay() === 1);
     const filas = vs.map(v => { const c = por.get(v.id); return [v.nombre_mostrar, c ? { t: 'Presente', c: 'mat-est2 est-ok' } : { t: 'Todavía no cargó', c: 'mat-est2 est-pend' }, c ? kgf(c.kg_compromiso) : '', c && c.clientes_compromiso != null ? nf0.format(c.clientes_compromiso) + ' clientes' : (c ? 'falta' : ''), c ? kgf(c.kg_requerido) : '']; });
     const pres = vs.filter(v => por.has(v.id)).length;
     caja.append(el('small', 'hint', 'Cada vendedor presente carga su compromiso de kilos y de clientes con compra: así queda registrada su asistencia a la matinal.'), matChips([['Presentes (con compromiso)', `${pres} de ${vs.length}`]]), matTabla(['Vendedor', 'Asistencia', 'Compromiso de kg', 'Compromiso de clientes', 'Hay que vender por día'], filas));
+    // El dueño de la matinal puede corregir o cargar el compromiso de cualquier vendedor (sin el mínimo del 75%)
+    const ed = el('details', 'mat-comp-edit'); ed.append(el('summary', null, '✏️ Editar compromisos'));
+    ed.append(el('small', 'hint', 'Cambiá los kilos o los clientes de un vendedor y tocá Guardar. Queda registrado como presente.'));
+    for (const v of vs) {
+      const c = por.get(v.id), fila = el('div', 'mat-comp-fila mat-comp-ed'), nom = el('b', null, v.nombre_mostrar);
+      const ik = el('input'), ic = el('input'), gu = el('button', 'btn sec', 'Guardar'), msg = el('span', 'mat-comp-msg');
+      ik.type = 'number'; ik.min = '1'; ik.step = '1'; ik.inputMode = 'numeric'; ik.placeholder = 'Kilos'; ik.value = c ? String(c.kg_compromiso) : ''; ik.setAttribute('aria-label', 'Kilos de ' + v.nombre_mostrar);
+      ic.type = 'number'; ic.min = '1'; ic.step = '1'; ic.inputMode = 'numeric'; ic.placeholder = 'Clientes'; ic.value = c && c.clientes_compromiso != null ? String(c.clientes_compromiso) : ''; ic.setAttribute('aria-label', 'Clientes de ' + v.nombre_mostrar);
+      gu.type = 'button';
+      gu.addEventListener('click', async () => {
+        const kg = Number(ik.value), cl = ic.value === '' ? null : Math.round(Number(ic.value));
+        if (!(kg > 0)) { msg.textContent = 'Poné los kilos.'; return; }
+        gu.disabled = true; msg.textContent = 'Guardando…';
+        try {
+          let req = c ? Number(c.kg_requerido) : null, reqC = c ? Number(c.clientes_requerido) : null;
+          if (req == null || isNaN(req)) { const d = await matRequerido(fecha, v.id); req = d.requerido; reqC = d.reqC; }
+          const r = await sb.rpc('compromiso_guardar', { p_fecha: fecha, p_vendedor: v.id, p_kg: kg, p_requerido: Math.round((req || 0) * 100) / 100, p_clientes: cl, p_clientes_req: Math.round((reqC || 0) * 100) / 100 });
+          if (r.error) throw r.error;
+          await pintar();
+        } catch (e) { msg.textContent = msgErr(e); gu.disabled = false; }
+      });
+      fila.append(nom, ik, ic, gu, msg); ed.append(fila);
+    }
+    caja.append(ed);
     const b = el('button', 'btn sec', 'Actualizar'); b.type = 'button'; b.onclick = pintar; caja.append(b);
   };
   await pintar();

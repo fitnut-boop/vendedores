@@ -21,7 +21,8 @@ const matEsPrimera = m => !mat.lista.some(x => x.id !== m.id && x.fecha.slice(0,
 // Fecha con la que se calcula el avance: la primera reunión del mes muestra el cierre del mes anterior
 const matFechaAvance = m => (matEsPrimera(m) ? iso(new Date(Number(m.fecha.slice(0, 4)), Number(m.fecha.slice(5, 7)) - 1, 0)) : m.fecha);
 // Obligatorio: los fijos y, en la primera reunión del mes, los reconocimientos
-const matOb = (t, m) => !!t.ob;
+// En la vespertina la ruta (la de mañana) es opcional: se puede destildar
+const matOb = (t, m) => !!t.ob && !(t.k === 'ruta' && m && m.tipo === 'vespertina');
 // Sugerido: opcional que queda ya marcado (los reconocimientos en la primera reunión del mes)
 const matSug = (t, m) => t.k === 'reconocimientos' && matEsPrimera(m);
 const matTema = k => MAT_TEMAS.find(t => t.k === k);

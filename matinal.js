@@ -695,7 +695,7 @@ function matCuerpo(body, t, e, datos, per, miId, av, extra) {
     });
   } else if (t.k === 'altas') {
     const meses = e.meses || 3;
-    if (esJefe && extra && extra.abm) matAbm(body, extra.abm, extra.padron, extra.meses);
+    if (esJefe && extra && extra.abm) matAbm(body, extra.abm, extra.padron, extra.meses, datos);
     body.append(el('p', 'mat-lead', `Detalle de altas de los últimos ${meses} meses y cuántas ya compraron`));
     matPorVendedor(body, datos, t.k, miId, v => `${v.altas.altas} altas · ${v.altas.compraron} compraron`, (c, v) => {
       if (!v.altas.detalle.length) c.append(el('p', 'hint', 'Sin altas en el período.'));
@@ -1464,41 +1464,39 @@ function matBarrasAB(serie) {
   return svg;
 }
 
-function matAbm(body, a, p, pm) {
+function matAbm(body, a, p, pm, datos) {
   const sg = v => (v > 0 ? '+' : v < 0 ? '−' : '') + nf0.format(Math.abs(v));
-  const corto = ym => matMesNombre(ym).slice(0, 3), mesN = matMesNombre(mat.actual.fecha.slice(0, 7));
+  const corto = ym => matMesNombre(ym).slice(0, 3);
   const serie = pm && pm.serie && pm.serie.length ? pm.serie.map(x => ({ ...x })) : [];
-  if (serie.length) {
-    serie[serie.length - 1].padron_fin = pm.actual;
-    const ult = serie[serie.length - 1], hace3 = serie[Math.max(0, serie.length - 4)], d3 = ult.padron_fin - hace3.padron_fin, crece = d3 >= 0;
-    const v = el('div', 'abm-veredicto ' + (crece ? 'sube' : 'baja'));
-    v.append(el('span', 'abm-flecha', crece ? '▲' : '▼'));
-    const tx = el('div'); tx.append(el('b', null, crece ? 'El padrón está creciendo' : 'El padrón está decreciendo'), el('span', null, `Hoy hay ${nf0.format(pm.actual)} clientes activos. En los últimos 3 meses ${crece ? 'ganamos' : 'perdimos'} ${nf0.format(Math.abs(d3))} (${sg(d3)}).`));
-    v.append(tx); body.append(v);
-    // 1) Altas hacia arriba, bajas hacia abajo, por mes
-    const p1 = matPanel('Altas y bajas por mes', 'Verde hacia arriba: clientes nuevos. Rojo hacia abajo: clientes dados de baja. Abajo de cada mes, el saldo.', matBarrasAB(serie.map(x => ({ et: corto(x.mes), up: x.altas, down: x.bajas }))));
-    body.append(p1);
+  const pv = a.por_vendedor || [];
+  const T = pv.reduce((o, v) => ({ altas: o.altas + v.altas, react: o.react + v.reactivados, bajas: o.bajas + v.bajas }), { altas: 0, react: 0, bajas: 0 });
+  const saldo = T.altas + T.react - T.bajas;
+  // 1) Lo importante: cuatro números
+  const K = el('div', 'mat-kcards');
+  const tarj = (et, val, nota, cl) => { const c = el('div', 'mat-kc' + (cl ? ' ' + cl : '')); c.append(el('small', null, et), el('b', null, val)); if (nota) c.append(el('span', null, nota)); return c; };
+  K.append(tarj('Altas', nf0.format(T.altas), 'últimos 30 días'), tarj('Reactivados', nf0.format(T.react), 'volvieron a comprar'),
+    tarj('Bajas de compra', nf0.format(T.bajas), '60+ días sin comprar', T.bajas ? 'baja' : ''), tarj('Saldo', sg(saldo), serie.length ? `padrón: ${nf0.format(pm.actual)} activos` : 'altas + reactivados − bajas', saldo >= 0 ? 'sube' : 'baja'));
+  body.append(K);
+  // 2) Un solo gráfico: altas y bajas por mes
+  if (serie.length) body.append(matPanel('Altas y bajas por mes', 'Verde hacia arriba: clientes nuevos. Rojo hacia abajo: bajas. Abajo de cada mes, el saldo.', matBarrasAB(serie.map(x => ({ et: corto(x.mes), up: x.altas, down: x.bajas })))));
+  // 3) Para actuar: por vendedor, a quién ir a buscar
+  const key = n => norm(String(n || ''));
+  const bajasDe = new Map(), altasSin = new Map();
+  for (const x of (a.bajas || [])) { const k = key(x.vendedor); if (!bajasDe.has(k)) bajasDe.set(k, []); bajasDe.get(k).push(x); }
+  for (const v of (datos || [])) altasSin.set(key(v.nombre), ((v.altas && v.altas.detalle) || []).filter(x => !x.compro));
+  const filas = pv.map(v => ({ v, b: bajasDe.get(key(v.nombre)) || [], s: altasSin.get(key(v.nombre)) || [] })).filter(o => o.b.length || o.s.length).sort((x, y) => (y.b.length + y.s.length) - (x.b.length + x.s.length));
+  body.append(el('h4', 'mat-sub-t', '🎯 A quién ir a buscar'));
+  body.append(el('small', 'hint', 'Clientes que dejaron de comprar (los de más volumen primero) y altas que todavía no compraron, por vendedor.'));
+  if (!filas.length) body.append(el('p', 'ped-ok', '✅ No hay clientes para recuperar.'));
+  for (const o of filas) {
+    const d = el('details', 'mat-vend'), sm = el('summary');
+    sm.append(el('b', null, o.v.nombre), el('span', null, `${o.b.length} para recuperar · ${o.s.length} altas sin comprar`));
+    d.append(sm); const c = el('div', 'mat-vend-c');
+    if (o.b.length) { c.append(el('h5', null, 'Dejaron de comprar')); c.append(matTabla(['Cliente', 'Sin comprar', 'Última compra', 'Bultos que compraba'], o.b.slice(0, 15).map(x => [clienteN(x.n, x.cliente), { t: nf0.format(x.dias) + ' días', c: 'mat-est2 ' + (x.dias > 120 ? 'est-mal' : 'est-pend') }, x.ult.split('-').reverse().join('/'), nf1.format(x.b180 || 0)]), 'cards')); if (o.b.length > 15) c.append(el('small', 'hint', `y ${o.b.length - 15} más de menor volumen`)); }
+    if (o.s.length) { c.append(el('h5', null, 'Altas que todavía no compraron')); c.append(matTabla(['Cliente', 'Alta'], o.s.slice(0, 15).map(x => [clienteN(x.id_cliente ?? x.n, x.cliente), x.alta]), 'cards')); }
+    d.append(c); body.append(d);
   }
-  // 2) Altas del mes de cada vendedor
-  const pv = p && p.por_vendedor ? p.por_vendedor : [];
-  if (pv.length) {
-    const tot = pv.reduce((x, v) => x + v.altas, 0);
-    const p2 = matPanel(`Altas de ${mesN} por vendedor`, `${nf0.format(tot)} altas asignadas a un vendedor. Verde oscuro: ya compraron; claro: todavía no.`, matColumnas(pv.map(v => ({ et: v.nombre, vals: [v.compraron, v.altas - v.compraron] })), ['#059669', '#a7f3d0'], { apilado: true }));
-    p2.append(matLeyenda([['#059669', 'Ya compraron'], ['#a7f3d0', 'Todavía no compraron']])); body.append(p2);
-  }
-  // 3) Cómo varía el padrón (clientes activos a fin de cada mes)
-  if (serie.length) body.append(matPanel('Cómo varía el padrón', 'Clientes activos al final de cada mes. Punto verde: ese mes subió; rojo: bajó.', matLinea(serie.map(x => ({ et: corto(x.mes), v: x.padron_fin })), '#14306f')));
-  body.append(el('small', 'hint', 'Altas y bajas según Chess (fecha de alta y de baja del cliente). El mes en curso está incompleto.'));
-  const det = el('details', 'mat-vend'); det.append(el('summary', null, 'Ver detalle por vendedor'));
-  const neto = v => (v.altas + v.reactivados) - v.bajas;
-  det.append(matTabla(['Vendedor', 'Altas (30 días)', 'Reactivados', 'Bajas (60+ días sin comprar)', 'Saldo'], (a.por_vendedor || []).map(v => [v.nombre, nf0.format(v.altas), nf0.format(v.reactivados), nf0.format(v.bajas), { t: sg(neto(v)), c: 'mat-est2 ' + (neto(v) > 0 ? 'est-ok' : neto(v) < 0 ? 'est-mal' : '') }])));
-  det.append(el('small', 'hint', 'Baja de compra: cliente que compraba y lleva 60 días o más sin comprar. Reactivado: volvió a comprar después de un tiempo.'));
-  if ((a.bajas || []).length) {
-    const d = el('details', 'mat-vend'); d.append(el('summary', null, `Clientes que dejaron de comprar (${a.bajas.length}, los de más volumen primero)`));
-    d.append(matTabla(['Cliente', 'Vendedor', 'Última compra', 'Días sin comprar', 'Bultos que compraba'], a.bajas.map(x => [`${x.cliente || ''} (N° ${x.n})`, x.vendedor || '—', x.ult.split('-').reverse().join('/'), nf0.format(x.dias), nf1.format(x.b180 || 0)]), true));
-    det.append(d);
-  }
-  body.append(det);
+  body.append(el('small', 'hint', 'Altas y bajas según Chess. Baja de compra: cliente que compraba y lleva 60 días o más sin comprar. El mes en curso está incompleto.'));
 }
 
 // Top 5 de productos más vendidos (kg y facturación estimada a precio de lista), del mes hasta hoy o de los últimos 30 días

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0a1a3f">
 <title>App Vendedores</title>
-<link rel="stylesheet" href="styles.css?v=202612219018">
+<link rel="stylesheet" href="styles.css?v=202612219019">
 </head>
 <body>
 <header class="top">
@@ -126,31 +126,32 @@
   </section>
 
   <div id="vistaRes">
-    <!-- Solo para el supervisor y los jefes: ver el avance con lo facturado, o sumando también los pedidos pendientes de facturar -->
-    <div id="modoFact" class="modo-fact" hidden>
-      <div class="pend-opc"><b>Sumar lo pendiente de facturar:</b>
-        <label><input type="checkbox" id="pendKg"> al volumen (kg)</label>
-        <label><input type="checkbox" id="pendCcc"> a clientes con compra</label>
-      </div>
-      <small id="modoNota"></small>
-    </div>
-    <label class="cmp-mes"><input type="checkbox" id="cmpMes"> Comparar con el mes anterior <small>(hasta el mismo día)</small></label>
     <section class="kcards" id="kCards"></section>
     <p id="resEstado" class="hint"></p>
     <div class="paneles">
       <section class="panel">
         <div class="panel-cab">
-          <div><h3>Proyección vs objetivo (kg)</h3><small>Proyectado al cierre ÷ objetivo · la línea marca el 100%</small></div>
+          <div><h3>Avance vs objetivo (kg)</h3><small id="notaKg">Real facturado ÷ objetivo · la línea marca el 100%</small></div>
+          <div class="seg-grupo">
+          <div class="seg" id="segPendKg" role="group" aria-label="Facturado o con pendiente" hidden>
+            <button type="button" data-p="0" class="on">Facturado</button>
+            <button type="button" data-p="1">+ Pendiente de facturar</button>
+          </div>
           <div class="seg" role="group" aria-label="Proveedor">
             <button type="button" data-k="total" class="on">Total</button>
             <button type="button" data-k="nestle">Nestlé</button>
             <button type="button" data-k="otros">Purina + Hileret</button>
           </div>
+          </div>
         </div>
         <div id="barrasKg" class="tbarras"></div>
       </section>
       <section class="panel">
-        <div class="panel-cab"><div><h3>Clientes con compra (CCC)</h3><small id="notaCcc">Real ÷ objetivo · la línea marca el 100%</small></div></div>
+        <div class="panel-cab"><div><h3>Clientes con compra (CCC)</h3><small id="notaCcc">Real ÷ objetivo · la línea marca el 100%</small></div>
+          <div class="seg" id="segPendCcc" role="group" aria-label="Facturado o con pendiente" hidden>
+            <button type="button" data-p="0" class="on">Facturado</button>
+            <button type="button" data-p="1">+ Pendiente de facturar</button>
+          </div></div>
         <div id="barrasCcc" class="tbarras"></div>
       </section>
     </div>
@@ -531,26 +532,26 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=202612219018"></script>
-<script src="app.js?v=202612219018"></script>
-<script src="gestion.js?v=202612219018"></script>
-<script src="tablero.js?v=202612219018"></script>
-<script src="reconocimientos.js?v=202612219018"></script>
-<script src="concursos.js?v=202612219018"></script>
-<script src="lista.js?v=202612219018"></script>
-<script src="cuenta.js?v=202612219018"></script>
-<script src="brenda.js?v=202612219018"></script>
-<script src="categorias.js?v=202612219018"></script>
-<script src="rechazos.js?v=202612219018"></script>
-<script src="acciones.js?v=202612219018"></script>
-<script src="recuperar.js?v=202612219018"></script>
-<script src="carpeta.js?v=202612219018"></script>
-<script src="escliente.js?v=202612219018"></script>
-<script src="segmentos.js?v=202612219018"></script>
-<script src="pdv.js?v=202612219018"></script>
-<script src="matinal.js?v=202612219018"></script>
-<script src="pedidos.js?v=202612219018"></script>
-<script src="unoauno.js?v=202612219018"></script>
-<script src="bees.js?v=202612219018"></script>
+<script src="config.js?v=202612219019"></script>
+<script src="app.js?v=202612219019"></script>
+<script src="gestion.js?v=202612219019"></script>
+<script src="tablero.js?v=202612219019"></script>
+<script src="reconocimientos.js?v=202612219019"></script>
+<script src="concursos.js?v=202612219019"></script>
+<script src="lista.js?v=202612219019"></script>
+<script src="cuenta.js?v=202612219019"></script>
+<script src="brenda.js?v=202612219019"></script>
+<script src="categorias.js?v=202612219019"></script>
+<script src="rechazos.js?v=202612219019"></script>
+<script src="acciones.js?v=202612219019"></script>
+<script src="recuperar.js?v=202612219019"></script>
+<script src="carpeta.js?v=202612219019"></script>
+<script src="escliente.js?v=202612219019"></script>
+<script src="segmentos.js?v=202612219019"></script>
+<script src="pdv.js?v=202612219019"></script>
+<script src="matinal.js?v=202612219019"></script>
+<script src="pedidos.js?v=202612219019"></script>
+<script src="unoauno.js?v=202612219019"></script>
+<script src="bees.js?v=202612219019"></script>
 </body>
 </html>

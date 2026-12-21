@@ -1840,3 +1840,5 @@ body.bloqueo #login{background:var(--bg)}
 .rech-graf .mat-barra-et{min-width:110px}
 .pend-opc input[type=checkbox]{width:20px;height:20px;min-height:0;padding:0;flex:none;margin:0}
 .pend-opc label{white-space:nowrap}
+.seg-grupo{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.seg[hidden]{display:none}

@@ -135,7 +135,7 @@ const beesMesNombre = mes => { const [a, m] = mes.split('-').map(Number); return
 
 /* ---------- Cálculo por vendedor ---------- */
 const beesPct = (a, b) => (b > 0 ? a / b * 100 : null);
-function beesCalc(datos) {
+function beesCalc(datos, vendo) {
   const filas = {}; const get = (id, rep) => { const k = id != null ? id : rep; return filas[k] || (filas[k] = { id, rep }); };
   const vis = (datos.visitas && datos.visitas.v) || [], gps = (datos.gps && datos.gps.v) || [], ven = (datos.ventas && datos.ventas.v) || [];
   for (const v of vis) Object.assign(get(v.id, v.rep), { plan: v.plan, gps2: v.gps2, vis: v.vis, jus: v.jus, nov: v.nov, tareas: beesPct(v.tef, v.tt), finalizacion: beesPct(v.tfi, v.tt), tt: v.tt, tef: v.tef });
@@ -143,11 +143,13 @@ function beesCalc(datos) {
   for (const v of ven) Object.assign(get(v.id, v.rep), { pedidos: v.pedidos, customer: v.customer, force: v.force, non: v.non });
   const L = Object.values(filas).map(f => {
     const gp = f.gplan > 0 ? beesPct(f.gok, f.gplan) : beesPct(f.gps2, f.plan);
-    return { ...f, gpsPct: gp, ordenes: f.pedidos > 0 ? beesPct(f.pedidos - (f.non || 0), f.pedidos) : null, custPed: f.pedidos > 0 ? beesPct(f.customer || 0, f.pedidos) : null };
+    // Órdenes BEES = pedidos que entraron por Bees ÷ (esos mismos + los que cargó el vendedor a mano por Vendo, según Chess)
+    const nv = vendo && f.id != null && vendo.has(f.id) ? vendo.get(f.id) : null, pb = (f.pedidos || 0) - (f.non || 0);
+    return { ...f, gpsPct: gp, pedBees: pb, pedVendo: nv, ordenes: f.pedidos > 0 && nv != null ? beesPct(pb, pb + nv) : null, custPed: f.pedidos > 0 ? beesPct(f.customer || 0, f.pedidos) : null };
   });
   const S = (k, ...c) => L.reduce((s, f) => s + (f[k] || 0), 0);
   const tot = { gpsPct: S('gplan') > 0 ? beesPct(S('gok'), S('gplan')) : beesPct(S('gps2'), S('plan')), tareas: beesPct(S('tef'), S('tt')),
-    ordenes: S('pedidos') > 0 ? beesPct(S('pedidos') - S('non'), S('pedidos')) : null, custPed: S('pedidos') > 0 ? beesPct(S('customer'), S('pedidos')) : null, plan: S('plan'), pedidos: S('pedidos') };
+    ordenes: L.some(f => f.pedVendo != null) ? beesPct(L.reduce((x, f) => x + (f.pedVendo != null ? f.pedBees : 0), 0), L.reduce((x, f) => x + (f.pedVendo != null ? f.pedBees + f.pedVendo : 0), 0)) : null, custPed: S('pedidos') > 0 ? beesPct(S('customer'), S('pedidos')) : null, plan: S('plan'), pedidos: S('pedidos') };
   return { filas: L, tot };
 }
 
@@ -164,7 +166,8 @@ async function beesPanel(mes, opciones) {
   if (r.error) { caja.append(el('p', 'hint', msgErr(r.error))); return caja; }
   const lista = r.data || [], fila = lista.find(x => x.mes === mes) || (o.ultimo ? lista[0] : null);
   if (!fila) { caja.append(el('p', 'hint', `Todavía no hay archivos de Bees de ${beesMesNombre(mes)}. Se bajan solos desde Drive (lunes y jueves).`)); return caja; }
-  const d = fila.datos, c = beesCalc(d), P = BEES_PESOS(fila.mes), t = c.tot;
+  const rv = await sb.rpc('bees_pedidos_vendo', { p_mes: fila.mes }), vendo = rv.error || !rv.data ? null : new Map((rv.data || []).map(x => [x.id, Number(x.vendo) || 0]));
+  const d = fila.datos, c = beesCalc(d, vendo), P = BEES_PESOS(fila.mes), t = c.tot;
   const archivos = [['visitas', 'Visitas por PDV'], ['gps', 'GPS por vendedor'], ['ventas', 'Ventas Visión General']];
   const hasta = d.visitas && d.visitas.hasta ? ` · visitas hasta el ${d.visitas.hasta.split('-').reverse().join('/')}` : '';
   const corr = (d.visitas && d.visitas.corrida) || (d.gps && d.gps.corrida) || (d.ventas && d.ventas.corrida);
@@ -174,14 +177,14 @@ async function beesPanel(mes, opciones) {
   K.append(
     tarjeta('GPS > 2 min', pc(t.gpsPct), t.gpsPct == null ? null : t.gpsPct / P.gps[0] * 100, [`Objetivo ${P.gps[0]}% · pesa ${P.gps[1]}%`], '', estado(t.gpsPct, P.gps[0])),
     tarjeta('Tareas (efectividad)', pc(t.tareas), t.tareas == null ? null : t.tareas / P.tar[0] * 100, [`Objetivo ${P.tar[0]}% · pesa ${P.tar[1]}%`], '', estado(t.tareas, P.tar[0])),
-    tarjeta('Órdenes BEES', pc(t.ordenes), t.ordenes == null ? null : t.ordenes / P.ord[0] * 100, [`Objetivo ${P.ord[0]}% · pesa ${P.ord[1]}%`, 'Pedidos cargados por Bees'], '', estado(t.ordenes, P.ord[0])),
-    tarjeta('CCC Customer', 'Pendiente', null, [`Objetivo ${P.cust[0]}% · pesa ${P.cust[1]}%`, t.custPed == null ? 'Falta definir el cálculo con Nestlé' : `Referencia: ${pc(t.custPed)} de los pedidos son Customer`], 'sin-medidor'));
+    tarjeta('Órdenes BEES', pc(t.ordenes), t.ordenes == null ? null : t.ordenes / P.ord[0] * 100, [`Objetivo ${P.ord[0]}% · pesa ${P.ord[1]}%`, 'Pedidos por Bees ÷ (Bees + cargados por Vendo)'], '', estado(t.ordenes, P.ord[0])),
+    tarjeta('CCC Customer', 'Pendiente', null, [`Objetivo ${P.cust[0]}% · pesa ${P.cust[1]}%`, 'Bees solo informa cantidad de pedidos, no cuántos clientes distintos compraron por Customer', t.custPed == null ? '' : `Referencia: ${pc(t.custPed)} de los pedidos son Customer`], 'sin-medidor'));
   caja.append(K);
   const col = (v, obj) => (v == null ? '—' : { t: nf0.format(v) + '%', c: 'mat-est2 ' + (v >= obj ? 'est-ok' : v >= obj - 5 ? 'est-parc' : 'est-mal') });
   const nombre = f => (f.id != null && nom[f.id]) || f.rep;
   const orden = [...c.filas].sort((a, b) => (b.gpsPct == null ? -1 : b.gpsPct) - (a.gpsPct == null ? -1 : a.gpsPct));
   caja.append(el('h4', 'mat-sub-t', 'Por vendedor'));
-  caja.append(matTabla(['Vendedor', 'GPS > 2 min', 'Tareas', 'Órdenes BEES', 'Visitas planificadas', 'Justificadas'], orden.map(f => [nombre(f), col(f.gpsPct, P.gps[0]), col(f.tareas, P.tar[0]), col(f.ordenes, P.ord[0]), f.plan != null ? nf0.format(f.plan) : (f.gplan != null ? nf0.format(f.gplan) : '—'), f.jus != null ? nf0.format(f.jus) : '—'])));
+  caja.append(matTabla(['Vendedor', 'GPS > 2 min', 'Tareas', 'Órdenes BEES', 'Pedidos Bees / Vendo', 'Visitas planificadas', 'Justificadas'], orden.map(f => [nombre(f), col(f.gpsPct, P.gps[0]), col(f.tareas, P.tar[0]), col(f.ordenes, P.ord[0]), f.pedVendo != null ? `${nf0.format(f.pedBees)} / ${nf0.format(f.pedVendo)}` : '—', f.plan != null ? nf0.format(f.plan) : (f.gplan != null ? nf0.format(f.gplan) : '—'), f.jus != null ? nf0.format(f.jus) : '—'])));
   const faltan = archivos.filter(([k]) => !d[k]).map(([, n]) => n);
   caja.append(el('small', 'hint', 'Verde = cumple el objetivo · amarillo = a menos de 5 puntos · rojo = lejos. Nestlé liquida con sus propios números: esto sirve para seguir el mes.' + (faltan.length ? ` Faltan cargar: ${faltan.join(', ')}.` : '')));
   if (esJefe && o.horario !== false) {
@@ -189,9 +192,10 @@ async function beesPanel(mes, opciones) {
     const H = (hr.data && hr.data.datos) || [];
     if (H.length) {
       const det = el('details', 'bees-hor'); det.append(el('summary', null, '🕘 Horario de ruta (solo supervisión)'));
-      det.append(el('small', 'hint', 'Entra tarde = primera visita después de las 9:30 · termina temprano = última antes de las 14:00. Es información para vos y Gonzalo: no se comparte con el equipo.'));
-      det.append(matTabla(['Vendedor', 'Días con ruta', 'Días que entró tarde', 'Min. tarde (prom.)', 'Días que terminó temprano', 'Min. temprano (prom.)'],
-        [...H].sort((a, b) => (b.tarde + b.temprano) - (a.tarde + a.temprano)).map(h => [nombre(h), h.dias, h.tarde, h.minTarde, h.temprano, h.minTemp])));
+      det.append(el('small', 'hint', 'Cuántos días del mes el vendedor arrancó la ruta después de las 9:30 o la terminó antes de las 14:00. Entre paréntesis, cuántos minutos fueron en promedio. Es información para vos y Gonzalo: no se comparte con el equipo.'));
+      const cel = (n, dias, min, txt) => (!n ? { t: '✓ Ningún día', c: 'mat-est2 est-ok' } : { t: `${n} de ${dias} días (${min} min ${txt})`, c: 'mat-est2 ' + (n / Math.max(1, dias) >= 0.3 ? 'est-mal' : 'est-parc') });
+      det.append(matTabla(['Vendedor', 'Días con ruta', 'Empezó tarde (después de las 9:30)', 'Terminó temprano (antes de las 14:00)'],
+        [...H].sort((a, b) => (b.tarde + b.temprano) - (a.tarde + a.temprano)).map(h => [nombre(h), String(h.dias), cel(h.tarde, h.dias, h.minTarde, 'tarde'), cel(h.temprano, h.dias, h.minTemp, 'antes')]), 'cards'));
       caja.append(det);
     }
   }

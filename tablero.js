@@ -12,8 +12,8 @@ const estadoDe = p => (p == null ? 'nd' : p >= 100 ? 'ok' : p >= 85 ? 'med' : 'b
 const NOMBRE_MES = m => MESES[m.getMonth()].charAt(0).toUpperCase() + MESES[m.getMonth()].slice(1);
 
 let mesRes = primerDia(new Date());
-let cmpMes = false;           // comparar contra el mes anterior (se tilda y destilda desde el Resumen)
-let pendKg = false, pendCcc = false;   // solo jefes: sumar lo pendiente de facturar al volumen (kg) y/o a los clientes con compra, por separado
+let cmpMes = true;            // siempre se compara contra el mes anterior (hasta el mismo día)
+let pendKg = false, pendCcc = false;   // solo jefes: en cada gráfico (kg / clientes con compra), ver solo lo facturado o sumar lo pendiente de facturar
 let kgSel = 'total';          // 'total' | 'nestle' | 'otros'
 let vistaRes = 'res';         // 'res' | 'bees'
 let feriados = null;          // Set de 'YYYY-MM-DD'
@@ -157,29 +157,15 @@ async function cargarResumen() {
   // Una nota de crédito de una venta del mes anterior no debe dejar al vendedor con kilos negativos: el avance mínimo es 0
   const sinNeg = v => (Number(v) < 0 ? 0 : v);
   let filas = (r.data || []).map(f => ({ ...f, kg_total: sinNeg(f.kg_total), kg_nestle: sinNeg(f.kg_nestle), kg_otros: sinNeg(f.kg_otros) })), pend = null;
-  // Solo supervisor y jefes: sumar lo que está pedido y todavía no se facturó (solo tiene sentido en el mes en curso)
-  const caja = $('#modoFact');
-  caja.hidden = !esJefe;
+  // Solo supervisor y jefes: lo pedido que todavía no se facturó (solo tiene sentido en el mes en curso); se puede sumar en cada gráfico
   const puede = esJefe && info.estado === 'en curso';
-  $('#pendKg').disabled = $('#pendCcc').disabled = !puede;
-  if ((pendKg || pendCcc) && puede) {
+  if (puede) {
     const rp = await sb.rpc('tablero_pendiente', { desde: iso(info.ini), hasta: iso(info.fin) });
-    if (rp.error) { est.textContent = msgErr(rp.error); pendKg = pendCcc = false; syncModo(); }
-    else {
-      const m = new Map((rp.data || []).map(x => [x.id_vendedor, x])), n = v => Number(v) || 0;
-      pend = { kg: 0, nes: 0, otr: 0, cli: 0 };
-      filas = filas.map(f => {
-        const p = m.get(f.id_vendedor); if (!p) return f;
-        const g = pendKg ? 1 : 0, c = pendCcc ? 1 : 0;
-        pend.kg += g * n(p.kg_total); pend.nes += g * n(p.kg_nestle); pend.otr += g * n(p.kg_otros); pend.cli += c * n(p.clientes_nuevos);
-        return { ...f, kg_total: n(f.kg_total) + g * n(p.kg_total), kg_nestle: n(f.kg_nestle) + g * n(p.kg_nestle), kg_otros: n(f.kg_otros) + g * n(p.kg_otros), clientes_con_compra: n(f.clientes_con_compra) + c * n(p.clientes_nuevos) };
-      });
-    }
-  } else if (pendKg || pendCcc) { pendKg = pendCcc = false; }
-  syncModo(pend);
+    if (!rp.error) pend = new Map((rp.data || []).map(x => [x.id_vendedor, x]));
+  }
+  if (!pend) pendKg = pendCcc = false;
   // Comparativo opcional contra el mes anterior, hasta el mismo día del mes (o el mes completo si el mes elegido ya cerró)
   let prev = null;
-  $('#cmpMes').checked = cmpMes;
   if (cmpMes) {
     const pi = new Date(mesRes.getFullYear(), mesRes.getMonth() - 1, 1), ult = new Date(pi.getFullYear(), pi.getMonth() + 1, 0);
     const dia = info.estado === 'en curso' ? Math.min(new Date().getDate(), ult.getDate()) : ult.getDate();
@@ -192,6 +178,7 @@ async function cargarResumen() {
     }
   }
   resDatos = { filas, info, pend, prev, objDe: ov?.data && ov.data !== iso(info.ini) ? ov.data : null };
+  syncModo();
   renderResumen();
 }
 
@@ -203,18 +190,15 @@ function lineaCmp(actual, anterior, fmt) {
   if (cambio != null) d.append(el('b', cambio >= 0 ? 'sube' : 'baja', `${cambio >= 0 ? '▲ +' : '▼ '}${nf0.format(cambio)}%`));
   return d;
 }
-$('#cmpMes').addEventListener('change', e => { cmpMes = e.target.checked; cargarResumen(); });
 
 // Marca el botón activo y explica qué se está viendo
-function syncModo(pend) {
-  $('#pendKg').checked = pendKg; $('#pendCcc').checked = pendCcc;
-  const nota = $('#modoNota'), partes = [];
-  if (pend && pendKg) partes.push(`${kgTxt(pend.kg)} de pedidos pendientes de facturar al volumen (Nestlé ${kgTxt(pend.nes)} · Purina + Hileret ${kgTxt(pend.otr)})`);
-  if (pend && pendCcc) partes.push(`${nf0.format(pend.cli)} clientes que todavía no compraron facturado a los clientes con compra`);
-  if (partes.length) nota.textContent = `Se suman ${partes.join(' y ')}. Es una simulación: lo oficial es lo facturado.`;
-  else nota.textContent = 'Solo se cuenta lo facturado, que es lo que suma al cumplimiento de los objetivos. Tildá lo que quieras simular con lo pendiente de facturar.';
+function syncModo() {
+  const hay = !!(resDatos && resDatos.pend);
+  for (const [id, on] of [['#segPendKg', pendKg], ['#segPendCcc', pendCcc]]) {
+    const g = $(id); g.hidden = !hay;
+    g.querySelectorAll('button').forEach(b => b.classList.toggle('on', (b.dataset.p === '1') === on));
+  }
 }
-for (const [id, set] of [['#pendKg', v => { pendKg = v; }], ['#pendCcc', v => { pendCcc = v; }]]) $(id).addEventListener('change', e => { if (e.target.disabled) return; set(e.target.checked); cargarResumen(); });
 
 function renderPills() {
   const cont = $('#mesPills'), hoy = new Date(), anio = mesRes.getFullYear();
@@ -266,7 +250,7 @@ function renderResumen() {
   const frase = $('#resFrase');
   if (!filas.length || tot.kg === 0) frase.textContent = 'Todavía no hay ventas registradas para este mes.';
   else {
-    frase.replaceChildren(document.createTextNode((resDatos.pend && pendKg) ? `Entre lo facturado y lo pendiente de facturar, Fitnut suma ${kgTxt(tot.kg)} en el mes` : `Fitnut lleva vendidos ${kgTxt(tot.kg)} en el mes`));
+    frase.replaceChildren(document.createTextNode(false ? '' : `Fitnut lleva vendidos ${kgTxt(tot.kg)} en el mes`));
     if (tot.objKg > 0 && T.est) {
       frase.append(` de un objetivo de ${kgTxt(tot.objKg)} (${nf0.format(T.pct)}%): `, el('b', 'f-' + T.est, ETQ[T.est].toLowerCase()), '.');
     } else if (tot.objKg > 0) frase.append(` de un objetivo de ${kgTxt(tot.objKg)} (${nf0.format(T.pct)}%).`);
@@ -296,7 +280,9 @@ const objetivoClientes = f => (Number(f.obj_clientes) > 0 ? Number(f.obj_cliente
 
 function renderBarrasKg() {
   const { filas, info } = resDatos, cont = $('#barrasKg');
-  const acum = f => Number(kgSel === 'total' ? f.kg_total : kgSel === 'nestle' ? f.kg_nestle : f.kg_otros);
+  const pm = resDatos.pend && pendKg ? resDatos.pend : null, campo = kgSel === 'total' ? 'kg_total' : kgSel === 'nestle' ? 'kg_nestle' : 'kg_otros';
+  const acum = f => Number(f[campo]) + (pm && pm.get(f.id_vendedor) ? Number(pm.get(f.id_vendedor)[campo]) || 0 : 0);
+  $('#notaKg').textContent = pm ? 'Facturado + pedidos pendientes de facturar (simulación; lo oficial es lo facturado) · la línea marca el 100%' : 'Real facturado ÷ objetivo · la línea marca el 100%';
   const obj = f => Number(kgSel === 'total' ? f.obj_kg : kgSel === 'nestle' ? f.obj_kg_nestle : f.obj_kg_otros) || 0;
   // % = real ÷ objetivo (datos hasta hoy). El estado sale del ritmo de venta, sin mostrar la proyección.
   const items = filas.filter(f => !esSupervisor(f)).map(f => {
@@ -308,23 +294,23 @@ function renderBarrasKg() {
   for (const i of items) {
     const pv = resDatos.prev?.porId.get(i.f.id_vendedor), pa = pv ? Number(kgSel === 'total' ? pv.kg_total : kgSel === 'nestle' ? pv.kg_nestle : pv.kg_otros) : null;
     const vsPrev = pa != null ? ` · ${resDatos.prev.mes}${resDatos.prev.completo ? '' : ' al día ' + resDatos.prev.dia}: ${kgTxt(pa)}${pa > 0 ? ` (${i.a >= pa ? '+' : ''}${nf0.format((i.a - pa) / pa * 100)}%)` : ''}` : '';
-    const detalle = `Real ${kgTxt(i.a)} · ${i.o > 0 ? `Objetivo ${kgTxt(i.o)} (${nf0.format(i.pct)}% logrado)` : 'sin objetivo cargado'}${vsPrev}`;
+    const detalle = `${pm ? 'Facturado + pendiente' : 'Real'} ${kgTxt(i.a)} · ${i.o > 0 ? `Objetivo ${kgTxt(i.o)} (${nf0.format(i.pct)}% logrado)` : 'sin objetivo cargado'}${vsPrev}`;
     cont.append(filaBarra(i.f.nombre, i.pct, valorFila(i.est, kgTxt(i.a)), detalle, i.a / maxA * 100, i.est || undefined));
   }
   if (!items.length) cont.append(el('p', 'hint', 'Sin datos para este mes.'));
 }
 
 function renderBarrasCcc() {
-  const { filas } = resDatos, cont = $('#barrasCcc');
+  const { filas } = resDatos, cont = $('#barrasCcc'), pc = resDatos.pend && pendCcc ? resDatos.pend : null;
   const items = filas.filter(f => !esSupervisor(f) && (Number(f.cartera) > 0 || Number(f.clientes_con_compra) > 0)).map(f => {
-    const o = objetivoClientes(f), real = Number(f.clientes_con_compra);
+    const o = objetivoClientes(f), real = Number(f.clientes_con_compra) + (pc && pc.get(f.id_vendedor) ? Number(pc.get(f.id_vendedor).clientes_nuevos) || 0 : 0);
     return { f, o, real, pct: o > 0 ? real / o * 100 : null };
   }).sort((x, y) => (y.pct ?? -1) - (x.pct ?? -1));
   cont.replaceChildren();
   for (const i of items) {
     const p = proyectar(i.real, resDatos.info), est = i.pct == null || p == null ? null : estadoDe(p / i.o * 100);
     cont.append(filaBarra(i.f.nombre, i.pct, valorFila(est, `${nf0.format(i.real)} clientes`),
-      `${nf0.format(i.real)} clientes con compra de ${nf0.format(i.o)} de objetivo (${nf0.format(i.f.pct_cobertura)}% de su padrón activo de ${nf0.format(i.f.cartera)})`, 0, est || undefined));
+      `${nf0.format(i.real)} clientes con compra${pc ? ' (facturado + pendiente)' : ''} de ${nf0.format(i.o)} de objetivo (${nf0.format(i.f.pct_cobertura)}% de su padrón activo de ${nf0.format(i.f.cartera)})`, 0, est || undefined));
   }
   if (!items.length) cont.append(el('p', 'hint', 'Sin datos para este mes.'));
   // nota con la regla del objetivo
@@ -332,6 +318,7 @@ function renderBarrasCcc() {
   for (const f of filas) { const k = Number(f.pct_cobertura); (grupos.get(k) || grupos.set(k, []).get(k)).push(f.nombre); }
   const base = [...grupos.entries()].sort((a, b) => b[1].length - a[1].length)[0];
   const otros = [...grupos.entries()].filter(g => g[0] !== base[0]).map(([p, n]) => `${n.join(' y ')} ${nf0.format(p)}%`);
+  if (pc) { $('#notaCcc').textContent = 'Facturado + clientes con pedido pendiente de facturar (simulación; lo oficial es lo facturado) · la línea marca el 100%'; return; }
   $('#notaCcc').textContent = base ? `Real ÷ objetivo (${nf0.format(base[0])}% del padrón activo${otros.length ? '; ' + otros.join('; ') : ''}) · la línea marca el 100%` : 'Real ÷ objetivo · la línea marca el 100%';
 }
 
@@ -348,6 +335,7 @@ document.querySelectorAll('.seg button[data-k]').forEach(b => b.addEventListener
   document.querySelectorAll('.seg button[data-k]').forEach(x => x.classList.toggle('on', x === b));
   if (resDatos) renderBarrasKg();
 }));
+for (const [id, set, render] of [['#segPendKg', v => { pendKg = v; }, () => renderBarrasKg()], ['#segPendCcc', v => { pendCcc = v; }, () => renderBarrasCcc()]]) $(id).addEventListener('click', e => { const b = e.target.closest('button'); if (!b || !resDatos) return; set(b.dataset.p === '1'); syncModo(); render(); });
 document.querySelectorAll('.subtabs button[data-v]').forEach(b => b.addEventListener('click', () => {
   vistaRes = b.dataset.v;
   document.querySelectorAll('.subtabs button[data-v]').forEach(x => x.classList.toggle('on', x === b));

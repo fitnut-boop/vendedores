@@ -60,7 +60,7 @@ function segTarjetas(filas, opts = {}) {
   }
   const cambia = t => t.s.sel !== t.x.segmento_actual && t.s.sel !== 'Otros';
   // Lo que ya se marcó (bien o cambio) se va pasando al fondo, antes de lo ya enviado; si se desmarca, vuelve a su lugar
-  const grupo = t => (t.hecho ? 2 : (cambia(t) || t.s.conf) ? 1 : 0);
+  const grupo = t => (t.hecho ? 2 : 0);   // lo que se va marcando mantiene su lugar; solo lo ya enviado va al final
   function ordenar() {
     if (!opts.ordenar) return;
     const orden = tarjetas.map((t, i) => ({ t, i })).sort((a, b) => grupo(a.t) - grupo(b.t) || (grupo(a.t) === 1 ? a.t.s.at - b.t.s.at : a.i - b.i));

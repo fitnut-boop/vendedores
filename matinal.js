@@ -7,6 +7,7 @@ const MAT_TEMAS = [
   { k: 'reconocimientos', ico: '🏅', n: 'Reconocimientos', ayuda: 'Dos reconocimientos para hacer seguimiento y empujar a los vendedores: el de la semana anterior y el del mes anterior. Se sugiere en la primera reunión del mes.', texto: true },
   { k: 'pedidos', ico: '🧾', n: 'Pedidos cargados', ob: true },
   { k: 'entregas', ico: '🚚', n: 'Pedidos entregados y no entregados', ob: true },
+  { k: 'rechazos', ico: '🚫', n: 'Análisis de rechazos', ayuda: 'Cada vendedor ve sus rechazos (clientes, motivos y evolución) y Mati ve los de todos, más los clientes con más rechazos de los últimos 3 meses.' },
   { k: 'ruta', ico: '🗺️', n: 'Análisis de la ruta del día (en la vespertina, la de mañana)', ob: true },
   { k: 'compromiso', ico: '🎯', n: 'Compromiso del día', ob: true },
   { k: 'agenda', ico: '🗓️', n: 'Agenda de Mati', ayuda: 'Lo que hace Mati en el día: salidas con los vendedores, reuniones y otras actividades, ordenadas por horario. Los vendedores la ven para saber dónde está.' },
@@ -580,6 +581,7 @@ function matSeguridad(body) {
 }
 function matCuerpo(body, t, e, datos, per, miId, av, extra) {
   if (t.k === 'ctasctes') { matCtasCtes(body, miId); if (e && e.txt) body.append(el('p', 'mat-txt', e.txt)); return; }
+  if (t.k === 'rechazos') { matRechazos(body); if (e && e.txt) body.append(el('p', 'mat-txt', e.txt)); return; }
   if (t.k === 'agenda') { matAgenda(body, mat.actual.fecha); if (e && e.txt) body.append(el('p', 'mat-txt', e.txt)); return; }
   if (t.k === 'seguridad') { matSeguridad(body); if (e && e.txt) body.append(el('p', 'mat-txt', e.txt)); return; }
   if (t.k === 'avance') { if (matEsPrimera(mat.actual)) body.append(el('p', 'hint', 'Primera reunión del mes: se muestra el cierre del mes anterior.')); matAvance(body, av); return; }

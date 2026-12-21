@@ -1798,3 +1798,5 @@ body.bloqueo #login{background:var(--bg)}
 .mat-emerg-it{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;align-items:center;text-decoration:none;color:inherit;border:1.5px solid #f0c4bf;background:#fdeae8;border-radius:14px;padding:12px 14px;min-height:56px}
 .mat-emerg-n{grid-row:1/3;font-size:26px;font-weight:800;color:#c2362b;min-width:56px;text-align:center}
 .mat-emerg-t b{font-size:15px}.mat-emerg-it small{color:#5b6477}
+
+.mat-buscar{width:100%;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px;font:inherit;font-size:15px;margin:6px 0 8px}

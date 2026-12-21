@@ -1,4 +1,5 @@
 /* Matinal / vespertina: Mati la arma (temas, archivos, notas) y cada vendedor la sigue con sus propios datos. */
+const MAT_MAX_LISTA = 6;
 const MAT_LOGISTICA = 'https://ruteando.advantageconsultora.com/vendedores.html';
 const MAT_TEMAS = [
   { k: 'seguridad', ico: '🚨', n: 'Contactos de seguridad', ob: true },
@@ -90,14 +91,26 @@ function matPanelJefe() {
   fila.append(lt, lv, lf, crear); izq.append(fila); caja.append(izq);
   if (mat.lista.length || mat.uno.length) {
     const der = el('section', 'card mat-hist'); der.append(el('h3', null, 'Reuniones'));
-    const ul = el('div', 'mat-lista');
-    for (const m of [...mat.lista, ...mat.uno].sort((x, y) => (y.fecha + y.creada_en).localeCompare(x.fecha + x.creada_en))) {
-      const b = el('button', 'mat-it' + (mat.actual && mat.actual.id === m.id ? ' on' : ''));
-      b.type = 'button';
-      b.append(el('b', null, m.tipo === 'uno_a_uno' ? '1 a 1 · ' + matNombreVend(m.id_vendedor) + ' · ' + matFecha(m.fecha) : (m.tipo === 'matinal' ? 'Matinal ' : 'Vespertina ') + matFecha(m.fecha)), el('span', 'mat-est ' + m.estado, { borrador: 'Borrador', activa: 'Activa', cerrada: 'Cerrada' }[m.estado]));
-      b.addEventListener('click', () => { mat.actual = m; mat.editando = m.estado === 'borrador'; matRender(); });
-      ul.append(b);
+    const ul = el('div', 'mat-lista'), todas = [...mat.lista, ...mat.uno].sort((x, y) => (y.fecha + y.creada_en).localeCompare(x.fecha + x.creada_en));
+    const textoDe = m => norm((m.tipo === 'uno_a_uno' ? '1 a 1 ' + matNombreVend(m.id_vendedor) : (m.tipo === 'matinal' ? 'Matinal' : 'Vespertina')) + ' ' + matFecha(m.fecha) + ' ' + m.fecha + ' ' + ({ borrador: 'Borrador', activa: 'Activa', cerrada: 'Cerrada' }[m.estado] || ''));
+    const pintarLista = q => {
+      ul.replaceChildren();
+      const n = norm(q || ''), vis = n ? todas.filter(m => textoDe(m).includes(n)) : todas.slice(0, MAT_MAX_LISTA);
+      for (const m of vis) {
+        const b = el('button', 'mat-it' + (mat.actual && mat.actual.id === m.id ? ' on' : ''));
+        b.type = 'button';
+        b.append(el('b', null, m.tipo === 'uno_a_uno' ? '1 a 1 · ' + matNombreVend(m.id_vendedor) + ' · ' + matFecha(m.fecha) : (m.tipo === 'matinal' ? 'Matinal ' : 'Vespertina ') + matFecha(m.fecha)), el('span', 'mat-est ' + m.estado, { borrador: 'Borrador', activa: 'Activa', cerrada: 'Cerrada' }[m.estado]));
+        b.addEventListener('click', () => { mat.actual = m; mat.editando = m.estado === 'borrador'; matRender(); });
+        ul.append(b);
+      }
+      if (!vis.length) ul.append(el('p', 'hint', 'No hay reuniones con esa búsqueda.'));
+      else if (!n && todas.length > MAT_MAX_LISTA) ul.append(el('p', 'hint', `Se muestran las ${MAT_MAX_LISTA} más recientes. Buscá por fecha, tipo o vendedor para ver las demás (${todas.length} en total).`));
+    };
+    if (todas.length > MAT_MAX_LISTA) {
+      const bus = el('input', 'mat-buscar'); bus.type = 'search'; bus.placeholder = 'Buscar reunión: fecha, tipo, vendedor…'; bus.setAttribute('aria-label', 'Buscar reunión');
+      bus.addEventListener('input', () => pintarLista(bus.value)); der.append(bus);
     }
+    pintarLista('');
     der.append(ul); caja.append(der);
   }
   return caja;

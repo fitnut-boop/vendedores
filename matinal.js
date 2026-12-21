@@ -9,6 +9,7 @@ const MAT_TEMAS = [
   { k: 'entregas', ico: '🚚', n: 'Pedidos entregados y no entregados', ob: true },
   { k: 'ruta', ico: '🗺️', n: 'Análisis de la ruta del día (en la vespertina, la de mañana)', ob: true },
   { k: 'compromiso', ico: '🎯', n: 'Compromiso del día', ob: true },
+  { k: 'agenda', ico: '🗓️', n: 'Agenda de Mati', ayuda: 'Lo que hace Mati en el día: salidas con los vendedores, reuniones y otras actividades, ordenadas por horario. Los vendedores la ven para saber dónde está.' },
   { k: 'ejecucion', ico: '📸', n: 'Ejecución', ayuda: 'Cómo gestionar las ejecuciones y en qué hacer foco. Las fotos nuevas se cargan desde el Gestor de PDV.', texto: true },
   { k: 'stock', ico: '📦', n: 'Stock', ayuda: 'Productos con muchos días de stock que hay que salir a vender y los de pocos días, para cuidar la venta.', archivos: true, texto: true },
   { k: 'altas', ico: '🆕', n: 'Análisis ABM', ayuda: 'Altas, bajas y reactivaciones de clientes por vendedor: quiénes entraron, quiénes dejaron de comprar y quiénes volvieron. El plazo es para el detalle de altas.', meses: true },
@@ -577,6 +578,7 @@ function matSeguridad(body) {
   body.append(g);
 }
 function matCuerpo(body, t, e, datos, per, miId, av, extra) {
+  if (t.k === 'agenda') { matAgenda(body, mat.actual.fecha); if (e && e.txt) body.append(el('p', 'mat-txt', e.txt)); return; }
   if (t.k === 'seguridad') { matSeguridad(body); if (e && e.txt) body.append(el('p', 'mat-txt', e.txt)); return; }
   if (t.k === 'avance') { if (matEsPrimera(mat.actual)) body.append(el('p', 'hint', 'Primera reunión del mes: se muestra el cierre del mes anterior.')); matAvance(body, av); return; }
   if (t.k === 'reconocimientos') { matReconocimientos(body, av, e); return; }
@@ -1001,6 +1003,74 @@ function matStock(body, s) {
   elegir((G.find(g => g.l.length) || G[0]).k);
 }
 
+
+/* ---------- Agenda de Mati (tema opcional): Mati la arma, los vendedores la ven ---------- */
+const AG_TIPOS = { salida: '🚗 Salida con vendedor', reunion: '👥 Reunión', otro: '📌 Otro' };
+const agHora = h => (h ? String(h).slice(0, 5) : '');
+async function matAgenda(body, fecha0) {
+  const caja = el('section', 'mat-agenda'); body.append(caja);
+  let fecha = fecha0, filas = [];
+  const nomV = id => { const v = (mat.vendedores || []).find(x => x.id === id); return v ? v.nombre_mostrar : 'Vendedor ' + id; };
+  const cab = el('div', 'ag-cab'), lista = el('div', 'ag-lista'), form = el('div', 'ag-form');
+  const tit = el('h4'), ant = el('button', 'btn sec', '‹'), sig = el('button', 'btn sec', '›'); ant.type = sig.type = 'button'; ant.setAttribute('aria-label', 'Día anterior'); sig.setAttribute('aria-label', 'Día siguiente');
+  const mover = n => { const d = new Date(fecha + 'T12:00:00'); d.setDate(d.getDate() + n); fecha = iso(d); cargar(); };
+  ant.onclick = () => mover(-1); sig.onclick = () => mover(1);
+  cab.append(ant, tit, sig); caja.append(cab, lista);
+  const orden = xs => [...xs].sort((a, b) => (a.hora_ini ? 0 : 1) - (b.hora_ini ? 0 : 1) || String(a.hora_ini || '').localeCompare(String(b.hora_ini || '')) || a.orden - b.orden || String(a.creado_en).localeCompare(String(b.creado_en)));
+  const pintar = () => {
+    const t = new Date(fecha + 'T12:00:00').toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' });
+    tit.textContent = '🗓️ Agenda de Mati · ' + t.charAt(0).toUpperCase() + t.slice(1);
+    ant.hidden = sig.hidden = !esJefe;
+    lista.replaceChildren();
+    const xs = orden(filas);
+    if (!xs.length) lista.append(el('p', 'hint', esJefe ? 'Todavía no cargaste nada para este día.' : 'Mati no cargó actividades para este día.'));
+    xs.forEach((a, i) => {
+      const c = el('div', 'ag-it ' + a.tipo), hr = el('div', 'ag-hr', a.hora_ini ? agHora(a.hora_ini) + (a.hora_fin ? ' – ' + agHora(a.hora_fin) : '') : 'Sin hora'), cu = el('div', 'ag-cu');
+      cu.append(el('b', null, a.titulo), el('small', null, AG_TIPOS[a.tipo] + (a.vendedores.length ? ' · con ' + a.vendedores.map(nomV).join(', ') : '')));
+      if (a.notas) cu.append(el('p', null, a.notas));
+      c.append(hr, cu);
+      if (esJefe) {
+        const ac = el('div', 'ag-ac');
+        const btn = (t, tl, fn, off) => { const b = el('button', 'btn sec', t); b.type = 'button'; b.title = tl; b.setAttribute('aria-label', tl); b.disabled = !!off; b.onclick = fn; return b; };
+        const swap = async j => { const o = xs[j]; if (!o) return; const [x, y] = [a.orden, o.orden]; a.orden = y === x ? (j < i ? x - 1 : x + 1) : y; o.orden = x; await Promise.all([sb.from('agenda_mati').update({ orden: a.orden }).eq('id', a.id), sb.from('agenda_mati').update({ orden: o.orden }).eq('id', o.id)]); pintar(); };
+        ac.append(btn('↑', 'Subir', () => swap(i - 1), i === 0), btn('↓', 'Bajar', () => swap(i + 1), i === xs.length - 1), btn('✏️', 'Editar', () => editar(a)), btn('🗑️', 'Quitar', async () => { if (!confirm('¿Quitar "' + a.titulo + '" de la agenda?')) return; const q = await sb.from('agenda_mati').delete().eq('id', a.id); if (q.error) { alert(msgErr(q.error)); return; } filas = filas.filter(x => x.id !== a.id); pintar(); }));
+        c.append(ac);
+      }
+      lista.append(c);
+    });
+  };
+  const editar = a => {
+    form.replaceChildren();
+    const h = el('input'), h2 = el('input'), ti = el('input'), no = el('textarea'), tp = el('select'), chips = el('div', 'ag-vend'), sel = new Set(a ? a.vendedores : []);
+    h.type = h2.type = 'time'; h.value = a ? agHora(a.hora_ini) : ''; h2.value = a ? agHora(a.hora_fin) : ''; h.setAttribute('aria-label', 'Desde'); h2.setAttribute('aria-label', 'Hasta');
+    ti.type = 'text'; ti.placeholder = 'Qué hace (ej.: Salida con Tomás a la zona norte)'; ti.value = a ? a.titulo : ''; ti.setAttribute('aria-label', 'Actividad');
+    no.placeholder = 'Notas (opcional)'; no.rows = 2; no.value = a && a.notas ? a.notas : '';
+    for (const [k, t] of Object.entries(AG_TIPOS)) { const o = el('option', null, t); o.value = k; tp.append(o); } tp.value = a ? a.tipo : 'salida';
+    for (const v of (mat.vendedores || [])) { const b = el('button', 'mat-area', v.nombre_mostrar); b.type = 'button'; b.setAttribute('aria-pressed', sel.has(v.id)); b.classList.toggle('on', sel.has(v.id)); b.onclick = () => { if (sel.has(v.id)) sel.delete(v.id); else sel.add(v.id); b.classList.toggle('on', sel.has(v.id)); b.setAttribute('aria-pressed', sel.has(v.id)); }; chips.append(b); }
+    const ok = el('button', 'btn', a ? 'Guardar cambios' : '＋ Agregar a la agenda'), ca = el('button', 'btn sec', 'Cancelar'), msg = el('span', 'mat-comp-msg'); ok.type = ca.type = 'button';
+    ca.onclick = () => { form.replaceChildren(); nuevo(); };
+    ok.onclick = async () => {
+      if (!ti.value.trim()) { msg.textContent = 'Poné qué actividad es.'; return; }
+      ok.disabled = true; msg.textContent = 'Guardando…';
+      const fila = { fecha, hora_ini: h.value || null, hora_fin: h2.value || null, titulo: ti.value.trim(), tipo: tp.value, vendedores: [...sel], notas: no.value.trim() || null };
+      const q = a ? await sb.from('agenda_mati').update(fila).eq('id', a.id).select().single() : await sb.from('agenda_mati').insert({ ...fila, orden: filas.reduce((m, x) => Math.max(m, x.orden), 0) + 1 }).select().single();
+      if (q.error) { msg.textContent = msgErr(q.error); ok.disabled = false; return; }
+      if (a) Object.assign(a, q.data); else filas.push(q.data);
+      form.replaceChildren(); pintar(); nuevo();
+    };
+    const l1 = el('div', 'mat-fila'); l1.append(el('label', null, 'Desde '), h, el('label', null, ' hasta '), h2, tp);
+    form.append(el('h5', null, a ? 'Editar actividad' : 'Agregar actividad'), l1, ti, el('small', 'hint', 'Con quién (tocá a los vendedores que participan):'), chips, no, ok, a ? ca : '', msg);
+  };
+  const nuevo = () => { if (!esJefe || form.childElementCount) return; const b = el('button', 'btn sec', '＋ Agregar actividad'); b.type = 'button'; b.onclick = () => { form.replaceChildren(); editar(null); }; form.append(b); };
+  if (esJefe) { caja.append(form); nuevo(); }
+  async function cargar() {
+    lista.replaceChildren(el('p', 'hint', 'Cargando…'));
+    const q = await sb.from('agenda_mati').select('*').eq('fecha', fecha);
+    if (q.error) { lista.replaceChildren(el('p', 'hint', /does not exist|schema cache/i.test(q.error.message) ? 'Todavía no está creada la agenda en la base. Avisá al administrador.' : msgErr(q.error))); return; }
+    filas = q.data || []; form.replaceChildren(); nuevo(); pintar();
+  }
+  await cargar();
+}
 
 /* ---------- Reconocimientos: dos tipos, el de la semana anterior y el del mes anterior (para hacer seguimiento y empujar a los vendedores) ---------- */
 function matReconocimientos(body, av, e) {

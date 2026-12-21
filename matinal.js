@@ -4,7 +4,7 @@ const MAT_LOGISTICA = 'https://ruteando.advantageconsultora.com/vendedores.html'
 const MAT_TEMAS = [
   { k: 'seguridad', ico: '🚨', n: 'Contactos de seguridad', ob: true },
   { k: 'avance', ico: '📈', n: 'Avance de objetivos', ob: true },
-  { k: 'reconocimientos', ico: '🏅', n: 'Reconocimientos', ayuda: 'Lo mejor de cada vendedor del mes que cerró. Se sugiere en la primera reunión del mes; en esa reunión el avance muestra el cierre del mes anterior.', texto: true },
+  { k: 'reconocimientos', ico: '🏅', n: 'Reconocimientos', ayuda: 'Dos reconocimientos para hacer seguimiento y empujar a los vendedores: el de la semana anterior y el del mes anterior. Se sugiere en la primera reunión del mes.', texto: true },
   { k: 'pedidos', ico: '🧾', n: 'Pedidos cargados', ob: true },
   { k: 'entregas', ico: '🚚', n: 'Pedidos entregados y no entregados', ob: true },
   { k: 'ruta', ico: '🗺️', n: 'Análisis de la ruta del día (en la vespertina, la de mañana)', ob: true },
@@ -1002,30 +1002,66 @@ function matStock(body, s) {
 }
 
 
-/* ---------- Reconocimientos: lo mejor de cada vendedor del mes que cerró ---------- */
+/* ---------- Reconocimientos: dos tipos, el de la semana anterior y el del mes anterior (para hacer seguimiento y empujar a los vendedores) ---------- */
 function matReconocimientos(body, av, e) {
-  if (!av || av.error || !av.filas || !av.filas.length) { body.append(el('p', 'hint', av && av.error ? av.error : 'Sin datos para armar los reconocimientos.')); return; }
-  const n = v => Math.max(0, Number(v) || 0), mes = new Date(av.mes + 'T12:00:00');
-  const prev = new Map(((av.prev && av.prev.filas) || []).map(f => [f.id_vendedor, f]));
-  const pc = (a, o) => (o > 0 ? a / o * 100 : null);
-  const vs = av.filas.filter(f => !esSupervisor(f)).map(f => {
-    const kg = n(f.kg_total), pa = prev.get(f.id_vendedor), pk = pa ? n(pa.kg_total) : 0, oc = objetivoClientes(f);
-    return { nombre: f.nombre, kg, cumpl: pc(kg, n(f.obj_kg)), crec: pk > 0 ? (kg - pk) / pk * 100 : null, cob: pc(n(f.clientes_con_compra), oc), altas: n(f.altas), nes: pc(n(f.kg_nestle), n(f.obj_kg_nestle)), otr: pc(n(f.kg_otros), n(f.obj_kg_otros)) };
+  const f = (mat.actual && mat.actual.fecha) || iso(new Date()), d = new Date(f + 'T12:00:00');
+  // Semana anterior completa (lunes a domingo) y la anterior a esa, para medir el crecimiento
+  const lun = new Date(d); lun.setDate(d.getDate() - ((d.getDay() + 6) % 7) - 7);
+  const dom = new Date(lun); dom.setDate(lun.getDate() + 6);
+  const lun0 = new Date(lun); lun0.setDate(lun.getDate() - 7);
+  const dom0 = new Date(lun0); dom0.setDate(lun0.getDate() + 6);
+  const mesAnt = new Date(d.getFullYear(), d.getMonth() - 1, 1);
+  const tabs = el('div', 'mat-chips'), cont = el('div');
+  let modo = 'sem'; const cache = {};
+  const pintar = async () => {
+    tabs.replaceChildren(...[['sem', '📅 De la semana'], ['mes', `🗓️ De ${NOMBRE_MES(mesAnt)}`]].map(([k, t]) => { const b = el('button', 'btn ' + (modo === k ? '' : 'sec'), t); b.type = 'button'; b.onclick = () => { modo = k; pintar(); }; return b; }));
+    cont.replaceChildren(el('p', 'hint', 'Cargando…'));
+    try {
+      if (modo === 'sem') {
+        if (!cache.sem) {
+          const [r, r0] = await Promise.all([sb.rpc('tablero_publico', { desde: iso(lun), hasta: iso(dom) }), sb.rpc('tablero_publico', { desde: iso(lun0), hasta: iso(dom0) })]);
+          if (r.error) throw r.error;
+          cache.sem = { filas: r.data || [], prev: r0.error ? [] : (r0.data || []) };
+        }
+        cont.replaceChildren(); await cargarFeriados();
+        // objetivo esperado de la semana = objetivo del mes × días hábiles de la semana ÷ días hábiles del mes (solo si la semana cae en un único mes)
+        const mismo = lun.getMonth() === dom.getMonth(), ini = primerDia(lun), fin = new Date(lun.getFullYear(), lun.getMonth() + 1, 0);
+        const factor = mismo ? contarHabiles(lun, dom) / Math.max(1, contarHabiles(ini, fin)) : null;
+        matRecRender(cont, { semana: true, filas: cache.sem.filas, prev: cache.sem.prev, factor, titulo: `Reconocimientos de la semana · del ${matFecha(iso(lun))} al ${matFecha(iso(dom))}`, comp: 'la semana anterior' });
+      } else {
+        if (!cache.mes) cache.mes = await matAvanceDatos(iso(new Date(d.getFullYear(), d.getMonth(), 0)));
+        const a = cache.mes; cont.replaceChildren();
+        if (!a || a.error) { cont.append(el('p', 'hint', a && a.error ? a.error : 'Sin datos del mes anterior.')); return; }
+        matRecRender(cont, { semana: false, filas: a.filas, prev: (a.prev && a.prev.filas) || [], titulo: `Reconocimientos de ${NOMBRE_MES(mesAnt)} ${mesAnt.getFullYear()}`, comp: 'el mes anterior' });
+      }
+    } catch (err) { cont.replaceChildren(el('p', 'hint', msgErr(err))); }
+  };
+  body.append(tabs, cont);
+  if (e && e.txt) body.append(el('p', 'mat-txt', e.txt));
+  pintar();
+}
+function matRecRender(body, o) {
+  if (!o.filas || !o.filas.length) { body.append(el('p', 'hint', 'Sin datos para armar los reconocimientos.')); return; }
+  const n = v => Math.max(0, Number(v) || 0), prev = new Map((o.prev || []).map(f => [f.id_vendedor, f]));
+  const pc = (a, ob) => (ob > 0 ? a / ob * 100 : null), pct = v => nf0.format(v) + '%';
+  const vs = o.filas.filter(f => !esSupervisor(f)).map(f => {
+    const kg = n(f.kg_total), pa = prev.get(f.id_vendedor), pk = pa ? n(pa.kg_total) : 0, oc = objetivoClientes(f), ccc = n(f.clientes_con_compra);
+    const objSem = o.semana ? (o.factor != null ? n(f.obj_kg) * o.factor : 0) : n(f.obj_kg);
+    return { nombre: f.nombre, kg, cumpl: pc(kg, objSem), crec: pk > 0 ? (kg - pk) / pk * 100 : null, cob: o.semana ? ccc : pc(ccc, oc), altas: n(f.altas),
+      nes: o.semana ? n(f.kg_nestle) : pc(n(f.kg_nestle), n(f.obj_kg_nestle)), otr: o.semana ? n(f.kg_otros) : pc(n(f.kg_otros), n(f.obj_kg_otros)) };
   });
-  const pct = v => nf0.format(v) + '%';
   const M = [
-    { k: 'cumpl', ico: '🏆', t: 'Mayor cumplimiento del objetivo', f: pct },
+    { k: 'cumpl', ico: '🏆', t: o.semana ? 'Mayor cumplimiento de lo esperado en la semana' : 'Mayor cumplimiento del objetivo', f: pct },
     { k: 'kg', ico: '📦', t: 'Mayor volumen vendido', f: v => kgTxt(v) },
-    { k: 'crec', ico: '📈', t: 'Mayor crecimiento contra el mes anterior', f: v => (v >= 0 ? '+' : '') + pct(v) },
-    { k: 'cob', ico: '🎯', t: 'Mejor cobertura de clientes', f: pct },
+    { k: 'crec', ico: '📈', t: `Mayor crecimiento contra ${o.comp}`, f: v => (v >= 0 ? '+' : '') + pct(v) },
+    { k: 'cob', ico: '🎯', t: o.semana ? 'Más clientes con compra' : 'Mejor cobertura de clientes', f: o.semana ? v => nf0.format(v) + ' clientes' : pct },
     { k: 'altas', ico: '🆕', t: 'Más clientes nuevos (altas)', f: v => nf0.format(v) },
-    { k: 'nes', ico: '🥇', t: 'Mejor cumplimiento Nestlé', f: pct },
-    { k: 'otr', ico: '🥈', t: 'Mejor cumplimiento Purina + Hileret', f: pct }
+    { k: 'nes', ico: '🥇', t: o.semana ? 'Más kilos Nestlé' : 'Mejor cumplimiento Nestlé', f: o.semana ? kgTxt : pct },
+    { k: 'otr', ico: '🥈', t: o.semana ? 'Más kilos Purina + Hileret' : 'Mejor cumplimiento Purina + Hileret', f: o.semana ? kgTxt : pct }
   ];
-  const rank = {}; // rank[k] = lista ordenada de vendedores con dato
+  const rank = {};
   for (const m of M) rank[m.k] = vs.filter(v => v[m.k] != null && v[m.k] > 0).sort((a, b) => b[m.k] - a[m.k]);
-  const nom = NOMBRE_MES(mes);
-  body.append(el('p', 'mat-lead', `Reconocimientos de ${nom} ${mes.getFullYear()}`));
+  body.append(el('p', 'mat-lead', o.titulo));
   const grid = el('div', 'mat-premios');
   for (const m of M) {
     const r = rank[m.k]; if (!r.length) continue;
@@ -1036,20 +1072,21 @@ function matReconocimientos(body, av, e) {
     grid.append(c);
   }
   body.append(grid);
-
+  // Seguimiento: dónde quedó cada uno, para empujar a los que vienen más atrás
   body.append(el('h4', 'mat-sub-t', 'Lo mejor de cada uno'));
   const lista = el('div', 'mat-mejor');
   for (const v of vs) {
-    // el logro en el que mejor quedó: menor puesto; si empata, el de mayor porcentaje de cumplimiento
     let mejor = null;
     for (const m of M) { const r = rank[m.k]; const pos = r.indexOf(v) + 1; if (!pos) continue; if (!mejor || pos < mejor.pos) mejor = { m, pos, n: r.length }; }
     const c = el('div', 'mat-mej'); c.append(el('b', null, v.nombre));
     if (mejor) c.append(el('span', null, `${mejor.m.ico} ${mejor.pos}° en ${mejor.m.t.toLowerCase()}`), el('small', null, mejor.m.f(v[mejor.m.k])));
-    else c.append(el('span', null, 'Sin datos del mes'));
+    else c.append(el('span', null, 'Sin datos del período'));
     lista.append(c);
   }
   body.append(lista);
-  if (e && e.txt) body.append(el('p', 'mat-txt', e.txt));
+  // Quiénes vienen más atrás en kilos (para empujarlos)
+  const atras = vs.filter(v => v.cumpl != null).sort((a, b) => a.cumpl - b.cumpl).slice(0, 3);
+  if (atras.length) body.append(el('p', 'hint', '📌 Para empujar: ' + atras.map(v => `${v.nombre} (${pct(v.cumpl)} ${o.semana ? 'de lo esperado' : 'del objetivo'})`).join(' · ')));
 }
 
 

@@ -1817,3 +1817,11 @@ body.bloqueo #login{background:var(--bg)}
 .ag-form input[type=text],.ag-form textarea{width:100%;margin:6px 0}
 .ag-vend{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
 @media (max-width:560px){.ag-it{grid-template-columns:1fr}.ag-ac{justify-content:flex-end}}
+
+.cc-it{border:1px solid var(--line);border-radius:12px;background:#fff;padding:10px 12px;margin:8px 0}
+.cc-it.ayuda{border-color:#f0b429;background:#fff9e8}
+.cc-cab{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px}.cc-imp{font-weight:700;color:#b91c1c;font-variant-numeric:tabular-nums}
+.cc-ctl{display:grid;grid-template-columns:minmax(150px,1fr) 150px minmax(160px,2fr);gap:8px;margin-top:8px}
+.cc-ctl select,.cc-ctl input{padding:8px 10px;border:1px solid var(--line);border-radius:10px;font:inherit;min-width:0;width:100%}
+@media (max-width:640px){.cc-ctl{grid-template-columns:1fr}}
+.mat-cc-ayuda{margin:12px 0}

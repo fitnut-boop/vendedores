@@ -10,6 +10,7 @@ const MAT_TEMAS = [
   { k: 'ruta', ico: '🗺️', n: 'Análisis de la ruta del día (en la vespertina, la de mañana)', ob: true },
   { k: 'compromiso', ico: '🎯', n: 'Compromiso del día', ob: true },
   { k: 'agenda', ico: '🗓️', n: 'Agenda de Mati', ayuda: 'Lo que hace Mati en el día: salidas con los vendedores, reuniones y otras actividades, ordenadas por horario. Los vendedores la ven para saber dónde está.' },
+  { k: 'ctasctes', ico: '💳', n: 'Ctas ctes', ayuda: 'Cómo viene cada vendedor con sus cuentas corrientes (cantidad contra la semana anterior, importe contra el mes anterior). Cada vendedor revisa las suyas y marca cuáles necesitan ayuda de Mati; Mati ve todas las que hay que ayudar a gestionar.' },
   { k: 'ejecucion', ico: '📸', n: 'Ejecución', ayuda: 'Cómo gestionar las ejecuciones y en qué hacer foco. Las fotos nuevas se cargan desde el Gestor de PDV.', texto: true },
   { k: 'stock', ico: '📦', n: 'Stock', ayuda: 'Productos con muchos días de stock que hay que salir a vender y los de pocos días, para cuidar la venta.', archivos: true, texto: true },
   { k: 'altas', ico: '🆕', n: 'Análisis ABM', ayuda: 'Altas, bajas y reactivaciones de clientes por vendedor: quiénes entraron, quiénes dejaron de comprar y quiénes volvieron. El plazo es para el detalle de altas.', meses: true },
@@ -578,6 +579,7 @@ function matSeguridad(body) {
   body.append(g);
 }
 function matCuerpo(body, t, e, datos, per, miId, av, extra) {
+  if (t.k === 'ctasctes') { matCtasCtes(body, miId); if (e && e.txt) body.append(el('p', 'mat-txt', e.txt)); return; }
   if (t.k === 'agenda') { matAgenda(body, mat.actual.fecha); if (e && e.txt) body.append(el('p', 'mat-txt', e.txt)); return; }
   if (t.k === 'seguridad') { matSeguridad(body); if (e && e.txt) body.append(el('p', 'mat-txt', e.txt)); return; }
   if (t.k === 'avance') { if (matEsPrimera(mat.actual)) body.append(el('p', 'hint', 'Primera reunión del mes: se muestra el cierre del mes anterior.')); matAvance(body, av); return; }
@@ -1003,6 +1005,70 @@ function matStock(body, s) {
   elegir((G.find(g => g.l.length) || G[0]).k);
 }
 
+
+/* ---------- Ctas ctes (tema opcional): evolución por vendedor y gestión de cada cuenta ---------- */
+const CC_ESTADOS = { vendedor: 'Lo gestiono yo', mati: '🙋 Necesito ayuda de Mati', gon: 'Hablar con Gon' };
+async function matCtasCtes(body, miId) {
+  const caja = el('section', 'mat-cc'); body.append(caja); caja.append(el('p', 'hint', 'Cargando cuentas corrientes…'));
+  const hoy = iso(new Date()), hace = n => { const d = new Date(); d.setDate(d.getDate() - n); return iso(d); }, mesAnt = (() => { const d = new Date(); d.setMonth(d.getMonth() - 1); return iso(d); })();
+  const [cc, ges, his] = await Promise.all([
+    sb.from('cuentas_corrientes').select('codigo,nombre,comprobantes,saldo,vencido,id_vendedor,vendedor,ultima_gestion,antiguedad').limit(5000),
+    sb.from('cc_gestion').select('*'),
+    sb.from('cc_historial').select('*').gte('fecha', mesAnt).order('fecha')]);
+  caja.replaceChildren();
+  if (cc.error) { caja.append(el('p', 'hint', msgErr(cc.error))); return; }
+  if (ges.error) { caja.append(el('p', 'hint', /does not exist|schema cache/i.test(ges.error.message) ? 'Todavía no está creada la gestión de ctas ctes en la base. Avisá al administrador.' : msgErr(ges.error))); return; }
+  const n = v => Number(v) || 0, g = new Map((ges.data || []).map(x => [x.codigo, x])), filas = (cc.data || []).filter(x => x.id_vendedor != null && x.id_vendedor !== 0);
+  const nomV = id => { const v = (mat.vendedores || []).find(x => x.id === id); return v ? v.nombre_mostrar : 'Vendedor ' + id; };
+  const mias = esJefe && miId == null ? filas : filas.filter(x => x.id_vendedor === miId);
+  if (!mias.length) { caja.append(el('p', 'hint', 'No hay cuentas corrientes para mostrar.')); return; }
+  // Evolución: cantidad contra la semana anterior, importe contra el mes anterior (el historial se arma solo cada vez que se cargan las cuentas)
+  const hist = his.data || [], cercano = (idV, desde) => { const xs = hist.filter(h => h.id_vendedor === idV && h.fecha <= desde); return xs.length ? xs[xs.length - 1] : null; };
+  const varTxt = (a, b, fmt) => (b == null ? { t: fmt(a) } : { t: `${fmt(a)} ${a >= b ? '▲' : '▼'} ${b > 0 ? nf0.format(Math.abs((a - b) / b * 100)) + '%' : ''}`.trim(), c: 'mat-est2 ' + (a <= b ? 'est-ok' : 'est-mal') });   // en deuda, bajar es bueno
+  const peso = v => '$ ' + nf0.format(v);
+  const ids = [...new Set(mias.map(x => x.id_vendedor))].sort((a, b) => nomV(a).localeCompare(nomV(b), 'es'));
+  const resumen = ids.map(id => {
+    const xs = mias.filter(x => x.id_vendedor === id), cant = xs.length, saldo = xs.reduce((s, x) => s + n(x.saldo), 0), venc = xs.reduce((s, x) => s + n(x.vencido), 0);
+    const sem = cercano(id, hace(7)), mes = cercano(id, mesAnt), ayuda = xs.filter(x => (g.get(x.codigo) || {}).estado === 'mati').length;
+    return [nomV(id), varTxt(cant, sem ? sem.cuentas : null, nf0.format.bind(nf0)), varTxt(saldo, mes ? n(mes.saldo) : null, peso), varTxt(venc, mes ? n(mes.vencido) : null, peso), ayuda ? { t: '🙋 ' + ayuda, c: 'mat-est2 est-pend' } : '—'];
+  });
+  caja.append(el('h4', null, '💳 Cómo vienen las cuentas corrientes'));
+  caja.append(matTabla(['Vendedor', 'Cuentas (vs. semana anterior)', 'Deuda total (vs. mes anterior)', 'Deuda vencida (vs. mes anterior)', 'Piden ayuda'], resumen, true));
+  const primera = hist.length ? hist[0].fecha : hoy;
+  if (!hist.some(h => h.fecha <= hace(7))) caja.append(el('small', 'hint', `La comparación con la semana anterior aparece desde el ${matFecha(iso(new Date(new Date(primera + 'T12:00:00').getTime() + 7 * 86400000)))}, y la del mes anterior desde el ${matFecha(iso(new Date(new Date(primera + 'T12:00:00').getTime() + 30 * 86400000)))}: el historial empezó a guardarse el ${matFecha(primera)}.`));
+  // Cuentas que necesitan ayuda de Mati
+  const pide = mias.filter(x => (g.get(x.codigo) || {}).estado === 'mati');
+  const blq = el('div', 'mat-cc-ayuda'); blq.append(el('h4', null, `🙋 Necesitan ayuda de Mati (${pide.length})`));
+  if (!pide.length) blq.append(el('p', 'hint', 'Ninguna por ahora.'));
+  else blq.append(matTabla(['Cliente', 'Vendedor', 'Vencido', 'Total', 'Comentario'], pide.sort((a, b) => n(b.vencido) - n(a.vencido)).map(x => [clienteN(x.codigo, x.nombre), nomV(x.id_vendedor), peso(n(x.vencido)), peso(n(x.saldo)), (g.get(x.codigo) || {}).nota || '']), true));
+  caja.append(blq);
+  // Las cuentas de cada vendedor: revisar y marcar cuáles necesitan ayuda
+  caja.append(el('h4', null, esJefe && miId == null ? 'Cuentas por vendedor' : 'Tus cuentas corrientes'), el('small', 'hint', 'Elegí cómo se gestiona cada una, poné la fecha en la que el cliente se comprometió a pagar y un comentario. Se guarda solo.'));
+  const tarjeta = x => {
+    const prev = g.get(x.codigo) || { estado: 'vendedor' }, c = el('div', 'cc-it' + (prev.estado === 'mati' ? ' ayuda' : ''));
+    const cab = el('div', 'cc-cab'); cab.append(el('b', null, clienteN(x.codigo, x.nombre)), el('span', 'cc-imp', `Vencido ${peso(n(x.vencido))} · Total ${peso(n(x.saldo))}`));
+    c.append(cab, el('small', null, `${x.comprobantes} comp. · ${x.antiguedad != null ? x.antiguedad + ' días' : ''}${x.ultima_gestion ? ' · últ. gestión ' + matFecha(String(x.ultima_gestion).slice(0, 10)) : ''}`));
+    const sel = el('select'); sel.setAttribute('aria-label', 'Gestión de ' + x.nombre);
+    for (const [k, t] of Object.entries(CC_ESTADOS)) { const o = el('option', null, t); o.value = k; sel.append(o); } sel.value = prev.estado;
+    const fe = el('input'); fe.type = 'date'; fe.value = prev.compromiso || ''; fe.setAttribute('aria-label', 'Fecha de compromiso de pago');
+    const nt = el('input'); nt.type = 'text'; nt.placeholder = 'Comentario'; nt.value = prev.nota || ''; nt.setAttribute('aria-label', 'Comentario');
+    const msg = el('span', 'mat-comp-msg');
+    const guardar = async () => {
+      msg.textContent = 'Guardando…';
+      const fila = { codigo: x.codigo, estado: sel.value, compromiso: fe.value || null, nota: nt.value.trim() || null, actualizado: new Date().toISOString() };
+      const q = await sb.from('cc_gestion').upsert(fila).select().single();
+      if (q.error) { msg.textContent = msgErr(q.error); return; }
+      g.set(x.codigo, q.data); c.classList.toggle('ayuda', sel.value === 'mati'); msg.textContent = '✓ Guardado';
+      setTimeout(() => { if (msg.textContent === '✓ Guardado') msg.textContent = ''; }, 2500);
+    };
+    sel.onchange = guardar; fe.onchange = guardar; nt.onchange = guardar;
+    const f = el('div', 'cc-ctl'); f.append(sel, fe, nt); c.append(f, msg); return c;
+  };
+  const ordenar = xs => [...xs].sort((a, b) => ((g.get(b.codigo) || {}).estado === 'mati') - ((g.get(a.codigo) || {}).estado === 'mati') || n(b.vencido) - n(a.vencido));
+  if (esJefe && miId == null) {
+    for (const id of ids) { const xs = mias.filter(x => x.id_vendedor === id), d = el('details', 'mat-vend'); d.append(el('summary', null, `${nomV(id)} · ${xs.length} cuentas · vencido ${peso(xs.reduce((s, x) => s + n(x.vencido), 0))}`)); ordenar(xs).forEach(x => d.append(tarjeta(x))); caja.append(d); }
+  } else ordenar(mias).forEach(x => caja.append(tarjeta(x)));
+}
 
 /* ---------- Agenda de Mati (tema opcional): Mati la arma, los vendedores la ven ---------- */
 const AG_TIPOS = { salida: '🚗 Salida con vendedor', reunion: '👥 Reunión', otro: '📌 Otro' };

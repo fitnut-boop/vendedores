@@ -1422,12 +1422,62 @@ function matImgSrc(im, url, a) {
 
 /* ---------- Ejecución: solo la posibilidad de cargar ejecuciones nuevas ---------- */
 function matEjecucion(body, fs) {
-  // No se muestran fotos ya cargadas: solo la posibilidad de cargar ejecuciones nuevas (en el Gestor de PDV)
+  // Vendedores: botón para cargar una gestión nueva (pantalla del Gestor de PDV). Quien conduce la matinal: además, panel con todo lo cargado.
   const sec = el('section', 'mat-ejec');
-  sec.append(el('h5', null, '📸 Cargar ejecuciones nuevas'), el('p', 'hint', 'Sacá la foto de la ejecución y subila al Gestor de PDV: queda guardada con el cliente y la categoría.'));
-  const b = el('button', 'btn', '📸 Cargar una ejecución nueva'); b.type = 'button';
+  sec.append(el('h5', null, '📸 Cargar una gestión nueva'), el('p', 'hint', 'Sacá la foto de la ejecución y subila al Gestor de PDV: queda guardada con el cliente y la categoría.'));
+  const b = el('button', 'btn', '📸 Cargar una gestión nueva'); b.type = 'button';
   b.addEventListener('click', () => { document.querySelector('[data-tab="vend"]')?.click(); setTimeout(() => document.querySelector('[data-sub="pdv"]')?.click(), 150); });
   sec.append(b); body.append(sec);
+  if (esJefe) matEjecPanel(body);
+}
+async function matEjecPanel(body) {
+  const caja = el('section', 'mat-ejec-panel'); body.append(caja);
+  caja.append(el('h5', null, '🗂️ Todas las ejecuciones cargadas'));
+  const mes = el('input'); mes.type = 'month'; mes.value = iso(new Date()).slice(0, 7); mes.setAttribute('aria-label', 'Mes');
+  const selV = el('select'); selV.setAttribute('aria-label', 'Quién cargó'); const est = el('p', 'hint'), lista = el('div', 'mat-ejec-lista');
+  const barra = el('div', 'mat-fila'); barra.append(mes, selV); caja.append(barra, est, lista);
+  let datos = [];
+  const pintar = () => {
+    lista.replaceChildren();
+    const v = selV.value, fs = datos.filter(g => !v || g.quien === v);
+    est.textContent = fs.length ? `${fs.length} gestion${fs.length === 1 ? '' : 'es'} cargada${fs.length === 1 ? '' : 's'}.` : 'No hay gestiones cargadas en este mes.';
+    let dia = null, grid = null;
+    for (const g of fs) {
+      const d = String(g.fecha).slice(0, 10);
+      if (d !== dia) { dia = d; const t = new Date(d + 'T12:00:00').toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' }); lista.append(el('h4', 'pdv-repo-dia', t.charAt(0).toUpperCase() + t.slice(1))); grid = el('div', 'pdv-repo-grid'); lista.append(grid); }
+      const card = el('figure', 'pdv-card'), info = el('figcaption', 'pdv-card-info');
+      if (g.media.length) {
+        const m = g.media[0], src = sb.storage.from('pdv-fotos').getPublicUrl(m.ruta).data.publicUrl, marco = el('div', 'pdv-card-img');
+        if (m.tipo === 'video') { const vi = el('video', 'pdv-th'); vi.src = src; vi.controls = true; vi.preload = 'metadata'; vi.setAttribute('playsinline', ''); marco.append(vi); }
+        else { const im = el('img', 'pdv-th'); im.src = src; im.loading = 'lazy'; im.alt = 'Ejecución de ' + g.cliente; im.addEventListener('click', () => pdvVerFoto(src)); marco.append(im); }
+        if (g.media.length > 1) marco.append(el('span', 'pdv-card-tag', `+${g.media.length - 1} más`));
+        card.append(marco);
+      }
+      info.append(el('b', null, clienteN(g.n, g.cliente)));
+      const fila = el('div', 'pdv-card-meta'); if (g.categoria) fila.append(el('span', 'pdv-chip', g.categoria)); if (g.quien) fila.append(el('span', 'pdv-card-quien', '👤 ' + g.quien));
+      info.append(fila); if (g.situacion) info.append(el('small', null, g.situacion));
+      card.append(info); grid.append(card);
+    }
+  };
+  const cargar = async () => {
+    est.textContent = 'Cargando…'; lista.replaceChildren();
+    const d0 = mes.value + '-01', d1 = iso(new Date(Number(mes.value.slice(0, 4)), Number(mes.value.slice(5, 7)), 1));
+    const q = await sb.from('pdv_gestiones').select('id,n,fecha,por,categoria,situacion').gte('fecha', d0).lt('fecha', d1).order('fecha', { ascending: false }).limit(500);
+    if (q.error) { est.textContent = msgErr(q.error); return; }
+    const gs = q.data || [], ids = gs.map(g => g.id), ns = [...new Set(gs.map(g => g.n))], ps = [...new Set(gs.map(g => g.por).filter(Boolean))];
+    const [md, cl, pf] = await Promise.all([
+      ids.length ? sb.from('pdv_media').select('gestion_id,ruta,tipo,orden').in('gestion_id', ids).order('orden') : { data: [] },
+      ns.length ? sb.from('clientes').select('n,razon,fantasia').in('n', ns) : { data: [] },
+      ps.length ? sb.from('perfiles').select('id,nombre').in('id', ps) : { data: [] }]);
+    const med = new Map(); for (const m of md.data || []) { if (!med.has(m.gestion_id)) med.set(m.gestion_id, []); med.get(m.gestion_id).push(m); }
+    const cn = new Map((cl.data || []).map(c => [c.n, c.razon || c.fantasia])), pn = new Map((pf.data || []).map(x => [x.id, x.nombre]));
+    datos = gs.map(g => ({ ...g, media: med.get(g.id) || [], cliente: cn.get(g.n) || '', quien: pn.get(g.por) || '' }));
+    const prev = selV.value; selV.replaceChildren(new Option('Todos los vendedores', ''));
+    [...new Set(datos.map(g => g.quien).filter(Boolean))].sort().forEach(n => selV.append(new Option(n, n))); selV.value = prev && [...selV.options].some(o => o.value === prev) ? prev : '';
+    pintar();
+  };
+  mes.addEventListener('change', cargar); selV.addEventListener('change', pintar);
+  await cargar();
 }
 
 /* ---------- Revisión de segmentos de clientes (tema opcional) ----------

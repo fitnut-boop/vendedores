@@ -1800,3 +1800,8 @@ body.bloqueo #login{background:var(--bg)}
 .mat-emerg-t b{font-size:15px}.mat-emerg-it small{color:#5b6477}
 
 .mat-buscar{width:100%;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px;font:inherit;font-size:15px;margin:6px 0 8px}
+
+.cat-tr.clic{cursor:pointer}.cat-tr.clic:hover,.cat-tr.clic:focus-visible{background:#eef3ff;outline:none}
+.cat-tr.abierta{background:#eef3ff}
+.cat-desg{border:1px solid var(--line);border-radius:12px;background:#fff;padding:10px 14px;margin:4px 0 10px}
+.cat-desg h4{margin:4px 0}.cat-desg-b{margin-top:10px}.cat-desg-b h5{margin:6px 0}

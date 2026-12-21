@@ -99,3 +99,35 @@ $$;
 revoke execute on function categorias_por_vendedor(date, date) from public, anon;
 grant execute on function categorias_por_vendedor(date, date) to authenticated;
 
+
+-- Desglose de una categoría: por segmento, por producto y por vendedor (kg del mes y del mes anterior hasta el mismo día)
+create or replace function categoria_detalle(desde date, hasta date, p_cat text)
+returns table (tipo text, clave text, nombre text, kg_acum numeric, kg_mes_ant numeric)
+language plpgsql stable security definer set search_path = public as $f$
+begin
+  if not es_jefe() then raise exception 'Solo supervisores'; end if;
+  return query
+  with cv as (
+    select distinct on (rc.id_cliente) rc.id_cliente, r.id_vendedor
+    from rutas r join ruta_clientes rc on (rc.id_sucursal, rc.id_fuerza, rc.id_modo, rc.id_ruta) = (r.id_sucursal, r.id_fuerza, r.id_modo, r.id_ruta)
+    where not coalesce(r.anulada, false) and r.id_vendedor is not null order by rc.id_cliente, r.id_ruta),
+  seg as (
+    select a.id_articulo, coalesce(nullif(ac.segmento, ''), mm.segmento) sg, ac.descripcion
+    from (select id_articulo from articulos_cat union select id_articulo from articulos_segmento_manual) a
+    left join articulos_cat ac on ac.id_articulo = a.id_articulo left join articulos_segmento_manual mm on mm.id_articulo = a.id_articulo),
+  lim as (select date_trunc('month', desde)::date m0, (date_trunc('month', desde) - interval '1 month')::date a0,
+          least((date_trunc('month', desde) - interval '1 month')::date + (hasta - date_trunc('month', desde)::date), (date_trunc('month', desde) - interval '1 day')::date) a1),
+  v as (
+    select s.id_articulo, s.sg, s.descripcion, cv.id_vendedor,
+           a.bultos * p.kg_bulto kg, (a.fecha between lim.m0 and hasta) es_act
+    from ventas_art a join articulos_peso p on p.id_articulo = a.id_articulo join seg s on s.id_articulo = a.id_articulo
+    left join cv on cv.id_cliente = a.id_cliente cross join lim
+    where categoria_de(s.sg) = upper(p_cat) and ((a.fecha between lim.m0 and hasta) or (a.fecha between lim.a0 and lim.a1)))
+  select 'seg'::text, coalesce(v.sg, '—'), coalesce(v.sg, 'Sin segmento'), coalesce(sum(kg) filter (where es_act), 0), coalesce(sum(kg) filter (where not es_act), 0) from v group by v.sg
+  union all
+  select 'art', v.id_articulo::text, coalesce(v.descripcion, 'Artículo ' || v.id_articulo), coalesce(sum(kg) filter (where es_act), 0), coalesce(sum(kg) filter (where not es_act), 0) from v group by v.id_articulo, v.descripcion
+  union all
+  select 'vend', coalesce(v.id_vendedor::text, '—'), coalesce(vc.nombre_mostrar, 'Sin vendedor'), coalesce(sum(kg) filter (where es_act), 0), coalesce(sum(kg) filter (where not es_act), 0) from v left join vendedores_config vc on vc.id = v.id_vendedor group by v.id_vendedor, vc.nombre_mostrar;
+end $f$;
+revoke execute on function categoria_detalle(date, date, text) from public, anon;
+grant execute on function categoria_detalle(date, date, text) to authenticated;

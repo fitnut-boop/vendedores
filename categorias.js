@@ -83,6 +83,7 @@ async function cargarCategorias() {
     const barra = el('span', 'cat-barra'), i = el('i', e), m = el('u');
     i.style.width = f.pct == null ? '0%' : Math.min(100, Math.max(0, f.pct) / 130 * 100) + '%'; m.style.left = (100 / 130 * 100) + '%'; barra.append(i, m);
     const col = v => el('span', 'num ' + (v == null ? '' : v >= 0 ? 'sube' : 'baja'), catPctTxt(v));
+    if (!f.total && !f.cat.startsWith('Nestlé') && esJefe) { r.classList.add('clic'); r.tabIndex = 0; r.setAttribute('role', 'button'); r.setAttribute('aria-expanded', 'false'); r.title = 'Tocá para ver el desglose'; const ab = () => catDesglose(r, f, info, corte); r.addEventListener('click', ab); r.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ab(); } }); }
     r.append(el('span', 'nom', f.total ? f.cat : catNom(f.cat)), el('span', 'num', nf1.format(f.acum)), el('span', 'num', nf1.format(f.proy)),
       el('span', 'num', f.obj != null ? nf1.format(f.obj) : '—'), el('b', 'num ' + e, f.pct == null ? '—' : nf1.format(f.pct) + '%'), barra, col(f.vsAnio), col(f.vsMes),
       el('span', 'num', f.kgDia == null ? '—' : nf1.format(f.kgDia)), el('span', 'cat-est ' + e, e === 'ok' ? 'En ritmo' : e === 'bajo' ? 'Atrasado' : '—'));
@@ -158,4 +159,32 @@ async function cargarCCC() {
   cont.replaceChildren(tabla);
   $('#catNota').textContent = 'Cliente con compra = compró esa categoría o segmento en el mes (neto positivo, sin contar devoluciones). Los segmentos del plan (Cápsulas DG, Torrados sin la presentación de 40 g y Bebidas Polvo) tienen objetivo de Nestlé; los objetivos por categoría son los de Gonzalo y se repiten de un mes al otro hasta que los cambie. Total y Nestlé cuentan clientes únicos (un cliente que compró varias categorías cuenta una sola vez).' +
     ' La proyección sigue el mismo ritmo que los kilos.';
+}
+
+// Desglose de una categoría (al tocar su fila): por segmento, por producto y por vendedor, contra el mes anterior al mismo día
+async function catDesglose(fila, f, info, corte) {
+  const sig = fila.nextElementSibling;
+  if (sig && sig.classList.contains('cat-desg')) { sig.remove(); fila.setAttribute('aria-expanded', 'false'); fila.classList.remove('abierta'); return; }
+  fila.setAttribute('aria-expanded', 'true'); fila.classList.add('abierta');
+  const caja = el('div', 'cat-desg'); caja.append(el('p', 'hint', 'Cargando el desglose…')); fila.after(caja);
+  const r = await sb.rpc('categoria_detalle', { desde: iso(info.ini), hasta: iso(corte), p_cat: f.cat });
+  if (r.error) { caja.replaceChildren(el('p', 'hint', /does not exist|schema cache/i.test(r.error.message) ? 'Todavía no está creado el desglose en la base. Avisá al administrador.' : msgErr(r.error))); return; }
+  const n = v => Number(v) || 0, filas = r.data || [];
+  const celda = (a, p) => {
+    if (!a && !p) return { t: '—' };
+    if (!(p > 0)) return { t: kgTxt(a) + ' · nuevo', c: 'mat-est2 est-ok' };
+    const v = (a - p) / p * 100;
+    return { t: `${kgTxt(a)} ${v >= 0 ? '▲' : '▼'} ${nf0.format(Math.abs(v))}%`, c: 'mat-est2 ' + (v >= 0 ? 'est-ok' : 'est-mal') };
+  };
+  const bloque = (tit, tipo, max) => {
+    let xs = filas.filter(x => x.tipo === tipo && (n(x.kg_acum) > 0 || n(x.kg_mes_ant) > 0)).sort((a, b) => n(b.kg_acum) - n(a.kg_acum));
+    if (!xs.length) return null;
+    const total = xs.length; if (max) xs = xs.slice(0, max);
+    const d = el('div', 'cat-desg-b'); d.append(el('h5', null, tit + (max && total > max ? ` (los ${max} que más venden de ${total})` : '')));
+    d.append(matTabla([tit === 'Por producto' ? 'Producto' : tit === 'Por vendedor' ? 'Vendedor' : 'Segmento', 'Kg del mes · vs. mes anterior'], xs.map(x => [x.nombre, celda(n(x.kg_acum), n(x.kg_mes_ant))]), true));
+    return d;
+  };
+  caja.replaceChildren(el('h4', null, `Cómo viene ${catNom(f.cat)}`), el('small', 'hint', `Kilos del mes contra el mes anterior hasta el mismo día. Verde: igual o mejor; rojo: por debajo.`));
+  const bs = [bloque('Por vendedor', 'vend'), bloque('Por segmento', 'seg'), bloque('Por producto', 'art', 15)].filter(Boolean);
+  if (!bs.length) caja.append(el('p', 'hint', 'No hay ventas de esta categoría en el período.')); else bs.forEach(b => caja.append(b));
 }

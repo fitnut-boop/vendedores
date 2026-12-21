@@ -1793,3 +1793,8 @@ body.bloqueo #login{background:var(--bg)}
 .mat-comp-ed input{padding:8px 10px;border:1px solid var(--line);border-radius:10px;font-size:15px;width:100%;min-width:0}
 .mat-comp-ed .mat-comp-msg{grid-column:1/-1;font-size:12.5px;color:#b91c1c;margin:0}
 @media (max-width:520px){.mat-comp-ed{grid-template-columns:1fr 1fr}.mat-comp-ed b{grid-column:1/-1}.mat-comp-ed .btn{grid-column:1/-1}}
+
+.mat-emerg{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin:10px 0}
+.mat-emerg-it{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;align-items:center;text-decoration:none;color:inherit;border:1.5px solid #f0c4bf;background:#fdeae8;border-radius:14px;padding:12px 14px;min-height:56px}
+.mat-emerg-n{grid-row:1/3;font-size:26px;font-weight:800;color:#c2362b;min-width:56px;text-align:center}
+.mat-emerg-t b{font-size:15px}.mat-emerg-it small{color:#5b6477}

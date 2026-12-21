@@ -1,6 +1,7 @@
 /* Matinal / vespertina: Mati la arma (temas, archivos, notas) y cada vendedor la sigue con sus propios datos. */
 const MAT_LOGISTICA = 'https://ruteando.advantageconsultora.com/vendedores.html';
 const MAT_TEMAS = [
+  { k: 'seguridad', ico: '🚨', n: 'Contactos de seguridad', ob: true },
   { k: 'avance', ico: '📈', n: 'Avance de objetivos', ob: true },
   { k: 'reconocimientos', ico: '🏅', n: 'Reconocimientos', ayuda: 'Lo mejor de cada vendedor del mes que cerró. Se sugiere en la primera reunión del mes; en esa reunión el avance muestra el cierre del mes anterior.', texto: true },
   { k: 'pedidos', ico: '🧾', n: 'Pedidos cargados', ob: true },
@@ -547,7 +548,15 @@ function matResumenDia(caja, datos, per) {
   dosCol.append(matPanel('¿Por dónde se cargaron los pedidos?', 'Bees o Vendo.', matTorta(Object.keys(org).sort().map(k => ({ et: k, v: org[k], color: MAT_ORIGEN_COL[k] || '#cbd5e1' })))));
   caja.append(dosCol);
 }
+const MAT_EMERG = [['911', 'Emergencias · Policía', 'Número único: policía, ambulancia y bomberos'], ['100', 'Bomberos', 'Incendios, accidentes y rescates'], ['107', 'Emergencias médicas (SAME)', 'Ambulancia y atención médica urgente'], ['103', 'Defensa Civil', 'Catástrofes e inundaciones'], ['144', 'Violencia de género', 'Línea de atención y contención']];
+function matSeguridad(body) {
+  body.append(el('p', 'mat-lead', 'Teléfonos de emergencia: gratuitos y las 24 horas. Ante cualquier situación en la ruta, llamar y avisar después al supervisor.'));
+  const g = el('div', 'mat-emerg');
+  for (const [n, t, d] of MAT_EMERG) { const a = el('a', 'mat-emerg-it'); a.href = 'tel:' + n; a.append(el('span', 'mat-emerg-n', n), el('span', 'mat-emerg-t', ''), el('small', null, d)); a.querySelector('.mat-emerg-t').append(el('b', null, t)); g.append(a); }
+  body.append(g);
+}
 function matCuerpo(body, t, e, datos, per, miId, av, extra) {
+  if (t.k === 'seguridad') { matSeguridad(body); if (e && e.txt) body.append(el('p', 'mat-txt', e.txt)); return; }
   if (t.k === 'avance') { if (matEsPrimera(mat.actual)) body.append(el('p', 'hint', 'Primera reunión del mes: se muestra el cierre del mes anterior.')); matAvance(body, av); return; }
   if (t.k === 'reconocimientos') { matReconocimientos(body, av, e); return; }
   if (t.k === 'segmentos') { matSegmentos(body, mat.actual.fecha, miId); return; }

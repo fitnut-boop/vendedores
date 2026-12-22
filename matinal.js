@@ -1133,6 +1133,17 @@ function gcalNuevo(f, titulo, ini, fin, notas) {
   const q = new URLSearchParams({ action: 'TEMPLATE', text: titulo, dates, details: notas || '', ctz: 'America/Argentina/Cordoba' });
   return 'https://calendar.google.com/calendar/u/0/r/eventedit?' + q.toString();
 }
+// Google Calendar incrustado (el mismo de la solapa Calendario) abierto en el mes del día elegido; muestra el calendario de la cuenta de Google con la que está ingresado el navegador
+function gcalEmbed(f) {
+  const cals = (window.APP_CONFIG || {}).calendarios || [], d = new Date(f + 'T12:00:00'), sig = new Date(d); sig.setDate(d.getDate() + 1);
+  const ymd = x => iso(x).replace(/-/g, '');
+  const p = new URLSearchParams({ ctz: 'America/Argentina/Buenos_Aires', hl: 'es', wkst: '2', mode: innerWidth < 760 ? 'AGENDA' : 'MONTH', dates: ymd(d) + '/' + ymd(sig), showTitle: '0', showPrint: '0', showTz: '0', showCalendars: '0', showTabs: '1' });
+  let url = 'https://calendar.google.com/calendar/embed?' + p.toString();
+  for (const c of cals) url += '&src=' + encodeURIComponent(c.id) + '&color=' + encodeURIComponent(c.color || '#14306f');
+  const propio = perfilActual && perfilActual.emailContacto;
+  if (propio && !cals.some(c => c.id.toLowerCase() === propio)) url += '&src=' + encodeURIComponent(propio) + '&color=' + encodeURIComponent('#0b8043');
+  return url;
+}
 async function matAgenda(body, fecha0) {
   const caja = el('section', 'mat-agenda'); body.append(caja);
   let fecha = fecha0, filas = [];
@@ -1143,12 +1154,15 @@ async function matAgenda(body, fecha0) {
   ant.onclick = () => mover(-1); sig.onclick = () => mover(1);
   cab.append(ant, tit, sig); caja.append(cab);
   const gc = el('div', 'ag-gcal'), gcA = el('a', 'btn', '📅 Abrir Google Calendar'); gcA.target = '_blank'; gcA.rel = 'noopener';
-  if (esJefe) { gc.append(gcA, el('small', 'hint', 'Tu agenda real está en Google Calendar. Abajo podés agregar una reunión o un compromiso que surja: se anota para que lo vean los vendedores y se abre en Google Calendar ya completo, solo falta tocar Guardar.')); caja.append(gc); }
+  if (esJefe) { gc.append(gcA, el('small', 'hint', 'Tu agenda real es la de Google Calendar: arriba se ve el calendario de la cuenta con la que ingresaste a Google. Abajo podés agregar una reunión o un compromiso que surja: se anota para que lo vean los vendedores y se abre en Google Calendar ya completo, solo falta tocar Guardar.')); caja.append(gc); }
+  let marco = null;
+  if (esJefe) { marco = el('iframe'); marco.title = 'Google Calendar'; marco.loading = 'lazy'; const w = el('div', 'cal-wrap ag-cal'); w.append(marco); caja.append(w); }
   caja.append(lista);
   const orden = xs => [...xs].sort((a, b) => (a.hora_ini ? 0 : 1) - (b.hora_ini ? 0 : 1) || String(a.hora_ini || '').localeCompare(String(b.hora_ini || '')) || a.orden - b.orden || String(a.creado_en).localeCompare(String(b.creado_en)));
   const pintar = () => {
     const t = new Date(fecha + 'T12:00:00').toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' });
     tit.textContent = '🗓️ Agenda de Mati · ' + t.charAt(0).toUpperCase() + t.slice(1); gcA.href = gcalDia(fecha);
+    if (marco && marco.dataset.mes !== fecha.slice(0, 7)) { marco.src = gcalEmbed(fecha); marco.dataset.mes = fecha.slice(0, 7); }
     ant.hidden = sig.hidden = !esJefe;
     lista.replaceChildren();
     const xs = orden(filas);

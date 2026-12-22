@@ -10,6 +10,7 @@ function enviarMailsMatinales() {
   const clave = props.getProperty('SUPABASE_ANON_KEY'), token = props.getProperty('TOKEN_OBJETIVOS');
   if (!clave || !token) throw new Error('Faltan las propiedades SUPABASE_ANON_KEY y TOKEN_OBJETIVOS.');
   try { enviarMailsSegmentos(); } catch (e) { Logger.log('Segmentos: ' + e); }   // revision de segmentos de clientes (mismo disparador)
+  try { enviarMailsCtasCtes(); } catch (e) { Logger.log('Ctas ctes: ' + e); }   // cambios en la gestion de cuentas corrientes -> Administracion (mismo disparador)
   const llamar = (fn, cuerpo) => UrlFetchApp.fetch(SUPABASE_URL + '/rest/v1/rpc/' + fn, { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
     headers: { apikey: clave, Authorization: 'Bearer ' + clave }, payload: JSON.stringify(cuerpo) });
   const r = llamar('matinal_mails_pendientes', { token: token });
@@ -111,4 +112,36 @@ function enviarMailsSegmentos() {
     if (k.getResponseCode() >= 300) throw new Error('segmento_mail_marcar: ' + k.getContentText());
     Logger.log('Mail de segmentos: ' + g.vendedor + ' (' + g.clientes.length + ')');
   }
+}
+
+/**
+ * Ctas ctes: cada vez que un vendedor (o Mati) carga o modifica la gestion de una cuenta (estado, fecha de pago, comentario),
+ * le llega a Administracion y Cobranzas (Vico) un mail con lo cargado. Se llama desde enviarMailsMatinales.
+ */
+function enviarMailsCtasCtes() {
+  const props = PropertiesService.getScriptProperties();
+  const clave = props.getProperty('SUPABASE_ANON_KEY'), token = props.getProperty('TOKEN_OBJETIVOS');
+  if (!clave || !token) return;
+  const llamar = (fn, cuerpo) => UrlFetchApp.fetch(SUPABASE_URL + '/rest/v1/rpc/' + fn, { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: { apikey: clave, Authorization: 'Bearer ' + clave }, payload: JSON.stringify(cuerpo) });
+  const r = llamar('cc_mails_pendientes', { token: token });
+  if (r.getResponseCode() >= 300) throw new Error('cc_mails_pendientes: ' + r.getContentText());
+  const d = JSON.parse(r.getContentText()), destinos = d.destinos || [], cambios = d.cambios || [];
+  if (!destinos.length || !cambios.length) return;
+  const esc = t => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const EST = { vendedor: 'Lo gestiona el vendedor', mati: 'Necesita ayuda de Mati', gon: 'Hablar con Gon' };
+  const fe = f => f ? Utilities.formatDate(new Date(f + 'T12:00:00'), 'America/Argentina/Buenos_Aires', 'dd/MM/yyyy') : '—';
+  const td = 'padding:5px 10px;border-bottom:1px solid #e2e8f0;vertical-align:top';
+  const filas = cambios.map(c => '<tr><td style="' + td + '">' + esc(c.vendedor || '') + '</td><td style="' + td + '">' + esc(c.codigo) + ' · ' + esc(c.cliente || '') + '</td>'
+    + '<td style="' + td + '"><b>' + esc(EST[c.estado] || c.estado) + '</b>' + (c.estado_antes && c.estado_antes !== c.estado ? '<br><small style="color:#64748b">antes: ' + esc(EST[c.estado_antes] || c.estado_antes) + '</small>' : '') + '</td>'
+    + '<td style="' + td + '">' + fe(c.compromiso) + '</td><td style="' + td + '">' + esc(c.nota || '—') + '</td>'
+    + '<td style="' + td + ';color:#64748b">' + esc(c.por || '') + '<br><small>' + Utilities.formatDate(new Date(c.creado), 'America/Argentina/Buenos_Aires', 'dd/MM HH:mm') + '</small></td></tr>').join('');
+  const html = '<div style="font-family:Arial,sans-serif;color:#0f172a"><h2 style="color:#0b2a6b">Cuentas corrientes · ' + cambios.length + (cambios.length === 1 ? ' cambio' : ' cambios') + ' en la gestión</h2>'
+    + '<p>Esto es lo que cargaron o modificaron los vendedores en las cuentas corrientes, para que veas qué hacer:</p>'
+    + '<table style="border-collapse:collapse;font-size:14px"><tr style="background:#eef2fb"><th align="left" style="padding:5px 10px">Vendedor</th><th align="left" style="padding:5px 10px">Cliente</th><th align="left" style="padding:5px 10px">Gestión</th><th align="left" style="padding:5px 10px">Cliente pagará el</th><th align="left" style="padding:5px 10px">Comentario</th><th align="left" style="padding:5px 10px">Cargó</th></tr>' + filas + '</table>'
+    + '<p style="color:#64748b;font-size:12px">Todo queda guardado en la app (Matinal › Ctas ctes).</p></div>';
+  MailApp.sendEmail({ to: destinos.join(','), subject: 'Ctas ctes: ' + cambios.length + (cambios.length === 1 ? ' cambio' : ' cambios') + ' en la gestión de cuentas', htmlBody: html });
+  const k = llamar('cc_mail_marcar', { token: token, p_ids: cambios.map(c => c.id) });
+  if (k.getResponseCode() >= 300) throw new Error('cc_mail_marcar: ' + k.getContentText());
+  Logger.log('Mail de ctas ctes: ' + cambios.length + ' cambio(s)');
 }

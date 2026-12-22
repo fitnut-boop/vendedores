@@ -89,8 +89,9 @@ function matDeHoy() {
   const hoy = iso(new Date()), mi = perfilActual.idVendedor;
   return [...mat.virt.filter(x => !x.participantes || x.participantes.includes(mi)), ...mat.lista.filter(x => x.estado === 'activa')].filter(x => x.fecha === hoy);
 }
+let matTurno = 0;   // si se pide dibujar otra vez antes de terminar, vale solo el último pedido (nunca queda la reunión repetida)
 async function matRender() {
-  const cont = $('#matCont'); cont.replaceChildren();
+  const cont = $('#matCont'), turno = ++matTurno, poner = n => { if (turno === matTurno) cont.append(n); }; cont.replaceChildren();
   try { if (mat.actual) sessionStorage.setItem('matActual', mat.actual.id); } catch (e) {}
   if (esJefe) cont.append(matPanelJefe());
   if (!mat.actual) { if (!esJefe) cont.append(el('p', 'hint', 'Todavía no hay una matinal activa. Cuando se autorice la vas a ver acá.')); return; }
@@ -102,10 +103,10 @@ async function matRender() {
       cont.append(tabs);
     }
   }
-  if (mat.actual.tipo === 'virtual') { cont.append(await matVirtual(mat.actual)); return; }
-  if (mat.actual.tipo === 'uno_a_uno') { cont.append(esJefe ? await matUnoReunion() : el('p', 'hint', 'Esta reunión es privada.')); return; }
-  if (mat.editando && esJefe) { cont.append(await matEditor()); cont.append(matBotonEliminar()); return; }
-  cont.append(await matReunion());
+  if (mat.actual.tipo === 'virtual') { poner(await matVirtual(mat.actual)); return; }
+  if (mat.actual.tipo === 'uno_a_uno') { poner(esJefe ? await matUnoReunion() : el('p', 'hint', 'Esta reunión es privada.')); return; }
+  if (mat.editando && esJefe) { const ed = await matEditor(); poner(ed); poner(matBotonEliminar()); return; }
+  poner(await matReunion());
 }
 
 /* ---------- Matinal virtual: revisar la ruta del día y cargar el compromiso (hasta las 9:00) ---------- */

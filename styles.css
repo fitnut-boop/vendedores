@@ -1887,3 +1887,8 @@ body.bloqueo #login{background:var(--bg)}
 .mat-plan-t th { background: #f1f5fb; white-space: nowrap; }
 @media (max-width: 768px) { .mat-plan-t { display: block; overflow-x: auto; } }
 .mat-hoy-tabs{margin:0 0 12px}
+/* Celular: el encabezado entra siempre completo (se achica el nombre, nunca se corta "Salir") */
+@media(max-width:768px){.top{grid-template-columns:auto minmax(0,1fr)}.top .usuario,.top .chip-user,.top .chip-user span{min-width:0}.top .salir{flex:none}}
+.mat-portada small{color:#fff}
+/* Listas muy largas: el navegador dibuja solo lo que se está viendo */
+.sg-card{content-visibility:auto;contain-intrinsic-size:auto 190px}

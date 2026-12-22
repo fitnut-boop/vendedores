@@ -1049,7 +1049,7 @@ async function matCtasCtes(body, miId) {
   const [cc, ges, his] = await Promise.all([
     sb.from('cuentas_corrientes').select('codigo,nombre,comprobantes,saldo,vencido,id_vendedor,vendedor,ultima_gestion,antiguedad').limit(5000),
     sb.from('cc_gestion').select('*'),
-    sb.from('cc_historial').select('*').gte('fecha', mesAnt).order('fecha')]);
+    sb.from('cc_historial').select('*').gte('fecha', (() => { const d = new Date(mesAnt + 'T12:00:00'); d.setDate(d.getDate() - 10); return iso(d); })()).order('fecha')]);
   caja.replaceChildren();
   if (cc.error) { caja.append(el('p', 'hint', msgErr(cc.error))); return; }
   if (ges.error) { caja.append(el('p', 'hint', /does not exist|schema cache/i.test(ges.error.message) ? 'Todavía no está creada la gestión de ctas ctes en la base. Avisá al administrador.' : msgErr(ges.error))); return; }

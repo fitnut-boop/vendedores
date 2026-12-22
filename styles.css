@@ -1848,3 +1848,6 @@ body.bloqueo #login{background:var(--bg)}
 .mat-slide-body .k-sup{flex-wrap:wrap}
 .mat-slide-body .k-val{font-size:26px}
 .mat-elim{margin:16px 0 4px;text-align:center}
+.rech-click{cursor:pointer;border-radius:8px}
+.rech-click:hover,.rech-click.on{background:#eef2ff}
+.rech-det{margin-top:12px;padding-top:10px;border-top:1px dashed #cbd5e1}

@@ -422,7 +422,7 @@ async function matReunion() {
   // Barra de Mati: pasar al siguiente panel y mostrárselo a los vendedores
   const AVISOS = { segmentos: 'Avisales que ahora ven la lista de clientes de la semana para revisar el segmento: lo dan por bueno salvo que marquen lo contrario.', pedidos: 'Recordales a los vendedores que ahora ven en su celular el detalle de sus pedidos cargados.', entregas: 'Avisales que ahora ven en su celular cómo salieron sus pedidos.', ruta: 'Avisales que ahora ven en su celular los clientes de su ruta de hoy.', compromiso: 'Avisales que ahora tienen que cargar su compromiso: así queda registrada su asistencia.' };
   if (esJefe && m.estado === 'activa') {
-    caja.insertBefore(barra, caja.querySelector('.mat-slide'));
+    caja.append(barra);   // al final del apartado, para pasar al siguiente cuando terminás de leerlo
     barra.actualizar = () => {
       const sig = paginas[cur + 1], sigT = sig && sig.t.k !== 'bees' ? sig.t : null;
       const vis = todosT[(Number(m.pagina_liberada) || 1) - 1];

@@ -31,8 +31,30 @@ function rechPintar(caja, d) {
   const lista = [...vend.values()].filter(o => o.ped || o.items.length).sort((a, b) => (b.v + b.p) - (a.v + a.p));
   const topCl = items => { const m = new Map(); for (const x of items) { const k = x.cod || x.cliente; if (!m.has(k)) m.set(k, { cod: x.cod, cliente: x.cliente, n: 0, imp: 0, mot: new Map(), ult: x.dia, vend: new Set() }); const c = m.get(k); c.n++; c.imp += Number(x.importe) || 0; c.vend.add(x.vend); c.mot.set(x.motivo, (c.mot.get(x.motivo) || 0) + 1); if (x.dia > c.ult) c.ult = x.dia; } return [...m.values()].sort((a, b) => b.n - a.n || b.imp - a.imp); };
   if (propio) graf.append(matPanel('Tus clientes con más rechazos', 'Pedidos con rechazo o sin salir, por cliente.', matBarras(topCl(L).slice(0, 8).map(c => ({ et: clienteN(c.cod, c.cliente), v: c.n, c: '#dc2626' })))));
-  else graf.append(matPanel('Rechazos por vendedor', 'Pedidos con rechazo o sin salir, sin contar los que son culpa del depósito. Al lado, el % de sus pedidos.',
-    matBarras(lista.filter(o => o.v + o.p > 0).map(o => ({ et: o.nom, v: o.v + o.p, c: '#dc2626', sub: o.ped ? nf1.format((o.v + o.p) / o.ped * 100) + '%' : '' })))));
+  else {
+    const filasV = lista.filter(o => o.v + o.p > 0), bv = matBarras(filasV.map(o => ({ et: o.nom, v: o.v + o.p, c: '#dc2626', sub: o.ped ? nf1.format((o.v + o.p) / o.ped * 100) + '%' : '' })));
+    const pv = el('div'), detV = el('div', 'rech-det'); detV.hidden = true;
+    pv.append(bv, detV);
+    let abierto = null;
+    bv.querySelectorAll('.mat-barra').forEach((fila, i) => {
+      const o = filasV[i]; fila.classList.add('rech-click'); fila.tabIndex = 0; fila.setAttribute('role', 'button'); fila.title = 'Tocá para ver los motivos de ' + o.nom;
+      const abrir = () => {
+        if (abierto === o.nom) { detV.hidden = true; abierto = null; fila.classList.remove('on'); return; }
+        abierto = o.nom; bv.querySelectorAll('.mat-barra').forEach(x => x.classList.toggle('on', x === fila));
+        const mv = new Map(); for (const x of o.items) { const k = x.motivo + '|' + x.g; mv.set(k, (mv.get(k) || 0) + 1); }
+        detV.replaceChildren(el('h5', null, `Motivos de rechazo de ${o.nom}`), matBarras([...mv].map(([k, n]) => { const [t, g] = k.split('|'); return { et: t, v: n, c: RECH_GRUPO[g][1], sub: nf0.format(n / o.items.length * 100) + '%' }; }).sort((a, b) => b.v - a.v)),
+          matLeyenda(Object.values(RECH_GRUPO).map(([t, c]) => [c, t])), el('small', 'hint', `${o.items.length} pedidos con rechazo o sin salir de ${nf0.format(o.ped)} del período.`));
+        detV.hidden = false;
+      };
+      fila.addEventListener('click', abrir); fila.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrir(); } });
+    });
+    graf.append(matPanel('Rechazos por vendedor', 'Pedidos con rechazo o sin salir, sin contar los que son culpa del depósito. Al lado, el % de sus pedidos. Tocá un vendedor para ver sus motivos.', pv));
+  }
+  // Torta de los últimos 30 días: qué parte de los rechazos es del vendedor y cuál del depósito o la logística
+  { const d30 = new Date(); d30.setDate(d30.getDate() - 29); const L30 = L.filter(x => x.dia >= iso(d30)), c30 = g => L30.filter(x => x.g === g).length;
+    const pt30 = el('div'); if (!L30.length) pt30.append(el('p', 'ped-ok', '✅ No hubo rechazos en los últimos 30 días.'));
+    else pt30.append(matTorta(Object.entries(RECH_GRUPO).map(([g, [t, c]]) => ({ et: t, v: c30(g), color: c }))));
+    graf.append(matPanel('De quién son los rechazos · últimos 30 días', 'Porcentaje de los pedidos rechazados o que no salieron según a quién se asocia: al vendedor, a confirmar con el vendedor o al depósito y la logística.', pt30)); }
   // 2) Motivos
   const mot = new Map(); for (const x of L) { const k = x.motivo + '|' + x.g; mot.set(k, (mot.get(k) || 0) + 1); }
   const motArr = [...mot].map(([k, n]) => { const [t, g] = k.split('|'); return { et: t, v: n, c: RECH_GRUPO[g][1], sub: nf0.format(n / L.length * 100) + '%' }; }).sort((a, b) => b.v - a.v).slice(0, 10);

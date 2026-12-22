@@ -206,7 +206,7 @@ async function beesPanel(mes, opciones) {
             const tarde = ini > 34200, temp = fin < 50400, obs = [];
             if (tarde) obs.push(`Llegó ${Math.round((ini - 34200) / 60)} min tarde`);
             if (temp) obs.push(`Terminó ${Math.round((50400 - fin) / 60)} min antes`);
-            return [dia(f), { t: hhmm(ini), c: 'mat-est2 ' + (tarde ? 'est-mal' : 'est-ok') }, { t: hhmm(fin), c: 'mat-est2 ' + (temp ? 'est-parc' : 'est-ok') }, obs.length ? obs.join(' · ') : '✓ En horario'];
+            return [dia(f), { t: 'Llegó ' + hhmm(ini), c: 'mat-est2 ' + (tarde ? 'est-mal' : 'est-ok') }, { t: 'Terminó ' + hhmm(fin), c: 'mat-est2 ' + (temp ? 'est-parc' : 'est-ok') }, obs.length ? obs.join(' · ') : '✓ En horario'];
           }), 'cards'));
           c.append(el('small', 'hint', 'Llegó = hora de inicio de la primera visita del día. Terminó = hora de fin de la última visita. En horario: entre las 9:30 y las 14:00.'));
         } else c.append(el('p', 'hint', 'El detalle por día aparece en la próxima actualización de Bees desde Drive.'));

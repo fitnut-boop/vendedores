@@ -75,7 +75,7 @@ function rechPintar(caja, d) {
         c.append(el('div', 'mat-pod-base', String(i + 1))); g3.append(c);
       });
       const p3 = matPanel('🏅 Menos rechazos asociados al vendedor', 'Los 3 vendedores con menos pedidos rechazados por causas propias en el período (si empatan, el de menor % sobre sus pedidos).', g3);
-      p3.style.gridColumn = '1 / -1'; graf.append(p3);
+      graf.append(p3);
     }
   }
   // 3) Los 10 clientes con más pedidos rechazados (si todos tienen uno solo, van primero los de mayor monto)

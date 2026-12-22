@@ -1863,3 +1863,6 @@ body.bloqueo #login{background:var(--bg)}
 .rech-chip{border:1px solid #e2e8f0;border-top:4px solid #94a3b8;border-radius:10px;padding:8px 6px;text-align:center}
 .rech-chip strong{display:block;font-size:26px;color:#14306f}
 .rech-chip small{color:#64748b;font-size:12px;line-height:1.2;display:block}
+.mat-portada{position:relative}
+.mat-elim-h{position:absolute;top:14px;right:14px;background:rgba(255,255,255,.12);color:#fecaca;border:1px solid rgba(254,202,202,.5);border-radius:10px;padding:6px 12px;font-size:13px;font-weight:600;cursor:pointer;min-height:0;width:auto}
+.mat-elim-h:hover{background:rgba(220,38,38,.35);color:#fff}

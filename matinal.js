@@ -66,15 +66,15 @@ async function matRender() {
   if (!mat.actual) { if (!esJefe) cont.append(el('p', 'hint', 'Todavía no hay una matinal activa. Cuando se autorice la vas a ver acá.')); return; }
   if (mat.actual.tipo === 'uno_a_uno') { cont.append(esJefe ? await matUnoReunion() : el('p', 'hint', 'Esta reunión es privada.')); return; }
   if (mat.editando && esJefe) { cont.append(await matEditor()); cont.append(matBotonEliminar()); return; }
-  cont.append(await matReunion()); cont.append(matBotonEliminar());
+  cont.append(await matReunion());
 }
 
 // Eliminar una matinal o vespertina creada por error: solo si es del día (fecha de hoy o creada hoy)
-function matBotonEliminar() {
+function matBotonEliminar(enHeader) {
   const m = mat.actual, hoy = iso(new Date());
   const doDia = m && esJefe && m.tipo !== 'uno_a_uno' && (m.fecha === hoy || iso(new Date(m.creada_en)) === hoy);
-  const caja = el('div', 'mat-elim'); if (!doDia) return caja;
-  const b = el('button', 'btn sec', '🗑️ Eliminar esta reunión'); b.type = 'button';
+  const caja = el('div', 'mat-elim'); if (!doDia) return enHeader ? null : caja;
+  const b = el('button', enHeader ? 'mat-elim-h' : 'btn sec', enHeader ? '🗑️ Eliminar' : '🗑️ Eliminar esta reunión'); b.type = 'button';
   b.addEventListener('click', async () => {
     if (!confirm(`¿Eliminar la ${m.tipo} del ${matFecha(m.fecha)}? Se borra con todo lo que cargaste y no se puede deshacer.`)) return;
     b.disabled = true;
@@ -83,7 +83,7 @@ function matBotonEliminar() {
     mat.actual = null; mat.editando = false; try { sessionStorage.removeItem('matActual'); } catch (e) {}
     await cargarMatinal();
   });
-  caja.append(b); return caja;
+  caja.append(b); return enHeader ? b : caja;
 }
 
 /* ---------- Mati: crear y elegir ---------- */
@@ -347,6 +347,7 @@ async function matReunion() {
     if (m.estado === 'activa') fila.append(matBotonCerrar(m));
     if (m.estado === 'borrador') port.append(el('p', 'mat-borr', 'Está en borrador: los vendedores todavía no la ven.'));
     port.append(fila);
+    const eh = matBotonEliminar(true); if (eh) port.append(eh);
   }
   caja.append(port);
   if (m.estado === 'cerrada') caja.append(el('p', 'mat-guard', snap ? `Datos guardados el ${new Date(snap.generado).toLocaleString('es-AR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}, tal como se vieron en la reunión.` : 'Esta reunión se cerró antes de guardar los datos: se muestran los de hoy.'));
@@ -613,9 +614,10 @@ function matCuerpo(body, t, e, datos, per, miId, av, extra) {
   if (t.k === 'reconocimientos') { matReconocimientos(body, av, e); return; }
   if (t.k === 'segmentos') { matSegmentos(body, mat.actual.fecha, miId); return; }
   if (t.k === 'compromiso') {
-    matCumplimiento(body, mat.actual.fecha);
-    body.append(el('p', 'mat-lead', `Compromiso del ${matFecha(mat.actual.fecha)}`));
-    if (esJefe) matCompromisosJefe(body, mat.actual.fecha); else if (miId != null) { body.append(el('p', 'hint', 'Con lo que viste en el análisis de tu ruta, cargá tu compromiso de kilos y de clientes con compra. Tenés tiempo para completarlo hasta que cierre la matinal; después podés subirlo, pero no bajarlo. Así queda registrada tu asistencia.')); matCompromiso(body, mat.actual.fecha, miId); }
+    const soloYo = esJefe ? null : miId;
+    matCumplimiento(body, mat.actual.fecha, { paso: '1', titulo: '¿Cumpliste lo de ayer?', tituloJefe: '¿Cumplieron lo de ayer?', ayuda: 'Compara lo que vendieron con lo que se habían comprometido. Verde: llegó. Rojo: no llegó.', soloId: soloYo });
+    matCumplimiento(body, mat.actual.fecha, { paso: '2', hace: 14, titulo: 'La última vez que hiciste esta ruta', tituloJefe: 'La última vez que hicieron esta ruta', ayuda: 'Es el mismo día de la semana, hace dos semanas: cuánto se habían comprometido y cuánto vendieron en realidad.', soloId: soloYo });
+    if (esJefe) matCompromisosJefe(body, mat.actual.fecha); else if (miId != null) { body.append(el('p', 'hint', 'Con lo que viste en los dos pasos anteriores y en el análisis de tu ruta, cargá tu compromiso de hoy. Podés completarlo hasta que cierre la matinal; después podés subirlo, pero no bajarlo. Así queda registrada tu asistencia.')); matCompromiso(body, mat.actual.fecha, miId); }
     return;
   }
   if (t.k === 'pedidos') {
@@ -1322,17 +1324,14 @@ function matCompromiso(body, fecha, idV) {
   let datos = null, previo = null, previoC = null, semAnt = null;
   const kgf = n => nf0.format(n) + ' kg';
   const pintar = () => {
-    card.replaceChildren(el('h4', null, '🎯 Tu compromiso de hoy'));
+    card.replaceChildren(el('h4', null, '3. Tu compromiso de hoy'));
     if (!datos) { card.append(el('p', 'hint', 'Calculando lo que hay que vender hoy…')); return; }
-    if (semAnt) card.append(el('p', 'hint', `Hace una semana (${matFecha(semAnt.f)}) te comprometiste a ${kgf(semAnt.kg)}${semAnt.cl != null ? ' y ' + nf0.format(semAnt.cl) + ' clientes con compra' : ''}.`));
     if (previo != null) card.append(el('p', 'mat-comp-ok', `Te comprometiste a vender ${kgf(previo)} y a lograr ${previoC != null ? previoC + ' clientes con compra' : 'clientes con compra (falta cargarlos)'} hoy.`));
     card.append(el('p', 'hint', datos.obj > 0
-      ? (datos.conPeso
-        ? `Kilos: para llegar al objetivo del mes hay que vender ${kgf(datos.kgSemana)} esta semana (${datos.diasSemana} día${datos.diasSemana === 1 ? '' : 's'} hábil${datos.diasSemana === 1 ? '' : 'es'}). Según lo que vendés cada día de la semana, hoy te toca ${kgf(datos.requerido)} (${datos.pesoDia >= 1 ? '+' : '−'}${nf0.format(Math.abs(datos.pesoDia - 1) * 100)}% respecto de un día promedio). Mínimo ${kgf(datos.minimo)} (el 75%).`
-        : `Kilos: para llegar al objetivo del mes hay que vender ${kgf(datos.requerido)} por día. Mínimo ${kgf(datos.minimo)} (el 75%).`)
+      ? (datos.conPeso ? `Kilos: hoy te toca ${kgf(datos.requerido)} para ir al objetivo del mes. Mínimo: ${kgf(datos.minimo)}.` : `Kilos: para llegar al objetivo del mes hay que vender ${kgf(datos.requerido)} por día. Mínimo: ${kgf(datos.minimo)}.`)
       : 'No hay objetivo de kilos cargado para este mes: elegí cuántos te comprometés a vender hoy.'));
     card.append(el('p', 'hint', datos.objC > 0
-      ? `Clientes con compra: te faltan ${nf0.format(Math.max(0, datos.objC - datos.hechoC))} para el objetivo del mes, o sea ${nf1.format(datos.reqC)} por día. Mínimo ${datos.minC} (el 75%).`
+      ? (datos.reqC > 0 ? `Clientes con compra: hoy te tocan ${nf1.format(datos.reqC)} para ir al objetivo del mes. Mínimo: ${datos.minC}.` : `Clientes con compra: ya llegaste al objetivo del mes; igual comprometete a un número. Mínimo: ${datos.minC}.`)
       : 'No hay objetivo de clientes cargado: elegí cuántos clientes distintos te comprometés a que compren hoy.'));
     const fila = el('div', 'mat-comp-fila'), inp = el('input'), inc = el('input');
     inp.type = 'number'; inp.min = String(datos.minimo); inp.step = '1'; inp.inputMode = 'numeric'; inp.placeholder = 'Kilos de hoy'; inp.value = previo != null ? String(previo) : '';
@@ -1368,22 +1367,17 @@ function matCompromiso(body, fecha, idV) {
 async function matCompromisosJefe(body, fecha) {
   const caja = el('section', 'mat-comp'); body.append(caja);
   const pintar = async () => {
-    caja.replaceChildren(el('h4', null, '🎯 Compromisos y asistencia de hoy'));
-    const f7 = (() => { const d = new Date(fecha + 'T12:00:00'); d.setDate(d.getDate() - 7); return iso(d); })();
-    const [q, qs, qa] = await Promise.all([sb.from('compromisos_dia').select('id_vendedor,kg_compromiso,kg_requerido,kg_minimo,clientes_compromiso,clientes_requerido,actualizado_en').eq('fecha', fecha),
-      sb.from('compromisos_dia').select('id_vendedor,kg_compromiso,clientes_compromiso').eq('fecha', f7), sb.rpc('compromiso_cumplimiento', { p_fecha: fecha })]);
-    if (q.error) { caja.append(el('p', 'hint', msgErr(q.error))); return; }
-    const sem = new Map((qs.data || []).map(x => [x.id_vendedor, x])), aye = qa.error ? new Map() : new Map(((qa.data || {}).filas || []).map(f => [f.id_vendedor, f])), fAye = qa.error ? null : (qa.data || {}).fecha;
+    caja.replaceChildren(el('h4', null, `3. Compromiso de hoy · ${matFecha(fecha)}`));
+    const { data: qd, error: qe } = await sb.from('compromisos_dia').select('id_vendedor,kg_compromiso,kg_requerido,kg_minimo,clientes_compromiso,clientes_requerido,actualizado_en').eq('fecha', fecha);
+    if (qe) { caja.append(el('p', 'hint', msgErr(qe))); return; }
+    const q = { data: qd };
     const por = new Map((q.data || []).map(x => [x.id_vendedor, x])), kgf = n => nf0.format(n) + ' kg';
     const vs = mat.vendedores.filter(v => v.id !== 1 || new Date(fecha + 'T12:00:00').getDay() === 1);
-    const llego = (lo, co, u) => co == null || Number(co) <= 0 ? { t: '—' } : { t: `${Number(lo) >= Number(co) ? '✓ Llegó' : '✗ No llegó'}: ${nf0.format(lo)} de ${nf0.format(co)}${u}`, c: 'mat-est2 ' + (Number(lo) >= Number(co) ? 'est-ok' : 'est-mal') };
-    const dif = (hoy, antes, u) => { if (hoy == null) return ''; const d = Number(hoy) - Number(antes); return `${nf0.format(antes)}${u}` + (d ? ` (${d > 0 ? '▲ +' : '▼ −'}${nf0.format(Math.abs(d))} hoy)` : ' (igual hoy)'); };
-    const filas = vs.map(v => { const c = por.get(v.id), a = aye.get(v.id), w = sem.get(v.id);
-      return [v.nombre_mostrar, c ? { t: 'Presente', c: 'mat-est2 est-ok' } : { t: 'Todavía no cargó', c: 'mat-est2 est-pend' }, c ? kgf(c.kg_compromiso) : '', c && c.clientes_compromiso != null ? nf0.format(c.clientes_compromiso) + ' clientes' : (c ? 'falta' : ''), c ? kgf(c.kg_requerido) : '',
-        a ? llego(a.kg_vendido, a.kg_compromiso, ' kg') : '—', a ? llego(a.clientes_logrados, a.clientes_compromiso, ' cl.') : '—',
-        w ? dif(c && c.kg_compromiso, w.kg_compromiso, ' kg') + (w.clientes_compromiso != null ? ' · ' + dif(c && c.clientes_compromiso, w.clientes_compromiso, ' cl.') : '') : 'No cargó']; });
+    const filas = vs.map(v => { const c = por.get(v.id);
+      return [v.nombre_mostrar, c ? { t: 'Presente', c: 'mat-est2 est-ok' } : { t: 'Todavía no cargó', c: 'mat-est2 est-pend' }, c ? kgf(c.kg_compromiso) : '—', c && c.clientes_compromiso != null ? nf0.format(c.clientes_compromiso) : (c ? 'falta' : '—'), c ? kgf(c.kg_requerido) : '—']; });
     const pres = vs.filter(v => por.has(v.id)).length;
-    caja.append(el('small', 'hint', 'Cada vendedor presente carga su compromiso de kilos y de clientes con compra: así queda registrada su asistencia a la matinal.'), matChips([['Presentes (con compromiso)', `${pres} de ${vs.length}`]]), matTabla(['Vendedor', 'Asistencia', 'Compromiso de kg', 'Compromiso de clientes', 'Hay que vender por día', `Kg: ¿llegó el ${fAye ? matDiaCorto(fAye) : 'día anterior'}?`, `Clientes: ¿llegó el ${fAye ? matDiaCorto(fAye) : 'día anterior'}?`, `Se comprometió hace una semana (${matDiaCorto(f7)})`], filas));
+    caja.append(el('small', 'hint', 'Con lo visto en los pasos anteriores, cada vendedor carga a cuántos kilos y a cuántos clientes con compra se compromete hoy. Quien carga queda presente en la matinal.'), matChips([['Presentes (con compromiso)', `${pres} de ${vs.length}`]]),
+      matTabla(['Vendedor', 'Asistencia', 'Se compromete a (kilos)', 'Se compromete a (clientes con compra)', 'Kilos por día que pide el objetivo del mes'], filas, 'cards'));
     // El dueño de la matinal puede corregir o cargar el compromiso de cualquier vendedor (sin el mínimo del 75%)
     const ed = el('details', 'mat-comp-edit'); ed.append(el('summary', null, '✏️ Editar compromisos'));
     ed.append(el('small', 'hint', 'Cambiá los kilos o los clientes de un vendedor y tocá Guardar. Queda registrado como presente.'));
@@ -1413,22 +1407,36 @@ async function matCompromisosJefe(body, fecha) {
   await pintar();
 }
 
-// Cumplimiento del compromiso de la matinal anterior: verde si llegó, rojo si no (kg y clientes con compra)
-async function matCumplimiento(body, fecha) {
+// Compara lo vendido con el compromiso de un día pasado. Por defecto, el día de compromiso anterior (ayer); con hace=14, el mismo día de hace dos semanas
+async function matCumplimiento(body, fecha, o) {
+  o = o || {};
   const caja = el('section', 'mat-comp'); body.append(caja);
-  const q = await sb.rpc('compromiso_cumplimiento', { p_fecha: fecha });
+  let pf = fecha, objetivo = null;
+  if (o.hace) { const d = new Date(fecha + 'T12:00:00'); d.setDate(d.getDate() - o.hace); objetivo = iso(d); d.setDate(d.getDate() + 1); pf = iso(d); }
+  const q = await sb.rpc('compromiso_cumplimiento', { p_fecha: pf });
   if (q.error) { caja.append(el('p', 'hint', msgErr(q.error))); return; }
-  const r = q.data || {}, filas = r.filas || [];
-  if (!r.fecha) return;
-  caja.append(el('h4', null, `✅ Cumplimiento del compromiso del ${matFecha(r.fecha)}`));
-  if (!filas.length) { caja.append(el('p', 'hint', 'No hay compromisos cargados ese día.')); return; }
+  const r = q.data || {};
+  let filas = r.filas || [];
+  if (objetivo) filas = filas.filter(f => f.fecha === objetivo);
+  if (o.soloId != null) filas = filas.filter(f => f.id_vendedor === o.soloId);
+  const dia = objetivo || r.fecha;
+  if (!dia) return;
+  const paso = o.paso ? o.paso + '. ' : '';
+  caja.append(el('h4', null, `${paso}${esJefe ? (o.tituloJefe || o.titulo) : (o.titulo || o.tituloJefe)} · ${matFecha(dia)}`));
+  if (o.ayuda) caja.append(el('small', 'hint', o.ayuda));
+  if (!filas.length) { caja.append(el('p', 'hint', objetivo ? 'Ese día no hay compromisos cargados.' : 'No hay compromisos cargados ese día.')); return; }
   const cel = (logrado, comp, unid) => {
     if (!comp) return { t: '—' };
     const ok = Number(logrado) >= Number(comp);
-    return { t: `${nf0.format(logrado)} / ${nf0.format(comp)}${unid}`, c: 'mat-est2 ' + (ok ? 'est-ok' : 'est-mal') };
+    return { t: `${ok ? '✓' : '✗'} Vendió ${nf0.format(logrado)}${unid} de ${nf0.format(comp)}${unid}`, c: 'mat-est2 ' + (ok ? 'est-ok' : 'est-mal') };
   };
-  caja.append(matTabla(['Vendedor', 'Kg (vendido / compromiso)', 'Clientes con compra'],
-    filas.map(f => [f.nombre + (f.fecha && f.fecha !== r.fecha ? ` (compromiso del ${matFecha(f.fecha)})` : ''), cel(f.kg_vendido, f.kg_compromiso, ' kg'), cel(f.clientes_logrados, f.clientes_compromiso, '')])));
+  const celC = (logrado, comp) => {
+    if (!comp) return { t: '—' };
+    const ok = Number(logrado) >= Number(comp);
+    return { t: `${ok ? '✓' : '✗'} Logró ${nf0.format(logrado)} de ${nf0.format(comp)}`, c: 'mat-est2 ' + (ok ? 'est-ok' : 'est-mal') };
+  };
+  caja.append(matTabla(['Vendedor', 'Kilos (vendido de lo comprometido)', 'Clientes con compra (logrados de los comprometidos)'],
+    filas.map(f => [f.nombre, cel(f.kg_vendido, f.kg_compromiso, ' kg'), celC(f.clientes_logrados, f.clientes_compromiso)]), 'cards'));
 }
 
 /* ---------- Vendedores > Stock: el mismo análisis de stock de la matinal, siempre disponible (solo supervisor) ---------- */

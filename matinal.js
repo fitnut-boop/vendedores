@@ -412,13 +412,6 @@ async function matReunion() {
     if (esJefe && todosT.indexOf(t) + 1 === lib && m.estado === 'activa') b.classList.add('lib');
     b.addEventListener('click', () => mostrar(i)); nav.append(b); paginas.push({ t, sec, btn: b });
   });
-  if (esJefe) {
-    const bees = mat.archivos.filter(a => a.tema === 'bees');
-    { // Bees se baja solo desde Drive: siempre está disponible, sin subir archivos
-      const c = el('section', 'mat-slide'); c.hidden = true; c.append(el('div', 'mat-slide-cab', ''), await beesPanel(m.fecha.slice(0, 7), { ultimo: true }), ...(bees.length ? [matArchivosLinks(bees)] : [])); c.firstChild.append(el('h3', null, 'Bees: cómo venimos')); caja.append(c);
-      const b = el('button', null, '🐝 Bees'); b.type = 'button'; b.addEventListener('click', () => mostrar(paginas.length)); nav.append(b); paginas.push({ t: { k: 'bees' }, sec: c, btn: b });
-    }
-  }
   if (!paginas.length) caja.append(el('p', 'mat-espera', '⏳ Mati todavía no abrió el primer panel. En cuanto avance en la reunión, lo vas a ver acá.'));
   // Barra de Mati: pasar al siguiente panel y mostrárselo a los vendedores
   const AVISOS = { segmentos: 'Avisales que ahora ven la lista de clientes de la semana para revisar el segmento: lo dan por bueno salvo que marquen lo contrario.', pedidos: 'Recordales a los vendedores que ahora ven en su celular el detalle de sus pedidos cargados.', entregas: 'Avisales que ahora ven en su celular cómo salieron sus pedidos.', ruta: 'Avisales que ahora ven en su celular los clientes de su ruta de hoy.', compromiso: 'Avisales que ahora tienen que cargar su compromiso: así queda registrada su asistencia.' };
@@ -782,7 +775,9 @@ function matAvanceCuerpo(body, av, pend) {
   const pr = (a, o) => { const p = proyectar(a, info); return { pct: o > 0 ? a / o * 100 : null, est: p != null && o > 0 ? estadoDe(p / o * 100) : null }; };
   const T = pr(tot.kg, tot.objKg), N = pr(tot.nes, tot.objNes), O = pr(tot.otr, tot.objOtr);
   const cccPct = tot.objCcc > 0 ? tot.ccc / tot.objCcc * 100 : null, pc = proyectar(tot.ccc, info), cccEst = cccPct == null || pc == null ? null : estadoDe(pc / tot.objCcc * 100);
+  const banner = (n, t, sub) => { const b = el('div', 'mat-sec-t'); b.append(el('span', 'mat-sec-n', n), el('div'), ); b.lastChild.append(el('b', null, t), el('small', null, sub)); return b; };
   body.append(el('p', 'mat-lead', `${NOMBRE_MES(mes)} ${mes.getFullYear()} · día hábil ${info.trab} de ${info.habiles}${info.restantes ? ` · quedan ${info.restantes}` : ''}`));
+  body.append(banner('1', 'Objetivos individuales', 'Kilos y clientes con compra: el total y cómo viene cada vendedor contra su objetivo.'));
   // Comparación con el mes anterior al mismo día (si Mati la tilda)
   const pf = (av.prev && av.prev.filas) || null, pt = { kg: 0, nes: 0, otr: 0, ccc: 0 };
   if (pf) for (const f of pf) { pt.kg += n(f.kg_total); pt.nes += n(f.kg_nestle); pt.otr += n(f.kg_otros); pt.ccc += n(f.clientes_con_compra); }
@@ -829,12 +824,17 @@ function matAvanceCuerpo(body, av, pend) {
   dos.append(A, B); body.append(dos);
   if (esJefe && mat.actual) matTopProductos(body, matFechaAvance(mat.actual));
 
+  body.append(banner('2', 'Categorías', 'Cómo viene cada categoría y cada vendedor dentro de ella.'));
   // Cómo viene cada vendedor en cada categoría (kg del mes y comparación con el mes anterior al mismo día)
   const D = el('div', 'panel'); D.append(el('h4', null, `Cómo vienen los vendedores por categoría${av.prev ? ` · vs. mes anterior al día ${av.prev.dia}` : ''}`), el('small', 'hint', 'Kilos del mes en cada categoría. Verde: igual o mejor que el mes anterior a esta altura; rojo: por debajo.'));
   body.append(D);
   matCategoriasVendedor(D, info, kg.map(i => ({ id: i.f.id_vendedor, nombre: i.f.nombre })), av.prev && info.estado === 'en curso' ? av.mes.slice(0, 8) + String(av.prev.dia).padStart(2, '0') : iso(info.fin));
   const CP = el('div', 'panel'); CP.append(el('h4', null, 'Avance por categoría'), el('small', 'hint', 'Kilos acumulados y proyección al cierre contra el objetivo de cada categoría.')); body.append(CP);
   matAvanceCategorias(CP, info);
+  // 3) Bees (se baja solo desde Drive)
+  body.append(banner('3', 'Bees', 'Cómo vienen los vendedores en la plataforma: GPS, tareas, órdenes por Bees y visitas.'));
+  const bz = el('div'); body.append(bz);
+  beesPanel(av.mes.slice(0, 7), { ultimo: true }).then(x => { bz.append(x); const lk = (mat.archivos || []).filter(a => a.tema === 'bees'); if (lk.length) bz.append(matArchivosLinks(lk)); }).catch(() => bz.append(el('p', 'hint', 'No se pudo cargar Bees.')));
 }
 // hasta: último día que se cuenta (por defecto, hoy o el fin del mes): el mes anterior se compara hasta ese mismo día
 async function matCategoriasVendedor(caja, info, vend, hasta) {
@@ -1107,6 +1107,16 @@ async function matCtasCtes(body, miId) {
 /* ---------- Agenda de Mati (tema opcional): Mati la arma, los vendedores la ven ---------- */
 const AG_TIPOS = { salida: '🚗 Salida con vendedor', reunion: '👥 Reunión', otro: '📌 Otro' };
 const agHora = h => (h ? String(h).slice(0, 5) : '');
+// Google Calendar: abrir el día y crear eventos con los datos ya cargados (abre la pantalla de Google con todo completo; solo falta tocar Guardar)
+const gcalDia = f => { const [y, m, d] = f.split('-').map(Number); return `https://calendar.google.com/calendar/u/0/r/day/${y}/${m}/${d}`; };
+function gcalNuevo(f, titulo, ini, fin, notas) {
+  const ymd = f.replace(/-/g, ''), hm = h => (h || '').slice(0, 5).replace(':', '') + '00';
+  let dates;
+  if (ini) { const fh = fin || (String(Math.min(23, Number(ini.slice(0, 2)) + 1)).padStart(2, '0') + ini.slice(2, 5)); dates = `${ymd}T${hm(ini)}/${ymd}T${hm(fh)}`; }
+  else { const d = new Date(f + 'T12:00:00'); d.setDate(d.getDate() + 1); dates = `${ymd}/${iso(d).replace(/-/g, '')}`; }
+  const q = new URLSearchParams({ action: 'TEMPLATE', text: titulo, dates, details: notas || '', ctz: 'America/Argentina/Cordoba' });
+  return 'https://calendar.google.com/calendar/u/0/r/eventedit?' + q.toString();
+}
 async function matAgenda(body, fecha0) {
   const caja = el('section', 'mat-agenda'); body.append(caja);
   let fecha = fecha0, filas = [];
@@ -1115,11 +1125,14 @@ async function matAgenda(body, fecha0) {
   const tit = el('h4'), ant = el('button', 'btn sec', '‹'), sig = el('button', 'btn sec', '›'); ant.type = sig.type = 'button'; ant.setAttribute('aria-label', 'Día anterior'); sig.setAttribute('aria-label', 'Día siguiente');
   const mover = n => { const d = new Date(fecha + 'T12:00:00'); d.setDate(d.getDate() + n); fecha = iso(d); cargar(); };
   ant.onclick = () => mover(-1); sig.onclick = () => mover(1);
-  cab.append(ant, tit, sig); caja.append(cab, lista);
+  cab.append(ant, tit, sig); caja.append(cab);
+  const gc = el('div', 'ag-gcal'), gcA = el('a', 'btn', '📅 Abrir Google Calendar'); gcA.target = '_blank'; gcA.rel = 'noopener';
+  if (esJefe) { gc.append(gcA, el('small', 'hint', 'Tu agenda real está en Google Calendar. Abajo podés agregar una reunión o un compromiso que surja: se anota para que lo vean los vendedores y se abre en Google Calendar ya completo, solo falta tocar Guardar.')); caja.append(gc); }
+  caja.append(lista);
   const orden = xs => [...xs].sort((a, b) => (a.hora_ini ? 0 : 1) - (b.hora_ini ? 0 : 1) || String(a.hora_ini || '').localeCompare(String(b.hora_ini || '')) || a.orden - b.orden || String(a.creado_en).localeCompare(String(b.creado_en)));
   const pintar = () => {
     const t = new Date(fecha + 'T12:00:00').toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' });
-    tit.textContent = '🗓️ Agenda de Mati · ' + t.charAt(0).toUpperCase() + t.slice(1);
+    tit.textContent = '🗓️ Agenda de Mati · ' + t.charAt(0).toUpperCase() + t.slice(1); gcA.href = gcalDia(fecha);
     ant.hidden = sig.hidden = !esJefe;
     lista.replaceChildren();
     const xs = orden(filas);
@@ -1147,19 +1160,22 @@ async function matAgenda(body, fecha0) {
     no.placeholder = 'Notas (opcional)'; no.rows = 2; no.value = a && a.notas ? a.notas : '';
     for (const [k, t] of Object.entries(AG_TIPOS)) { const o = el('option', null, t); o.value = k; tp.append(o); } tp.value = a ? a.tipo : 'salida';
     for (const v of (mat.vendedores || [])) { const b = el('button', 'mat-area', v.nombre_mostrar); b.type = 'button'; b.setAttribute('aria-pressed', sel.has(v.id)); b.classList.toggle('on', sel.has(v.id)); b.onclick = () => { if (sel.has(v.id)) sel.delete(v.id); else sel.add(v.id); b.classList.toggle('on', sel.has(v.id)); b.setAttribute('aria-pressed', sel.has(v.id)); }; chips.append(b); }
-    const ok = el('button', 'btn', a ? 'Guardar cambios' : '＋ Agregar a la agenda'), ca = el('button', 'btn sec', 'Cancelar'), msg = el('span', 'mat-comp-msg'); ok.type = ca.type = 'button';
+    const ok = el('button', 'btn', a ? 'Guardar cambios' : '＋ Agregar a la agenda'), ca = el('button', 'btn sec', 'Cancelar'), msg = el('span', 'mat-comp-msg'), og = el('button', 'btn sec', '📅 Agregar y abrir en Google Calendar'); ok.type = ca.type = og.type = 'button';
     ca.onclick = () => { form.replaceChildren(); nuevo(); };
-    ok.onclick = async () => {
+    const guardar = async abrir => {
       if (!ti.value.trim()) { msg.textContent = 'Poné qué actividad es.'; return; }
-      ok.disabled = true; msg.textContent = 'Guardando…';
+      const win = abrir ? window.open('', '_blank') : null;
+      ok.disabled = og.disabled = true; msg.textContent = 'Guardando…';
       const fila = { fecha, hora_ini: h.value || null, hora_fin: h2.value || null, titulo: ti.value.trim(), tipo: tp.value, vendedores: [...sel], notas: no.value.trim() || null };
       const q = a ? await sb.from('agenda_mati').update(fila).eq('id', a.id).select().single() : await sb.from('agenda_mati').insert({ ...fila, orden: filas.reduce((m, x) => Math.max(m, x.orden), 0) + 1 }).select().single();
-      if (q.error) { msg.textContent = msgErr(q.error); ok.disabled = false; return; }
+      if (q.error) { msg.textContent = msgErr(q.error); ok.disabled = og.disabled = false; if (win) win.close(); return; }
+      if (abrir) { const con = fila.vendedores.length ? 'Con: ' + fila.vendedores.map(nomV).join(', ') + (fila.notas ? '\n' : '') : ''; const url = gcalNuevo(fecha, fila.titulo, fila.hora_ini, fila.hora_fin, con + (fila.notas || '')); if (win) win.location.href = url; else window.open(url, '_blank'); }
       if (a) Object.assign(a, q.data); else filas.push(q.data);
       form.replaceChildren(); pintar(); nuevo();
     };
+    ok.onclick = () => guardar(false); og.onclick = () => guardar(true);
     const l1 = el('div', 'mat-fila'); l1.append(el('label', null, 'Desde '), h, el('label', null, ' hasta '), h2, tp);
-    form.append(el('h5', null, a ? 'Editar actividad' : 'Agregar actividad'), l1, ti, el('small', 'hint', 'Con quién (tocá a los vendedores que participan):'), chips, no, ok, a ? ca : '', msg);
+    form.append(el('h5', null, a ? 'Editar actividad' : 'Agregar actividad'), l1, ti, el('small', 'hint', 'Con quién (tocá a los vendedores que participan):'), chips, no, ok, og, a ? ca : '', msg);
   };
   const nuevo = () => { if (!esJefe || form.childElementCount) return; const b = el('button', 'btn sec', '＋ Agregar actividad'); b.type = 'button'; b.onclick = () => { form.replaceChildren(); editar(null); }; form.append(b); };
   if (esJefe) { caja.append(form); nuevo(); }

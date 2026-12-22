@@ -1866,3 +1866,9 @@ body.bloqueo #login{background:var(--bg)}
 .mat-portada{position:relative}
 .mat-elim-h{position:absolute;top:14px;right:14px;background:rgba(255,255,255,.12);color:#fecaca;border:1px solid rgba(254,202,202,.5);border-radius:10px;padding:6px 12px;font-size:13px;font-weight:600;cursor:pointer;min-height:0;width:auto}
 .mat-elim-h:hover{background:rgba(220,38,38,.35);color:#fff}
+.mat-sec-t{display:flex;align-items:center;gap:12px;margin:30px 0 12px;padding:12px 16px;border-radius:14px;background:linear-gradient(135deg,#0b2a6b,#1d4ed8);color:#fff}
+.mat-sec-t b{display:block;font-size:18px;color:#fff}
+.mat-sec-t small{display:block;opacity:.85;font-size:13px;color:#fff}
+.mat-sec-n{flex:none;width:34px;height:34px;border-radius:50%;background:#fff;color:#0b2a6b;font-weight:800;font-size:18px;display:flex;align-items:center;justify-content:center}
+.ag-gcal{display:flex;flex-direction:column;gap:6px;align-items:flex-start;margin:8px 0 14px}
+.ag-gcal .btn{display:inline-block;text-decoration:none}

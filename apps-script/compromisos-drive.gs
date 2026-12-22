@@ -5,7 +5,7 @@
  * y "Base de compromisos" (el detalle; las filas nuevas se agregan abajo y las del día se actualizan).
  */
 const CARPETA_COMPROMISOS_ID = '1ol3rOCzOTVse2-leAgEp7LWSVijJIA_8';
-const COMPROMISOS_DESDE = '2026-12-14';
+const COMPROMISOS_DESDE = '2026-12-21';
 const COMPROMISOS_HORA_LIMITE = '09:00';   // matinal virtual: se carga hasta las 9
 
 function sincronizarCompromisos() {

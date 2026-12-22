@@ -173,7 +173,7 @@ async function beesPanel(mes, opciones) {
   const hasta = d.visitas && d.visitas.hasta ? ` · visitas hasta el ${d.visitas.hasta.split('-').reverse().join('/')}` : '';
   const corr = (d.visitas && d.visitas.corrida) || (d.gps && d.gps.corrida) || (d.ventas && d.ventas.corrida);
   caja.append(el('p', 'mat-lead', `${beesMesNombre(fila.mes)}${hasta}${corr ? ' · datos de Bees al ' + corr : ''}`));
-  const estado = (v, obj) => (v == null ? null : v >= obj ? 'ok' : v >= obj - 1 ? 'med' : 'bajo');
+  const estado = (v, obj) => (v == null ? null : v >= obj ? 'ok' : v >= obj - 5 ? 'med' : 'bajo');
   const K = el('section', 'kcards uno-k'), pc = v => (v == null ? '—' : nf0.format(v) + '%');
   K.append(
     tarjeta('GPS > 2 min', pc(t.gpsPct), t.gpsPct == null ? null : t.gpsPct / P.gps[0] * 100, [`Objetivo ${P.gps[0]}% · pesa ${P.gps[1]}%`], '', estado(t.gpsPct, P.gps[0])),

@@ -971,9 +971,11 @@ function matAvanceCuerpo(body, av, pend) {
   // Cómo viene cada vendedor en cada categoría (kg del mes y comparación con el mes anterior al mismo día)
   const D = el('div', 'panel'); D.append(el('h4', null, `Cómo vienen los vendedores por categoría${av.prev ? ` · vs. mes anterior al día ${av.prev.dia}` : ''}`), el('small', 'hint', 'Kilos del mes en cada categoría. Verde: igual o mejor que el mes anterior a esta altura; rojo: por debajo.'));
   body.append(D);
-  matCategoriasVendedor(D, info, kg.map(i => ({ id: i.f.id_vendedor, nombre: i.f.nombre })), av.prev && info.estado === 'en curso' ? av.mes.slice(0, 8) + String(av.prev.dia).padStart(2, '0') : iso(info.fin));
+  // Mismo día de corte que los totales de arriba: al abrir una reunión vieja se ve lo de ese día
+  const corteCat = av.prev && info.estado === 'en curso' ? av.mes.slice(0, 8) + String(av.prev.dia).padStart(2, '0') : iso(info.fin);
+  matCategoriasVendedor(D, info, kg.map(i => ({ id: i.f.id_vendedor, nombre: i.f.nombre })), corteCat);
   const CP = el('div', 'panel'); CP.append(el('h4', null, 'Avance por categoría'), el('small', 'hint', 'Kilos acumulados y proyección al cierre contra el objetivo de cada categoría.')); body.append(CP);
-  matAvanceCategorias(CP, info);
+  matAvanceCategorias(CP, info, corteCat);
   // 3) Bees (se baja solo desde Drive)
   body.append(banner('3', 'Bees', 'Cómo vienen los vendedores en la plataforma: GPS, tareas, órdenes por Bees y visitas.'));
   const bz = el('div'); body.append(bz);
@@ -1003,9 +1005,9 @@ async function matCategoriasVendedor(caja, info, vend, hasta) {
     if (fA > 0 || fP > 0) caja.append(el('p', 'hint', `No incluye los clientes de la cuenta Supervisor: ${kgTxt(fA)} este mes contra ${kgTxt(fP)} el mes anterior a esta altura. En el total de arriba sí están.`));
   } catch (e) { caja.append(el('p', 'hint', 'No se pudo cargar el avance por categoría de cada vendedor.')); }
 }
-async function matAvanceCategorias(caja, info) {
+async function matAvanceCategorias(caja, info, hasta) {
   try {
-    const { data, error } = await sb.rpc('categorias_avance', { desde: iso(info.ini), hasta: iso(info.fin) });
+    const { data, error } = await sb.rpc('categorias_avance', { desde: iso(info.ini), hasta: hasta || iso(info.fin) });
     if (error) { caja.append(el('p', 'hint', msgErr(error))); return; }
     const filas = (data || []).filter(c => c.categoria).map(c => catFila(c, info)).sort((a, b) => (a.pct ?? 999) - (b.pct ?? 999));
     if (!filas.length || filas.every(f => !f.acum)) { caja.append(el('p', 'hint', 'Todavía no hay ventas por categoría en este mes.')); return; }

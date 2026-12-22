@@ -157,8 +157,7 @@ function matCalendarioPlan() {
     if (!det.open || cargado) return; cargado = true;
     const q = await sb.from('feriados').select('fecha'); (q.data || []).forEach(x => fer.add(String(x.fecha).slice(0, 10))); pintar();
   });
-  cuerpo.append(el('p', 'hint', 'La semana 1 es la primera semana completa del mes. Siempre van: contactos de seguridad, avance, pedidos cargados, pedidos entregados, ruta del día y compromiso. Revisión de segmentos y nuevos productos los tildás vos cuando los necesitás. Al crear una matinal, los temas del día se marcan solos.'), el('label', null, 'Mes '), inp);
-  cuerpo.lastChild.append(inp);
+  cuerpo.append(el('p', 'hint', 'La semana 1 es la primera semana completa del mes. Siempre van: contactos de seguridad, avance, pedidos cargados, pedidos entregados, ruta del día y compromiso. Revisión de segmentos y nuevos productos los tildás vos cuando los necesitás. Al crear una matinal, los temas del día se marcan solos.'), (() => { const l = el('label', null, 'Mes '); l.append(inp); return l; })());
   return det;
 }
 

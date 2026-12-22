@@ -91,7 +91,7 @@ function matDeHoy() {
 }
 let matTurno = 0;   // si se pide dibujar otra vez antes de terminar, vale solo el último pedido (nunca queda la reunión repetida)
 async function matRender() {
-  const cont = $('#matCont'), turno = ++matTurno, poner = n => { if (turno === matTurno) cont.append(n); }; cont.replaceChildren();
+  const cont = $('#matCont'), turno = ++matTurno, espera = el('p', 'hint mat-cargando', 'Cargando la reunión…'), poner = n => { if (turno === matTurno) { espera.remove(); cont.append(n); } }; cont.replaceChildren();
   try { if (mat.actual) sessionStorage.setItem('matActual', mat.actual.id); } catch (e) {}
   if (esJefe) cont.append(matPanelJefe());
   if (!mat.actual) { if (!esJefe) cont.append(el('p', 'hint', 'Todavía no hay una matinal activa. Cuando se autorice la vas a ver acá.')); return; }
@@ -103,6 +103,7 @@ async function matRender() {
       cont.append(tabs);
     }
   }
+  cont.append(espera);
   if (mat.actual.tipo === 'virtual') { poner(await matVirtual(mat.actual)); return; }
   if (mat.actual.tipo === 'uno_a_uno') { poner(esJefe ? await matUnoReunion() : el('p', 'hint', 'Esta reunión es privada.')); return; }
   if (mat.editando && esJefe) { const ed = await matEditor(); poner(ed); poner(matBotonEliminar()); return; }
@@ -122,7 +123,7 @@ async function matVirtual(m) {
   if (!esMia) { caja.append(el('p', 'hint', 'Hoy no te toca la matinal virtual.')); return caja; }
   const banner = (n, t, sub) => { const b = el('div', 'mat-sec-t'); const d = el('div'); d.append(el('b', null, t), el('small', null, sub)); b.append(el('span', 'mat-sec-n', n), d); return b; };
   const soloYo = esJefe ? null : miId, ids = m.participantes || null, sec = () => { const x = el('section', 'mat-virt-sec'); caja.append(x); return x; };
-  let s = sec(); s.append(banner('1', esJefe ? '¿Cumplieron lo del día anterior?' : '¿Cumpliste lo del día anterior?', 'Lo vendido contra lo que se habían comprometido.'));
+  let s = sec(); s.append(banner('1', esJefe ? '¿Cumplieron lo del día anterior?' : '¿Cumpliste lo del día anterior?', esJefe ? 'Lo vendido contra lo que se habían comprometido.' : 'Lo que vendiste contra lo que te habías comprometido.'));
   await matCumplimiento(s, m.fecha, { soloId: soloYo, ids });
   s = sec(); s.append(banner('2', (esJefe ? 'La ruta ' : 'Tu ruta ') + deDia, 'Los clientes del día: quiénes hace mucho que no compran, los grandes que faltan y las cuentas con deuda.'));
   const per = matPeriodo(m.fecha, m);
@@ -136,7 +137,7 @@ async function matVirtual(m) {
     mat.snapOn = false;
     matCuerpo(s, matTema('ruta'), {}, datos, per, miId, null, null);
   }
-  s = sec(); s.append(banner('3', esJefe ? 'La última vez que hicieron esta ruta' : 'La última vez que hiciste esta ruta', 'Mismo día de la semana, hace dos semanas: cuánto se habían comprometido y cuánto vendieron en realidad.'));
+  s = sec(); s.append(banner('3', esJefe ? 'La última vez que hicieron esta ruta' : 'La última vez que hiciste esta ruta', esJefe ? 'Mismo día de la semana, hace dos semanas: cuánto se habían comprometido y cuánto vendieron en realidad.' : 'Mismo día de la semana, hace dos semanas: cuánto te habías comprometido y cuánto vendiste en realidad.'));
   await matCumplimiento(s, m.fecha, { hace: 14, soloId: soloYo, ids });
   s = sec(); s.append(banner('4', (esJefe ? 'Compromiso ' : 'Tu compromiso ') + deDia, esJefe ? 'Quiénes ya cargaron sus kilos y clientes con compra, y a qué hora.' : 'Con lo que viste, cargá cuántos kilos y cuántos clientes con compra te comprometés a lograr hoy.'));
   const o = { paso: '4', limite: MAT_VIRTUAL_LIMITE, ids };
@@ -732,7 +733,7 @@ function matCuerpo(body, t, e, datos, per, miId, av, extra) {
     const soloYo = esJefe ? null : miId;
     matCumplimiento(body, mat.actual.fecha, { paso: '1', titulo: '¿Cumpliste lo de ayer?', tituloJefe: '¿Cumplieron lo de ayer?', ayuda: 'Compara lo que vendieron con lo que se habían comprometido. Verde: llegó. Rojo: no llegó.', soloId: soloYo });
     matCumplimiento(body, mat.actual.fecha, { paso: '2', hace: 14, titulo: 'La última vez que hiciste esta ruta', tituloJefe: 'La última vez que hicieron esta ruta', ayuda: 'Es el mismo día de la semana, hace dos semanas: cuánto se habían comprometido y cuánto vendieron en realidad.', soloId: soloYo });
-    if (esJefe) matCompromisosJefe(body, mat.actual.fecha); else if (miId != null) { body.append(el('p', 'hint', 'Con lo que viste en los dos pasos anteriores y en el análisis de tu ruta, cargá tu compromiso de hoy. Podés completarlo hasta que cierre la matinal; después podés subirlo, pero no bajarlo. Así queda registrada tu asistencia.')); matCompromiso(body, mat.actual.fecha, miId); }
+    if (esJefe) matCompromisosJefe(body, mat.actual.fecha); else if (miId != null) { body.append(el('p', 'hint', 'Con lo que viste en los dos pasos anteriores y en el análisis de tu ruta, cargá tu compromiso de hoy. Podés completarlo hasta que cierre la matinal; después podés subirlo, pero no bajarlo. Así queda registrada tu asistencia.')); matCompromiso(body, mat.actual.fecha, miId, { pasada: mat.actual.fecha < iso(new Date()) }); }
     return;
   }
   if (t.k === 'pedidos') {
@@ -1627,7 +1628,7 @@ async function matCumplimiento(body, fecha, o) {
   const tit = esJefe ? (o.tituloJefe || o.titulo) : (o.titulo || o.tituloJefe);
   caja.append(el(tit ? 'h4' : 'p', tit ? null : 'mat-lead', `${tit ? paso + tit + ' · ' : 'Día evaluado: '}${matFecha(dia)}`));
   if (o.ayuda) caja.append(el('small', 'hint', o.ayuda));
-  if (!filas.length) { caja.append(el('p', 'hint', objetivo ? 'Ese día no hay compromisos cargados.' : 'No hay compromisos cargados ese día.')); return; }
+  if (!filas.length) { await cargarFeriados(); caja.append(el('p', 'hint', objetivo ? (!esHabil(new Date(objetivo + 'T12:00:00')) ? 'Ese día fue feriado: no hubo compromisos.' : 'Ese día no hay compromisos cargados.') : 'No hay compromisos cargados ese día.')); return; }
   const cel = (logrado, comp, unid) => {
     if (!comp) return { t: '—' };
     const ok = Number(logrado) >= Number(comp);

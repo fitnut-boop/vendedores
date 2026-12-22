@@ -1892,3 +1892,4 @@ body.bloqueo #login{background:var(--bg)}
 .mat-portada small{color:#fff}
 /* Listas muy largas: el navegador dibuja solo lo que se está viendo */
 .sg-card{content-visibility:auto;contain-intrinsic-size:auto 190px}
+@media(max-width:520px){.k-sup{flex-wrap:wrap}}

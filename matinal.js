@@ -1052,7 +1052,7 @@ async function matCtasCtes(body, miId) {
   caja.replaceChildren();
   if (cc.error) { caja.append(el('p', 'hint', msgErr(cc.error))); return; }
   if (ges.error) { caja.append(el('p', 'hint', /does not exist|schema cache/i.test(ges.error.message) ? 'Todavía no está creada la gestión de ctas ctes en la base. Avisá al administrador.' : msgErr(ges.error))); return; }
-  const n = v => Number(v) || 0, g = new Map((ges.data || []).map(x => [x.codigo, x])), filas = (cc.data || []).filter(x => x.id_vendedor != null && x.id_vendedor !== 0);
+  const n = v => Number(v) || 0, g = new Map((ges.data || []).map(x => [x.codigo, x])), filas = (cc.data || []).filter(x => x.id_vendedor != null && x.id_vendedor !== 0 && (mat.vendedores || []).some(v => v.id === x.id_vendedor));   // solo vendedores del tablero (sin el "Vendedor 6" sin nombre)
   const nomV = id => { const v = (mat.vendedores || []).find(x => x.id === id); return v ? v.nombre_mostrar : 'Vendedor ' + id; };
   const mias = esJefe && miId == null ? filas : filas.filter(x => x.id_vendedor === miId);
   if (!mias.length) { caja.append(el('p', 'hint', 'No hay cuentas corrientes para mostrar.')); return; }

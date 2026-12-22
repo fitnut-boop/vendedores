@@ -29,7 +29,7 @@ function rechPintar(caja, d) {
   const vend = new Map([...ped.keys(), ...L.map(x => x.vend)].map(k => [k, { nom: k, ped: ped.get(k) || 0, v: 0, p: 0, l: 0, items: [] }]));
   for (const x of L) { const o = vend.get(x.vend); o[x.g]++; o.items.push(x); }
   const lista = [...vend.values()].filter(o => o.ped || o.items.length).sort((a, b) => (b.v + b.p) - (a.v + a.p));
-  const topCl = items => { const m = new Map(); for (const x of items) { const k = x.cod || x.cliente; if (!m.has(k)) m.set(k, { cod: x.cod, cliente: x.cliente, n: 0, imp: 0, mot: new Map(), ult: x.dia, vend: new Set() }); const c = m.get(k); c.n++; c.imp += Number(x.importe) || 0; c.vend.add(x.vend); c.mot.set(x.motivo, (c.mot.get(x.motivo) || 0) + 1); if (x.dia > c.ult) c.ult = x.dia; } return [...m.values()].sort((a, b) => b.n - a.n || b.imp - a.imp); };
+  const topCl = items => { const m = new Map(); for (const x of items) { const k = x.cod || x.cliente; if (!m.has(k)) m.set(k, { cod: x.cod, cliente: x.cliente, n: 0, imp: 0, mot: new Map(), ult: x.dia, vend: new Set() }); const c = m.get(k); c.n++; c.imp += Number(x.rechazado ?? x.importe) || 0; c.vend.add(x.vend); c.mot.set(x.motivo, (c.mot.get(x.motivo) || 0) + 1); if (x.dia > c.ult) c.ult = x.dia; } return [...m.values()].sort((a, b) => b.n - a.n || b.imp - a.imp); };
   if (propio) graf.append(matPanel('Tus clientes con más rechazos', 'Pedidos con rechazo o sin salir, por cliente.', matBarras(topCl(L).slice(0, 8).map(c => ({ et: clienteN(c.cod, c.cliente), v: c.n, c: '#dc2626' })))));
   else {
     const filasV = lista.filter(o => o.v + o.p > 0), bv = matBarras(filasV.map(o => ({ et: o.nom, v: o.v + o.p, c: '#dc2626', sub: o.ped ? nf1.format((o.v + o.p) / o.ped * 100) + '%' : '' })));
@@ -63,9 +63,9 @@ function rechPintar(caja, d) {
   // 3) Los 10 clientes con más pedidos rechazados (si todos tienen uno solo, van primero los de mayor monto)
   const top = topCl(L).slice(0, 10), pt = el('div');
   if (!top.length) pt.append(el('p', 'ped-ok', '✅ No hubo pedidos rechazados en el período.'));
-  else pt.append(matTabla(['#', 'Cliente', ...(propio ? [] : ['Vendedor']), 'Pedidos', 'Importe', 'Motivos'], top.map((c, i) => [String(i + 1), clienteN(c.cod, c.cliente), ...(propio ? [] : [[...c.vend].join(', ')]),
+  else pt.append(matTabla(['#', 'Cliente', ...(propio ? [] : ['Vendedor']), 'Pedidos', 'Monto rechazado', 'Motivos'], top.map((c, i) => [String(i + 1), clienteN(c.cod, c.cliente), ...(propio ? [] : [[...c.vend].join(', ')]),
     { t: String(c.n), c: c.n > 1 ? 'mat-est2 est-mal' : '' }, matPlata(c.imp), [...c.mot].sort((a, b) => b[1] - a[1]).map(([t, n]) => n > 1 ? `${t} ×${n}` : t).join(', ')]), 'cards'));
-  const pc = matPanel('Los 10 clientes con más pedidos rechazados', 'Ordenados por cantidad de pedidos rechazados o que no salieron; si empatan, por monto. Importe = suma de esos pedidos.', pt);
+  const pc = matPanel('Los 10 clientes con más pedidos rechazados', 'Ordenados por cantidad de pedidos rechazados o que no salieron; si empatan, por monto. Monto rechazado = lo que se rechazó de esos pedidos (en un rechazo parcial, solo la parte rechazada).', pt);
   pc.style.gridColumn = '1 / -1'; graf.append(pc);
   caja.append(graf);
 
@@ -75,7 +75,7 @@ function rechPintar(caja, d) {
     if (mv.size) dentro.append(el('h5', null, propio ? 'Tus motivos de rechazo' : 'Motivos asociados al vendedor'), matBarras([...mv].sort((a, b) => b[1] - a[1]).map(([et, v]) => ({ et, v, c: '#dc2626' }))));
     else dentro.append(el('p', 'hint', 'Todos los rechazos fueron por causas del depósito o logística.'));
     dentro.append(el('h5', null, 'Clientes con más pedidos rechazados'));
-    dentro.append(matTabla(['Cliente', 'Pedidos', 'Importe', 'Motivos', 'Último'], topCl(o.items).slice(0, 10).map(c => [clienteN(c.cod, c.cliente), { t: String(c.n), c: c.n > 1 ? 'mat-est2 est-mal' : '' }, matPlata(c.imp),
+    dentro.append(matTabla(['Cliente', 'Pedidos', 'Monto rechazado', 'Motivos', 'Último'], topCl(o.items).slice(0, 10).map(c => [clienteN(c.cod, c.cliente), { t: String(c.n), c: c.n > 1 ? 'mat-est2 est-mal' : '' }, matPlata(c.imp),
       [...c.mot].sort((a, b) => b[1] - a[1]).map(([t, n]) => n > 1 ? `${t} ×${n}` : t).join(', '), c.ult.split('-').reverse().slice(0, 2).join('/')]), 'cards'));
   };
   if (propio) { const o = lista[0]; if (o) { caja.append(el('h4', 'mat-sub-t', 'Tu detalle')); detalle(o, caja); } return; }
@@ -98,12 +98,12 @@ async function rechClientes3m(body) {
     const r = await sb.rpc('analisis_rechazos', { p_desde: iso(d), p_hasta: iso(h) });
     cont.replaceChildren(); if (r.error) { cont.append(el('p', 'hint', msgErr(r.error))); return; }
     const L = (r.data.detalle || []).map(x => { const c = rechClasif(x); return { ...x, motivo: c.t, g: c.g, vend: rechNom(x.vendedor) }; });
-    const m = new Map(); for (const x of L) { const k = x.cod || x.cliente; if (!m.has(k)) m.set(k, { cod: x.cod, cliente: x.cliente, n: 0, imp: 0, mot: new Map(), vend: new Set(), ult: x.dia }); const c = m.get(k); c.n++; c.imp += Number(x.importe) || 0; c.vend.add(x.vend); c.mot.set(x.motivo, (c.mot.get(x.motivo) || 0) + 1); if (x.dia > c.ult) c.ult = x.dia; }
+    const m = new Map(); for (const x of L) { const k = x.cod || x.cliente; if (!m.has(k)) m.set(k, { cod: x.cod, cliente: x.cliente, n: 0, imp: 0, mot: new Map(), vend: new Set(), ult: x.dia }); const c = m.get(k); c.n++; c.imp += Number(x.rechazado ?? x.importe) || 0; c.vend.add(x.vend); c.mot.set(x.motivo, (c.mot.get(x.motivo) || 0) + 1); if (x.dia > c.ult) c.ult = x.dia; }
     const top = [...m.values()].sort((a, b) => b.n - a.n || b.imp - a.imp).slice(0, 25);
     const primero = L.length ? L[L.length - 1].dia : null;
     cont.append(el('small', 'hint', `Del ${iso(d).split('-').reverse().join('/')} al ${iso(h).split('-').reverse().join('/')}${primero ? ` (hay datos de logística desde el ${primero.split('-').reverse().join('/')})` : ''}. Los 25 clientes con más pedidos rechazados o que no salieron.`));
     if (!top.length) { cont.append(el('p', 'ped-ok', '✅ No hubo rechazos en el período.')); return; }
-    cont.append(matTabla(['Cliente', 'Vendedor', 'Pedidos', 'Importe', 'Motivos', 'Último'], top.map(c => [clienteN(c.cod, c.cliente), [...c.vend].join(', '), { t: String(c.n), c: c.n > 1 ? 'mat-est2 est-mal' : '' }, matPlata(c.imp),
+    cont.append(matTabla(['Cliente', 'Vendedor', 'Pedidos', 'Monto rechazado', 'Motivos', 'Último'], top.map(c => [clienteN(c.cod, c.cliente), [...c.vend].join(', '), { t: String(c.n), c: c.n > 1 ? 'mat-est2 est-mal' : '' }, matPlata(c.imp),
       [...c.mot].sort((a, b) => b[1] - a[1]).map(([t, n]) => n > 1 ? `${t} ×${n}` : t).join(', '), c.ult.split('-').reverse().slice(0, 2).join('/')]), 'cards'));
   });
 }

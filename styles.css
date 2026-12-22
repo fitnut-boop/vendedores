@@ -1854,3 +1854,12 @@ body.bloqueo #login{background:var(--bg)}
 .rech-graf{align-items:start}
 .rech-det{margin-top:14px;padding:12px 14px 14px;background:#f8fafc;border:1px solid #dbe3ee;border-radius:12px}
 .rech-det h5{margin:0 0 10px}
+.rech-modal{position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:1000;display:flex;align-items:center;justify-content:center;padding:16px}
+.rech-modal-caja{position:relative;background:#fff;border-radius:18px;padding:22px 22px 24px;width:min(520px,100%);max-height:88vh;overflow:auto;box-shadow:0 20px 50px rgba(0,0,0,.3)}
+.rech-modal-caja h3{margin:0 0 2px;color:#0b2a6b;font-size:22px}
+.rech-modal-caja h5{margin:16px 0 8px;color:#0b2a6b}
+.rech-modal-x{position:absolute;top:10px;right:12px;width:36px;min-height:36px;border:0;background:#f1f5f9;border-radius:50%;font-size:16px;cursor:pointer;padding:0}
+.rech-chips{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.rech-chip{border:1px solid #e2e8f0;border-top:4px solid #94a3b8;border-radius:10px;padding:8px 6px;text-align:center}
+.rech-chip strong{display:block;font-size:26px;color:#14306f}
+.rech-chip small{color:#64748b;font-size:12px;line-height:1.2;display:block}

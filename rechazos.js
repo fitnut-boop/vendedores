@@ -33,18 +33,22 @@ function rechPintar(caja, d) {
   if (propio) graf.append(matPanel('Tus clientes con más rechazos', 'Pedidos con rechazo o sin salir, por cliente.', matBarras(topCl(L).slice(0, 8).map(c => ({ et: clienteN(c.cod, c.cliente), v: c.n, c: '#dc2626' })))));
   else {
     const filasV = lista.filter(o => o.v + o.p > 0), bv = matBarras(filasV.map(o => ({ et: o.nom, v: o.v + o.p, c: '#dc2626', sub: o.ped ? nf1.format((o.v + o.p) / o.ped * 100) + '%' : '' })));
-    const pv = el('div'), detV = el('div', 'rech-det'); detV.hidden = true;
-    pv.append(bv, detV);
-    let abierto = null;
+    const pv = el('div'); pv.append(bv);
+    const cerrar = () => { const m = document.querySelector('.rech-modal'); if (m) m.remove(); bv.querySelectorAll('.mat-barra').forEach(x => x.classList.remove('on')); };
     bv.querySelectorAll('.mat-barra').forEach((fila, i) => {
       const o = filasV[i]; fila.classList.add('rech-click'); fila.tabIndex = 0; fila.setAttribute('role', 'button'); fila.title = 'Tocá para ver los motivos de ' + o.nom;
       const abrir = () => {
-        if (abierto === o.nom) { detV.hidden = true; abierto = null; fila.classList.remove('on'); return; }
-        abierto = o.nom; bv.querySelectorAll('.mat-barra').forEach(x => x.classList.toggle('on', x === fila));
+        cerrar(); fila.classList.add('on');
         const mv = new Map(); for (const x of o.items) { const k = x.motivo + '|' + x.g; mv.set(k, (mv.get(k) || 0) + 1); }
-        detV.replaceChildren(el('h5', null, `Motivos de rechazo de ${o.nom}`), matBarras([...mv].map(([k, n]) => { const [t, g] = k.split('|'); return { et: t, v: n, c: RECH_GRUPO[g][1], sub: nf0.format(n / o.items.length * 100) + '%' }; }).sort((a, b) => b.v - a.v)),
-          matLeyenda(Object.values(RECH_GRUPO).map(([t, c]) => [c, t])), el('small', 'hint', `${o.items.length} pedidos con rechazo o sin salir, de ${nf0.format(o.ped)} del período: ${o.v} del vendedor, ${o.p} a confirmar y ${o.l} del depósito o la logística. La barra de arriba cuenta solo los del vendedor y a confirmar.`));
-        detV.hidden = false;
+        const fondo = el('div', 'rech-modal'), cajaM = el('div', 'rech-modal-caja'), x = el('button', 'rech-modal-x', '✕'); x.type = 'button'; x.setAttribute('aria-label', 'Cerrar');
+        const chip = (g, n) => { const c = el('div', 'rech-chip'); c.style.borderTopColor = RECH_GRUPO[g][1]; c.append(el('strong', null, String(n)), el('small', null, RECH_GRUPO[g][0])); return c; };
+        cajaM.append(x, el('h3', null, o.nom), el('p', 'hint', `${o.items.length} pedidos con rechazo o sin salir, de ${nf0.format(o.ped)} del período`),
+          Object.assign(el('div', 'rech-chips'), {}), el('h5', null, 'Motivos'));
+        cajaM.querySelector('.rech-chips').append(chip('v', o.v), chip('p', o.p), chip('l', o.l));
+        cajaM.append(matBarras([...mv].map(([k, n]) => { const [t, g] = k.split('|'); return { et: t, v: n, c: RECH_GRUPO[g][1], sub: nf0.format(n / o.items.length * 100) + '%' }; }).sort((a, b) => b.v - a.v)));
+        fondo.append(cajaM); document.body.append(fondo);
+        x.addEventListener('click', cerrar); fondo.addEventListener('click', e => { if (e.target === fondo) cerrar(); });
+        document.addEventListener('keydown', function esc(e) { if (e.key === 'Escape') { cerrar(); document.removeEventListener('keydown', esc); } });
       };
       fila.addEventListener('click', abrir); fila.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrir(); } });
     });
@@ -64,8 +68,12 @@ function rechPintar(caja, d) {
   if (!propio) {
     const cand = lista.filter(o => o.ped > 0 && !/supervisor/i.test(o.nom)).sort((a, b) => a.v - b.v || a.v / a.ped - b.v / b.ped).slice(0, 3);
     if (cand.length) {
-      const g3 = el('div', 'mat-premios');
-      cand.forEach((o, i) => { const c = el('div', 'mat-premio'); c.append(el('small', null, ['🥇 1°', '🥈 2°', '🥉 3°'][i]), el('b', null, o.nom), el('span', 'mat-premio-v', `${o.v} ${o.v === 1 ? 'rechazo' : 'rechazos'} del vendedor`), el('em', null, `${nf1.format(o.v / o.ped * 100)}% de sus ${nf0.format(o.ped)} pedidos`)); g3.append(c); });
+      const g3 = el('div', 'mat-podio');
+      [[1, 'p2', '🥈'], [0, 'p1', '🥇'], [2, 'p3', '🥉']].forEach(([i, cls, medalla]) => {
+        const o = cand[i], c = el('div', 'mat-pod ' + cls);
+        if (o) c.append(el('span', 'mat-pod-med', medalla), el('b', null, o.nom), el('strong', null, String(o.v)), el('small', null, `${o.v === 1 ? 'rechazo' : 'rechazos'} · ${nf1.format(o.v / o.ped * 100)}% de ${nf0.format(o.ped)} pedidos`));
+        c.append(el('div', 'mat-pod-base', String(i + 1))); g3.append(c);
+      });
       const p3 = matPanel('🏅 Menos rechazos asociados al vendedor', 'Los 3 vendedores con menos pedidos rechazados por causas propias en el período (si empatan, el de menor % sobre sus pedidos).', g3);
       p3.style.gridColumn = '1 / -1'; graf.append(p3);
     }

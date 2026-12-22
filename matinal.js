@@ -77,6 +77,7 @@ function matBotonEliminar(enHeader) {
   const b = el('button', enHeader ? 'mat-elim-h' : 'btn sec', enHeader ? '🗑️ Eliminar' : '🗑️ Eliminar esta reunión'); b.type = 'button';
   b.addEventListener('click', async () => {
     if (!confirm(`¿Eliminar la ${m.tipo} del ${matFecha(m.fecha)}? Se borra con todo lo que cargaste y no se puede deshacer.`)) return;
+    if (!confirm(`⚠️ ¿Estás seguro? Esta es la última confirmación: se va a eliminar para siempre la ${m.tipo} del ${matFecha(m.fecha)}, con sus comentarios y archivos.`)) return;
     b.disabled = true;
     const r = await sb.from('matinales').delete().eq('id', m.id);
     if (r.error) { b.disabled = false; alert(msgErr(r.error)); return; }

@@ -13,7 +13,7 @@ const NOMBRE_MES = m => MESES[m.getMonth()].charAt(0).toUpperCase() + MESES[m.ge
 
 let mesRes = primerDia(new Date());
 let cmpMes = true;            // siempre se compara contra el mes anterior (hasta el mismo día)
-let pendKg = false, pendCcc = false;   // solo jefes: en cada gráfico (kg / clientes con compra), ver solo lo facturado o sumar lo pendiente de facturar
+let pendKg = false, pendCcc = false, pendTot = false;   // pendTot: sumar lo pendiente a las tarjetas generales   // solo jefes: en cada gráfico (kg / clientes con compra), ver solo lo facturado o sumar lo pendiente de facturar
 let kgSel = 'total';          // 'total' | 'nestle' | 'otros'
 let vistaRes = 'res';         // 'res' | 'bees'
 let feriados = null;          // Set de 'YYYY-MM-DD'
@@ -163,7 +163,7 @@ async function cargarResumen() {
     const rp = await sb.rpc('tablero_pendiente', { desde: iso(info.ini), hasta: iso(info.fin) });
     if (!rp.error) pend = new Map((rp.data || []).map(x => [x.id_vendedor, x]));
   }
-  if (!pend) pendKg = pendCcc = false;
+  if (!pend) pendKg = pendCcc = pendTot = false;
   // Comparativo opcional contra el mes anterior, hasta el mismo día del mes (o el mes completo si el mes elegido ya cerró)
   let prev = null;
   if (cmpMes) {
@@ -194,7 +194,7 @@ function lineaCmp(actual, anterior, fmt) {
 // Marca el botón activo y explica qué se está viendo
 function syncModo() {
   const hay = !!(resDatos && resDatos.pend);
-  for (const [id, on] of [['#segPendKg', pendKg], ['#segPendCcc', pendCcc]]) {
+  for (const [id, on] of [['#segPendKg', pendKg], ['#segPendCcc', pendCcc], ['#segPendTot', pendTot]]) {
     const g = $(id); g.hidden = !hay;
     g.querySelectorAll('button').forEach(b => b.classList.toggle('on', (b.dataset.p === '1') === on));
   }
@@ -237,6 +237,9 @@ function renderResumen() {
     tot.kg += num(f.kg_total); tot.nes += num(f.kg_nestle); tot.otr += num(f.kg_otros); tot.ccc += num(f.clientes_con_compra); tot.altas += num(f.altas);
     tot.objKg += num(f.obj_kg); tot.objNes += num(f.obj_kg_nestle); tot.objOtr += num(f.obj_kg_otros); if (!esSupervisor(f)) tot.objCcc += objetivoClientes(f);   // lo vendido por el supervisor suma al total, pero no tiene objetivo individual
   }
+  // Simulación general (solo jefes): suma lo pendiente de facturar a las tarjetas
+  const conPend = !!(resDatos.pend && pendTot);
+  if (conPend) for (const q of resDatos.pend.values()) { tot.kg += num(q.kg_total); tot.nes += num(q.kg_nestle); tot.otr += num(q.kg_otros); tot.ccc += num(q.clientes_nuevos); }
   // Se muestran los datos reales hasta la fecha (% = real ÷ objetivo). El estado (en ritmo / cerca / atrasado) se calcula
   // internamente con el ritmo de venta, pero la proyección no se muestra.
   const pr = (acum, obj) => {
@@ -250,7 +253,7 @@ function renderResumen() {
   const frase = $('#resFrase');
   if (!filas.length || tot.kg === 0) frase.textContent = 'Todavía no hay ventas registradas para este mes.';
   else {
-    frase.replaceChildren(document.createTextNode(false ? '' : `Fitnut lleva vendidos ${kgTxt(tot.kg)} en el mes`));
+    frase.replaceChildren(document.createTextNode(conPend ? `Entre lo facturado y lo pendiente de facturar, Fitnut suma ${kgTxt(tot.kg)} en el mes` : `Fitnut lleva vendidos ${kgTxt(tot.kg)} en el mes`));
     if (tot.objKg > 0 && T.est) {
       frase.append(` de un objetivo de ${kgTxt(tot.objKg)} (${nf0.format(T.pct)}%): `, el('b', 'f-' + T.est, ETQ[T.est].toLowerCase()), '.');
     } else if (tot.objKg > 0) frase.append(` de un objetivo de ${kgTxt(tot.objKg)} (${nf0.format(T.pct)}%).`);
@@ -267,7 +270,7 @@ function renderResumen() {
     tarjeta('Clientes con compra', nf0.format(tot.ccc), cccPct, [tot.objCcc > 0 ? `Objetivo ${nf0.format(tot.objCcc)} clientes` : 'Sin objetivo', ...cm(tot.ccc, P?.tot.ccc, nf0.format)], '', cccEst),
     tarjeta('Altas', nf0.format(tot.altas), null, ['Clientes nuevos: alta en el mes y con compra', ...cm(tot.altas, P?.tot.altas, nf0.format)], 'sin-medidor')
   );
-  est.textContent = (info.estado === 'en curso' ? `Mes en curso: ${info.trab} de ${info.habiles} días hábiles trabajados. Los números son lo vendido hasta hoy; el estado indica si van en ritmo de llegar al objetivo. ` : '') +
+  est.textContent = (conPend ? 'Simulación: las tarjetas suman lo facturado más los pedidos pendientes de facturar; lo oficial es lo facturado. ' : '') + (info.estado === 'en curso' ? `Mes en curso: ${info.trab} de ${info.habiles} días hábiles trabajados. Los números son lo vendido hasta hoy; el estado indica si van en ritmo de llegar al objetivo. ` : '') +
     (resDatos.objDe ? `Los objetivos de ${NOMBRE_MES(mesRes)} todavía no están cargados: se usan los de ${NOMBRE_MES(new Date(resDatos.objDe + 'T12:00:00'))} hasta que aparezcan. ` : '') +
     (tot.objKg > 0 ? '' : 'Los objetivos se cargan en la solapa Objetivos (hay que ingresar).');
 
@@ -335,6 +338,7 @@ document.querySelectorAll('.seg button[data-k]').forEach(b => b.addEventListener
   document.querySelectorAll('.seg button[data-k]').forEach(x => x.classList.toggle('on', x === b));
   if (resDatos) renderBarrasKg();
 }));
+$('#segPendTot').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || !resDatos) return; pendTot = b.dataset.p === '1'; syncModo(); renderResumen(); });
 for (const [id, set, render] of [['#segPendKg', v => { pendKg = v; }, () => renderBarrasKg()], ['#segPendCcc', v => { pendCcc = v; }, () => renderBarrasCcc()]]) $(id).addEventListener('click', e => { const b = e.target.closest('button'); if (!b || !resDatos) return; set(b.dataset.p === '1'); syncModo(); render(); });
 document.querySelectorAll('.subtabs button[data-v]').forEach(b => b.addEventListener('click', () => {
   vistaRes = b.dataset.v;

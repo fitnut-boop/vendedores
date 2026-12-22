@@ -773,9 +773,11 @@ function matAvanceCuerpo(body, av, pend) {
     tot.kg += f.kg_total; tot.nes += f.kg_nestle; tot.otr += f.kg_otros; tot.ccc += n(f.clientes_con_compra);
     tot.objKg += n(f.obj_kg); tot.objNes += n(f.obj_kg_nestle); tot.objOtr += n(f.obj_kg_otros); if (!esSupervisor(f)) tot.objCcc += objetivoClientes(f);
   }
+  // Simulación general de Mati: suma lo pendiente de facturar a las tarjetas (el botón está arriba de ellas)
+  const base = { ...tot }, sumP = { kg: 0, nes: 0, otr: 0, ccc: 0 };
+  if (pend) for (const q of pend.values()) { sumP.kg += n(q.kg_total); sumP.nes += n(q.kg_nestle); sumP.otr += n(q.kg_otros); sumP.ccc += n(q.clientes_nuevos); }
+  let conPend = false;
   const pr = (a, o) => { const p = proyectar(a, info); return { pct: o > 0 ? a / o * 100 : null, est: p != null && o > 0 ? estadoDe(p / o * 100) : null }; };
-  const T = pr(tot.kg, tot.objKg), N = pr(tot.nes, tot.objNes), O = pr(tot.otr, tot.objOtr);
-  const cccPct = tot.objCcc > 0 ? tot.ccc / tot.objCcc * 100 : null, pc = proyectar(tot.ccc, info), cccEst = cccPct == null || pc == null ? null : estadoDe(pc / tot.objCcc * 100);
   const banner = (n, t, sub) => { const b = el('div', 'mat-sec-t'); b.append(el('span', 'mat-sec-n', n), el('div'), ); b.lastChild.append(el('b', null, t), el('small', null, sub)); return b; };
   body.append(el('p', 'mat-lead', `${NOMBRE_MES(mes)} ${mes.getFullYear()} · día hábil ${info.trab} de ${info.habiles}${info.restantes ? ` · quedan ${info.restantes}` : ''}`));
   body.append(banner('1', 'Objetivos individuales', 'Kilos y clientes con compra: el total y cómo viene cada vendedor contra su objetivo.'));
@@ -783,11 +785,23 @@ function matAvanceCuerpo(body, av, pend) {
   const pf = (av.prev && av.prev.filas) || null, pt = { kg: 0, nes: 0, otr: 0, ccc: 0 };
   if (pf) for (const f of pf) { pt.kg += n(f.kg_total); pt.nes += n(f.kg_nestle); pt.otr += n(f.kg_otros); pt.ccc += n(f.clientes_con_compra); }
   const cmpL = (a, b, fmt) => (pf ? [`Mes anterior al día ${av.prev.dia}: ${fmt(b)}${b > 0 ? `  ${a >= b ? '▲ +' : '▼ '}${nf0.format((a - b) / b * 100)}%` : ''}`] : []);
-  const K = el('section', 'kcards'); K.append(
+  const K = el('section', 'kcards');
+  const pintarK = () => {
+    const tot = { ...base, kg: base.kg + (conPend ? sumP.kg : 0), nes: base.nes + (conPend ? sumP.nes : 0), otr: base.otr + (conPend ? sumP.otr : 0), ccc: base.ccc + (conPend ? sumP.ccc : 0) };
+    const T = pr(tot.kg, tot.objKg), N = pr(tot.nes, tot.objNes), O = pr(tot.otr, tot.objOtr);
+    const cccPct = tot.objCcc > 0 ? tot.ccc / tot.objCcc * 100 : null, pc = proyectar(tot.ccc, info), cccEst = cccPct == null || pc == null ? null : estadoDe(pc / tot.objCcc * 100);
+    K.replaceChildren(
     tarjeta('Total kg', kgTxt(tot.kg), T.pct, [tot.objKg > 0 ? `Objetivo ${kgTxt(tot.objKg)}` : 'Sin objetivo cargado', ...cmpL(tot.kg, pt.kg, kgTxt)], '', T.est),
     tarjeta('Nestlé · kg', kgTxt(tot.nes), N.pct, [tot.objNes > 0 ? `Objetivo ${kgTxt(tot.objNes)}` : 'Sin objetivo cargado', ...cmpL(tot.nes, pt.nes, kgTxt)], '', N.est),
     tarjeta('Purina + Hileret · kg', kgTxt(tot.otr), O.pct, [tot.objOtr > 0 ? `Objetivo ${kgTxt(tot.objOtr)}` : 'Sin objetivo cargado', ...cmpL(tot.otr, pt.otr, kgTxt)], '', O.est),
     tarjeta('Clientes con compra', nf0.format(tot.ccc), cccPct, [tot.objCcc > 0 ? `Objetivo ${nf0.format(tot.objCcc)} clientes` : 'Sin objetivo', ...cmpL(tot.ccc, pt.ccc, nf0.format)], '', cccEst));
+  };
+  if (pend) {
+    const sg = el('div', 'seg'); sg.setAttribute('role', 'group'); sg.setAttribute('aria-label', 'Valores generales: facturado o con pendiente');
+    for (const [v, t] of [[false, 'Facturado'], [true, '+ Pendiente de facturar']]) { const bt = el('button', conPend === v ? 'on' : '', t); bt.type = 'button'; bt.addEventListener('click', () => { conPend = v; sg.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === bt)); nota.textContent = v ? 'Simulación: las tarjetas suman lo facturado más los pedidos pendientes de facturar; lo oficial es lo facturado.' : ''; pintarK(); }); sg.append(bt); }
+    const nota = el('small', 'hint'); body.append(sg, nota);
+  }
+  pintarK();
   body.append(K);
   const dos = el('div', 'mat-dos'), A = el('div', 'panel'), B = el('div', 'panel');
   const kg = filas.filter(f => !esSupervisor(f)).map(f => ({ f })).sort((x, y) => (n(y.f.obj_kg) > 0 ? y.f.kg_total / n(y.f.obj_kg) : -1) - (n(x.f.obj_kg) > 0 ? x.f.kg_total / n(x.f.obj_kg) : -1));

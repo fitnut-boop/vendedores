@@ -1878,3 +1878,4 @@ body.bloqueo #login{background:var(--bg)}
 .cc-fila-tap.abierta td{background:#eef2ff}
 .cc-subfila>td{background:#f8fafc;padding:10px 12px!important;border-left:4px solid #1d4ed8}
 .cc-sub-t{display:block;margin-bottom:8px;color:#0b2a6b}
+.cc-solo{margin:6px 0 0;color:#334155;font-size:14px}

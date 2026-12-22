@@ -1089,11 +1089,15 @@ async function matCtasCtes(body, miId) {
     tr.addEventListener('click', alternar); tr.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); alternar(); } });
   });
   // Las cuentas de cada vendedor: revisar y marcar cuáles necesitan ayuda
-  caja.append(el('h4', null, esJefe && miId == null ? 'Cuentas por vendedor' : 'Tus cuentas corrientes'), el('small', 'hint', 'Ordenadas de mayor a menor deuda. Elegí cómo se gestiona cada una, poné la fecha en la que el cliente se comprometió a pagar y un comentario. Se guarda solo.'));
+  caja.append(el('h4', null, esJefe && miId == null ? 'Cuentas por vendedor' : 'Tus cuentas corrientes'), el('small', 'hint', esJefe ? 'Ordenadas de mayor a menor deuda. Elegí cómo se gestiona cada una, poné la fecha en la que el cliente se comprometió a pagar y un comentario. Se guarda solo y le llega por mail a Administración.' : 'Ordenadas de mayor a menor deuda. Los comentarios y la gestión los carga el supervisor.'));
   const tarjeta = x => {
     const prev = g.get(x.codigo) || { estado: 'vendedor' }, c = el('div', 'cc-it' + (prev.estado === 'mati' ? ' ayuda' : ''));
     const cab = el('div', 'cc-cab'); cab.append(el('b', null, clienteN(x.codigo, x.nombre)), el('span', 'cc-imp', `Vencido ${peso(n(x.vencido))} · Total ${peso(n(x.saldo))}`));
     c.append(cab, el('small', null, `${x.comprobantes} comp. · ${x.antiguedad != null ? x.antiguedad + ' días' : ''}${x.ultima_gestion ? ' · últ. gestión ' + matFecha(String(x.ultima_gestion).slice(0, 10)) : ''}`));
+    if (!esJefe) {   // los vendedores solo ven lo que cargó el supervisor: no se edita
+      const gs = g.get(x.codigo), partes = gs ? [CC_ESTADOS[gs.estado] || gs.estado, gs.compromiso ? 'el cliente pagará el ' + matFecha(String(gs.compromiso).slice(0, 10)) : null, gs.nota ? '“' + gs.nota + '”' : null].filter(Boolean) : [];
+      c.append(el('p', 'cc-solo', partes.length ? '📝 ' + partes.join(' · ') : 'Sin novedades cargadas por el supervisor.')); return c;
+    }
     const sel = el('select'); sel.setAttribute('aria-label', 'Gestión de ' + x.nombre);
     for (const [k, t] of Object.entries(CC_ESTADOS)) { const o = el('option', null, t); o.value = k; sel.append(o); } sel.value = prev.estado;
     const fe = el('input'); fe.type = 'date'; fe.value = prev.compromiso || ''; fe.setAttribute('aria-label', 'Fecha de compromiso de pago');

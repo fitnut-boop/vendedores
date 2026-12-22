@@ -1842,3 +1842,8 @@ body.bloqueo #login{background:var(--bg)}
 .pend-opc label{white-space:nowrap}
 .seg-grupo{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
 .seg[hidden]{display:none}
+/* Tarjetas de avance: el número no se parte y en la matinal (más angosta) entran 2-3 por fila */
+.k-val{overflow-wrap:normal;white-space:nowrap}
+.mat-slide-body .kcards{grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+.mat-slide-body .k-sup{flex-wrap:wrap}
+.mat-slide-body .k-val{font-size:26px}

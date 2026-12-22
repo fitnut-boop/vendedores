@@ -1196,21 +1196,24 @@ function matRecRender(body, o) {
   const vs = o.filas.filter(f => !esSupervisor(f)).map(f => {
     const kg = n(f.kg_total), pa = prev.get(f.id_vendedor), pk = pa ? n(pa.kg_total) : 0, oc = objetivoClientes(f), ccc = n(f.clientes_con_compra);
     const objSem = o.semana ? (o.factor != null ? n(f.obj_kg) * o.factor : 0) : n(f.obj_kg);
-    return { nombre: f.nombre, kg, cumpl: pc(kg, objSem), crec: pk > 0 ? (kg - pk) / pk * 100 : null, cob: o.semana ? ccc : pc(ccc, oc), altas: n(f.altas),
-      nes: o.semana ? n(f.kg_nestle) : pc(n(f.kg_nestle), n(f.obj_kg_nestle)), otr: o.semana ? n(f.kg_otros) : pc(n(f.kg_otros), n(f.obj_kg_otros)) };
+    const pcl = pa ? n(pa.clientes_con_compra) : 0, fx = o.semana ? (o.factor != null ? o.factor : 0) : 1;
+    return { nombre: f.nombre, kg, cumpl: pc(kg, objSem), crec: pk > 0 ? (kg - pk) / pk * 100 : null, crecC: pcl > 0 ? (ccc - pcl) / pcl * 100 : null,
+      cob: o.semana ? pc(ccc, n(f.cartera)) : pc(ccc, oc), altas: n(f.altas),
+      nes: pc(n(f.kg_nestle), n(f.obj_kg_nestle) * fx), otr: pc(n(f.kg_otros), n(f.obj_kg_otros) * fx) };
   });
   const M = [
-    { k: 'cumpl', ico: '🏆', t: o.semana ? 'Mayor cumplimiento de lo esperado en la semana' : 'Mayor cumplimiento del objetivo', f: pct },
-    { k: 'kg', ico: '📦', t: 'Mayor volumen vendido', f: v => kgTxt(v) },
-    { k: 'crec', ico: '📈', t: `Mayor crecimiento contra ${o.comp}`, f: v => (v >= 0 ? '+' : '') + pct(v) },
-    { k: 'cob', ico: '🎯', t: o.semana ? 'Más clientes con compra' : 'Mejor cobertura de clientes', f: o.semana ? v => nf0.format(v) + ' clientes' : pct },
+    { k: 'cumpl', ico: '🏆', t: o.semana ? 'Mejor cumplimiento del objetivo de la semana' : 'Mayor cumplimiento del objetivo', f: pct },
+    { k: 'crec', ico: '📈', t: `Mayor crecimiento de kilos contra ${o.comp}`, f: v => (v >= 0 ? '+' : '') + pct(v) },
+    { k: 'crecC', ico: '👥', t: `Mayor crecimiento de clientes con compra contra ${o.comp}`, f: v => (v >= 0 ? '+' : '') + pct(v) },
+    { k: 'cob', ico: '🎯', t: o.semana ? 'Mejor cobertura de su cartera (clientes con compra ÷ cartera)' : 'Mejor cobertura de clientes', f: pct },
     { k: 'altas', ico: '🆕', t: 'Más clientes nuevos (altas)', f: v => nf0.format(v) },
-    { k: 'nes', ico: '🥇', t: o.semana ? 'Más kilos Nestlé' : 'Mejor cumplimiento Nestlé', f: o.semana ? kgTxt : pct },
-    { k: 'otr', ico: '🥈', t: o.semana ? 'Más kilos Purina + Hileret' : 'Mejor cumplimiento Purina + Hileret', f: o.semana ? kgTxt : pct }
+    { k: 'nes', ico: '🥇', t: 'Mejor cumplimiento Nestlé', f: pct },
+    { k: 'otr', ico: '🥈', t: 'Mejor cumplimiento Purina + Hileret', f: pct }
   ];
   const rank = {};
   for (const m of M) rank[m.k] = vs.filter(v => v[m.k] != null && v[m.k] > 0).sort((a, b) => b[m.k] - a[m.k]);
   body.append(el('p', 'mat-lead', o.titulo));
+  body.append(el('small', 'hint', (o.semana ? 'Objetivo de la semana = objetivo del mes repartido por días hábiles' + (o.factor != null ? ` (la semana tiene el ${nf0.format(o.factor * 100)}% de los días hábiles del mes)` : '') + '. ' : 'Todo se mide contra el objetivo de cada vendedor, así nadie compite en desventaja por el tamaño de su cartera. ') + 'Cada premio se calcula en porcentajes, no en kilos totales, para que sea parejo entre vendedores con carteras distintas.'));
   const grid = el('div', 'mat-premios');
   for (const m of M) {
     const r = rank[m.k]; if (!r.length) continue;

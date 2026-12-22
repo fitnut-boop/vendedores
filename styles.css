@@ -1897,3 +1897,4 @@ body.bloqueo #login{background:var(--bg)}
 .chip-user small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:768px){.top .chip-user small{letter-spacing:.06em}}
 @media(max-width:768px){.vend .v,.vend .v .acc{flex-wrap:wrap}.vend .v>div{min-width:0}.vend .v small{overflow-wrap:anywhere}}
+@media(max-width:768px){.vend .v .acc{flex:1 1 100%;min-width:0}.vend .v .acc>*{max-width:100%}}

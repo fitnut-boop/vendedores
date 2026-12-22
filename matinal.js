@@ -1072,6 +1072,20 @@ async function matCtasCtes(body, miId) {
   caja.append(el('small', 'hint', '▲ creció · ▼ bajó. Cantidad de cuentas contra la semana anterior; deuda total y vencida contra el mes anterior. Tocá un vendedor para ver los clientes con los que pide ayuda.'));
   const tablaRes = matTabla(['Vendedor', 'Cuentas', 'Deuda total', 'Deuda vencida', 'Piden ayuda'], resumen, 'cards');
   caja.append(tablaRes);
+  // Top 3 de quienes más gestionaron sus cuentas en la última semana (cuentas con gestión de cobranza registrada en los últimos 7 días)
+  if (esJefe && miId == null) {
+    const desde = hace(7), top3 = ids.map(id => { const xs = mias.filter(x => x.id_vendedor === id), k = xs.filter(x => x.ultima_gestion && String(x.ultima_gestion).slice(0, 10) >= desde).length; return { nom: nomV(id), k, de: xs.length }; })
+      .filter(o => o.k > 0).sort((a, b) => b.k - a.k || b.k / b.de - a.k / a.de).slice(0, 3);
+    if (top3.length) {
+      const g3 = el('div', 'mat-podio');
+      [[1, 'p2', '🥈'], [0, 'p1', '🥇'], [2, 'p3', '🥉']].forEach(([i, cls, medalla]) => {
+        const o = top3[i], c = el('div', 'mat-pod ' + cls);
+        if (o) c.append(el('span', 'mat-pod-med', medalla), el('b', null, o.nom), el('strong', null, String(o.k)), el('small', null, `${o.k === 1 ? 'cuenta gestionada' : 'cuentas gestionadas'} · ${Math.round(o.k / o.de * 100)}% de sus ${o.de}`));
+        c.append(el('div', 'mat-pod-base', String(i + 1))); g3.append(c);
+      });
+      caja.append(matPanel('🏅 Quiénes más gestionaron esta semana', 'Los 3 vendedores con más cuentas corrientes gestionadas (con gestión de cobranza registrada) en los últimos 7 días.', g3));
+    }
+  }
   const primera = hist.length ? hist[0].fecha : hoy;
   if (!hist.some(h => h.fecha <= hace(7))) caja.append(el('small', 'hint', `La comparación con la semana anterior aparece desde el ${matFecha(iso(new Date(new Date(primera + 'T12:00:00').getTime() + 7 * 86400000)))}, y la del mes anterior desde el ${matFecha(iso(new Date(new Date(primera + 'T12:00:00').getTime() + 30 * 86400000)))}: el historial empezó a guardarse el ${matFecha(primera)}.`));
   // Tocar un vendedor abre una subtabla con los clientes con los que pide ayuda

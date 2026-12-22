@@ -43,7 +43,7 @@ function rechPintar(caja, d) {
         abierto = o.nom; bv.querySelectorAll('.mat-barra').forEach(x => x.classList.toggle('on', x === fila));
         const mv = new Map(); for (const x of o.items) { const k = x.motivo + '|' + x.g; mv.set(k, (mv.get(k) || 0) + 1); }
         detV.replaceChildren(el('h5', null, `Motivos de rechazo de ${o.nom}`), matBarras([...mv].map(([k, n]) => { const [t, g] = k.split('|'); return { et: t, v: n, c: RECH_GRUPO[g][1], sub: nf0.format(n / o.items.length * 100) + '%' }; }).sort((a, b) => b.v - a.v)),
-          matLeyenda(Object.values(RECH_GRUPO).map(([t, c]) => [c, t])), el('small', 'hint', `${o.items.length} pedidos con rechazo o sin salir de ${nf0.format(o.ped)} del período.`));
+          matLeyenda(Object.values(RECH_GRUPO).map(([t, c]) => [c, t])), el('small', 'hint', `${o.items.length} pedidos con rechazo o sin salir, de ${nf0.format(o.ped)} del período: ${o.v} del vendedor, ${o.p} a confirmar y ${o.l} del depósito o la logística. La barra de arriba cuenta solo los del vendedor y a confirmar.`));
         detV.hidden = false;
       };
       fila.addEventListener('click', abrir); fila.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrir(); } });
@@ -60,6 +60,16 @@ function rechPintar(caja, d) {
   const motArr = [...mot].map(([k, n]) => { const [t, g] = k.split('|'); return { et: t, v: n, c: RECH_GRUPO[g][1], sub: nf0.format(n / L.length * 100) + '%' }; }).sort((a, b) => b.v - a.v).slice(0, 10);
   const pm = el('div'); pm.append(matBarras(motArr), matLeyenda(Object.values(RECH_GRUPO).map(([t, c]) => [c, t])));
   graf.append(matPanel('Principales motivos', 'Por qué se rechazaron los pedidos (todos los vendedores).', pm));
+  // Top 3 de vendedores con menos rechazos asociados al vendedor (sin contar al usuario Supervisor)
+  if (!propio) {
+    const cand = lista.filter(o => o.ped > 0 && !/supervisor/i.test(o.nom)).sort((a, b) => a.v - b.v || a.v / a.ped - b.v / b.ped).slice(0, 3);
+    if (cand.length) {
+      const g3 = el('div', 'mat-premios');
+      cand.forEach((o, i) => { const c = el('div', 'mat-premio'); c.append(el('small', null, ['🥇 1°', '🥈 2°', '🥉 3°'][i]), el('b', null, o.nom), el('span', 'mat-premio-v', `${o.v} ${o.v === 1 ? 'rechazo' : 'rechazos'} del vendedor`), el('em', null, `${nf1.format(o.v / o.ped * 100)}% de sus ${nf0.format(o.ped)} pedidos`)); g3.append(c); });
+      const p3 = matPanel('🏅 Menos rechazos asociados al vendedor', 'Los 3 vendedores con menos pedidos rechazados por causas propias en el período (si empatan, el de menor % sobre sus pedidos).', g3);
+      p3.style.gridColumn = '1 / -1'; graf.append(p3);
+    }
+  }
   // 3) Los 10 clientes con más pedidos rechazados (si todos tienen uno solo, van primero los de mayor monto)
   const top = topCl(L).slice(0, 10), pt = el('div');
   if (!top.length) pt.append(el('p', 'ped-ok', '✅ No hubo pedidos rechazados en el período.'));

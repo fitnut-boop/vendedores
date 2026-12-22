@@ -1849,5 +1849,8 @@ body.bloqueo #login{background:var(--bg)}
 .mat-slide-body .k-val{font-size:26px}
 .mat-elim{margin:16px 0 4px;text-align:center}
 .rech-click{cursor:pointer;border-radius:8px}
-.rech-click:hover,.rech-click.on{background:#eef2ff}
-.rech-det{margin-top:12px;padding-top:10px;border-top:1px dashed #cbd5e1}
+.rech-click:hover{background:#f5f7ff}
+.rech-click.on .mat-barra-et{font-weight:700;color:#1d4ed8}
+.rech-graf{align-items:start}
+.rech-det{margin-top:14px;padding:12px 14px 14px;background:#f8fafc;border:1px solid #dbe3ee;border-radius:12px}
+.rech-det h5{margin:0 0 10px}

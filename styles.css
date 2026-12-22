@@ -1847,3 +1847,4 @@ body.bloqueo #login{background:var(--bg)}
 .mat-slide-body .kcards{grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
 .mat-slide-body .k-sup{flex-wrap:wrap}
 .mat-slide-body .k-val{font-size:26px}
+.mat-elim{margin:16px 0 4px;text-align:center}

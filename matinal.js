@@ -65,8 +65,25 @@ async function matRender() {
   if (esJefe) cont.append(matPanelJefe());
   if (!mat.actual) { if (!esJefe) cont.append(el('p', 'hint', 'Todavía no hay una matinal activa. Cuando se autorice la vas a ver acá.')); return; }
   if (mat.actual.tipo === 'uno_a_uno') { cont.append(esJefe ? await matUnoReunion() : el('p', 'hint', 'Esta reunión es privada.')); return; }
-  if (mat.editando && esJefe) { cont.append(await matEditor()); return; }
-  cont.append(await matReunion());
+  if (mat.editando && esJefe) { cont.append(await matEditor()); cont.append(matBotonEliminar()); return; }
+  cont.append(await matReunion()); cont.append(matBotonEliminar());
+}
+
+// Eliminar una matinal o vespertina creada por error: solo si es del día (fecha de hoy o creada hoy)
+function matBotonEliminar() {
+  const m = mat.actual, hoy = iso(new Date());
+  const doDia = m && esJefe && m.tipo !== 'uno_a_uno' && (m.fecha === hoy || iso(new Date(m.creada_en)) === hoy);
+  const caja = el('div', 'mat-elim'); if (!doDia) return caja;
+  const b = el('button', 'btn sec', '🗑️ Eliminar esta reunión'); b.type = 'button';
+  b.addEventListener('click', async () => {
+    if (!confirm(`¿Eliminar la ${m.tipo} del ${matFecha(m.fecha)}? Se borra con todo lo que cargaste y no se puede deshacer.`)) return;
+    b.disabled = true;
+    const r = await sb.from('matinales').delete().eq('id', m.id);
+    if (r.error) { b.disabled = false; alert(msgErr(r.error)); return; }
+    mat.actual = null; mat.editando = false; try { sessionStorage.removeItem('matActual'); } catch (e) {}
+    await cargarMatinal();
+  });
+  caja.append(b); return caja;
 }
 
 /* ---------- Mati: crear y elegir ---------- */
@@ -83,6 +100,8 @@ function matPanelJefe() {
   const primeraDe = f => !mat.lista.some(x => x.fecha.slice(0, 7) === f.slice(0, 7) && x.fecha <= f);
   tipo.addEventListener('change', () => { const u = tipo.value === 'uno_a_uno'; lv.hidden = !u; crear.textContent = u ? 'Abrir 1 a 1' : 'Crear reunión'; });
   crear.addEventListener('click', async () => {
+    const ya = tipo.value !== 'uno_a_uno' && mat.lista.find(x => x.tipo === tipo.value && x.fecha === fecha.value);
+    if (ya) { alert(`Ya hay una ${tipo.value} del ${matFecha(fecha.value)}. Solo se puede hacer una por día: la abro para que la edites.`); mat.actual = ya; mat.editando = ya.estado === 'borrador'; matRender(); return; }
     crear.disabled = true;
     if (tipo.value === 'uno_a_uno') { await matUnoAbrir(Number(vsel.value), fecha.value); crear.disabled = false; return; }
     const temas = MAT_TEMAS.map(t => (t.k === 'reconocimientos' ? { k: t.k, on: primeraDe(fecha.value), rec: primeraDe(fecha.value) ? 'mes' : 'sem', txt: '', meses: 3 } : { k: t.k, on: !!t.ob, txt: '', meses: 3 }));

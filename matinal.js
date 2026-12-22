@@ -735,38 +735,21 @@ async function matAvanceDatos(fecha) {
   return { mes: iso(mes), info: { ...info, ini: iso(info.ini), fin: iso(info.fin) }, filas: r.data || [], prev: rp.error ? null : { mes: iso(pi), dia, filas: rp.data || [] } };
 }
 
-// Filtros de Mati (como en el Resumen): solo facturado o facturado + pendiente de facturar, y comparación con el mes anterior
+// Avance de objetivos: igual que el Resumen. Las tarjetas muestran lo facturado y siempre se compara con el mes anterior; en cada gráfico por vendedor Mati puede sumar lo pendiente de facturar.
 function matAvance(body, av) {
   if (!av || av.error) { body.append(el('p', 'hint', av ? av.error : 'Sin datos de avance.')); return; }
-  if (!esJefe) { matAvanceCuerpo(body, av); return; }
-  const puedePend = av.info && av.info.estado === 'en curso' && !mat.snapOn;
-  const caja = el('div', 'modo-fact'), opc = el('div', 'pend-opc'), nota = el('small'), cont = el('div');
-  const chk = (txt, k) => { const l = el('label'), c = el('input'); c.type = 'checkbox'; c.checked = !!mat[k]; c.disabled = !puedePend; c.addEventListener('change', () => { mat[k] = c.checked; pintar(); }); l.append(c, document.createTextNode(' ' + txt)); return l; };
-  opc.append(el('b', null, 'Sumar lo pendiente de facturar:'), chk('al volumen (kg)', 'avPendKg'), chk('a clientes con compra', 'avPendCcc'));
-  const lc = el('label', 'cmp-mes'), cb = el('input'); cb.type = 'checkbox'; cb.checked = !!mat.avCmp; lc.append(cb, document.createTextNode(' Comparar con el mes anterior '), el('small', null, '(hasta el mismo día)'));
-  caja.append(opc, nota); body.append(caja, lc, cont);
-  if (!puedePend) mat.avPendKg = mat.avPendCcc = false;
-  const pintar = async () => {
-    let a2 = { ...av, cmp: !!mat.avCmp };
-    const g = mat.avPendKg ? 1 : 0, cc = mat.avPendCcc ? 1 : 0;
-    if ((g || cc) && puedePend) {
-      if (!av._pend) { const rp = await sb.rpc('tablero_pendiente', { desde: av.info.ini, hasta: av.info.fin }); av._pend = rp.error ? { error: msgErr(rp.error) } : { data: rp.data || [] }; }
-      if (av._pend.error) { nota.textContent = av._pend.error; mat.avPendKg = mat.avPendCcc = false; opc.querySelectorAll('input').forEach(i => { i.checked = false; }); }
-      else {
-        const m = new Map(av._pend.data.map(x => [x.id_vendedor, x])), n = v => Number(v) || 0, pd = { kg: 0, nes: 0, otr: 0, cli: 0 };
-        a2.filas = av.filas.map(f => { const q = m.get(f.id_vendedor); if (!q) return f; pd.kg += g * n(q.kg_total); pd.nes += g * n(q.kg_nestle); pd.otr += g * n(q.kg_otros); pd.cli += cc * n(q.clientes_nuevos);
-          return { ...f, kg_total: n(f.kg_total) + g * n(q.kg_total), kg_nestle: n(f.kg_nestle) + g * n(q.kg_nestle), kg_otros: n(f.kg_otros) + g * n(q.kg_otros), clientes_con_compra: n(f.clientes_con_compra) + cc * n(q.clientes_nuevos) }; });
-        const partes = []; if (g) partes.push(`${kgTxt(pd.kg)} de pedidos pendientes de facturar al volumen (Nestlé ${kgTxt(pd.nes)} · Purina + Hileret ${kgTxt(pd.otr)})`); if (cc) partes.push(`${nf0.format(pd.cli)} clientes que todavía no compraron facturado a los clientes con compra`);
-        nota.textContent = `Se suman ${partes.join(' y ')}. Es una simulación: lo oficial es lo facturado.`;
-      }
+  if (!esJefe) { matAvanceCuerpo(body, av, null); return; }
+  const puedePend = av.info && av.info.estado === 'en curso' && !mat.snapOn, cont = el('div'); body.append(cont);
+  (async () => {
+    let pend = null;
+    if (puedePend) {
+      if (!av._pend) { const rp = await sb.rpc('tablero_pendiente', { desde: av.info.ini, hasta: av.info.fin }); av._pend = rp.error ? { error: true } : { data: rp.data || [] }; }
+      if (av._pend.data) pend = new Map(av._pend.data.map(x => [x.id_vendedor, x]));
     }
-    if (!(mat.avPendKg || mat.avPendCcc)) nota.textContent = puedePend ? 'Solo se cuenta lo facturado, que es lo que suma al cumplimiento de los objetivos. Tildá lo que quieras simular con lo pendiente de facturar.' : 'Solo se cuenta lo facturado (lo pendiente de facturar se puede sumar solo en el mes en curso).';
-    cont.replaceChildren(); matAvanceCuerpo(cont, a2);
-  };
-  cb.addEventListener('change', () => { mat.avCmp = cb.checked; pintar(); });
-  pintar();
+    matAvanceCuerpo(cont, av, pend);
+  })();
 }
-function matAvanceCuerpo(body, av) {
+function matAvanceCuerpo(body, av, pend) {
   const mes = new Date(av.mes + 'T12:00:00'), info = { ...av.info, ini: new Date(av.info.ini + 'T12:00:00'), fin: new Date(av.info.fin + 'T12:00:00') }, n = v => Math.max(0, Number(v) || 0);
   const filas = av.filas.map(f => ({ ...f, kg_total: n(f.kg_total), kg_nestle: n(f.kg_nestle), kg_otros: n(f.kg_otros) }));
   const tot = { kg: 0, nes: 0, otr: 0, ccc: 0, objKg: 0, objNes: 0, objOtr: 0, objCcc: 0 };
@@ -779,7 +762,7 @@ function matAvanceCuerpo(body, av) {
   const cccPct = tot.objCcc > 0 ? tot.ccc / tot.objCcc * 100 : null, pc = proyectar(tot.ccc, info), cccEst = cccPct == null || pc == null ? null : estadoDe(pc / tot.objCcc * 100);
   body.append(el('p', 'mat-lead', `${NOMBRE_MES(mes)} ${mes.getFullYear()} · día hábil ${info.trab} de ${info.habiles}${info.restantes ? ` · quedan ${info.restantes}` : ''}`));
   // Comparación con el mes anterior al mismo día (si Mati la tilda)
-  const pf = (av.cmp && av.prev && av.prev.filas) || null, pt = { kg: 0, nes: 0, otr: 0, ccc: 0 };
+  const pf = (av.prev && av.prev.filas) || null, pt = { kg: 0, nes: 0, otr: 0, ccc: 0 };
   if (pf) for (const f of pf) { pt.kg += n(f.kg_total); pt.nes += n(f.kg_nestle); pt.otr += n(f.kg_otros); pt.ccc += n(f.clientes_con_compra); }
   const cmpL = (a, b, fmt) => (pf ? [`Mes anterior al día ${av.prev.dia}: ${fmt(b)}${b > 0 ? `  ${a >= b ? '▲ +' : '▼ '}${nf0.format((a - b) / b * 100)}%` : ''}`] : []);
   const K = el('section', 'kcards'); K.append(
@@ -789,15 +772,39 @@ function matAvanceCuerpo(body, av) {
     tarjeta('Clientes con compra', nf0.format(tot.ccc), cccPct, [tot.objCcc > 0 ? `Objetivo ${nf0.format(tot.objCcc)} clientes` : 'Sin objetivo', ...cmpL(tot.ccc, pt.ccc, nf0.format)], '', cccEst));
   body.append(K);
   const dos = el('div', 'mat-dos'), A = el('div', 'panel'), B = el('div', 'panel');
-  A.append(el('h4', null, 'Kilos por vendedor')); B.append(el('h4', null, 'Clientes con compra por vendedor'));
-  const kg = filas.filter(f => !esSupervisor(f)).map(f => { const a = f.kg_total, o = n(f.obj_kg), p = proyectar(a, info); return { f, a, o, pct: o > 0 ? a / o * 100 : null, est: p != null && o > 0 ? estadoDe(p / o * 100) : null }; }).sort((x, y) => (y.pct ?? -1) - (x.pct ?? -1));
-  const maxA = Math.max(1, ...kg.map(i => i.a)), bk = el('div', 'tbarras');
-  for (const i of kg) bk.append(filaBarra(i.f.nombre, i.pct, valorFila(i.est, kgTxt(i.a)), `Real ${kgTxt(i.a)} · ${i.o > 0 ? `Objetivo ${kgTxt(i.o)} (${nf0.format(i.pct)}% logrado)` : 'sin objetivo cargado'}`, i.a / maxA * 100, i.est || undefined));
-  A.append(bk);
-  const cc = filas.filter(f => !esSupervisor(f) && (n(f.cartera) > 0 || n(f.clientes_con_compra) > 0)).map(f => { const o = objetivoClientes(f), real = n(f.clientes_con_compra), p = proyectar(real, info); return { f, o, real, pct: o > 0 ? real / o * 100 : null, est: o > 0 && p != null ? estadoDe(p / o * 100) : null }; }).sort((x, y) => (y.pct ?? -1) - (x.pct ?? -1));
-  const bc = el('div', 'tbarras');
-  for (const i of cc) bc.append(filaBarra(i.f.nombre, i.pct, valorFila(i.est, `${nf0.format(i.real)} clientes`), `${nf0.format(i.real)} de ${nf0.format(i.o)} de objetivo`, 0, i.est || undefined));
-  B.append(bc); dos.append(A, B); body.append(dos);
+  const kg = filas.filter(f => !esSupervisor(f)).map(f => ({ f })).sort((x, y) => (n(y.f.obj_kg) > 0 ? y.f.kg_total / n(y.f.obj_kg) : -1) - (n(x.f.obj_kg) > 0 ? x.f.kg_total / n(x.f.obj_kg) : -1));
+  const pm = new Map(((av.prev && av.prev.filas) || []).map(f => [f.id_vendedor, f]));
+  // Selector Facturado / + Pendiente de facturar (solo Mati, mes en curso), igual que en el Resumen
+  const selector = (get, set, redibujar) => {
+    if (!pend) return null;
+    const g = el('div', 'seg'); g.setAttribute('role', 'group'); g.setAttribute('aria-label', 'Facturado o con pendiente');
+    for (const [v, t] of [[false, 'Facturado'], [true, '+ Pendiente de facturar']]) { const bt = el('button', get() === v ? 'on' : '', t); bt.type = 'button'; bt.addEventListener('click', () => { set(v); g.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === bt)); redibujar(); }); g.append(bt); }
+    return g;
+  };
+  let pk = false, pcc = false;
+  const bk = el('div', 'tbarras'), bc = el('div', 'tbarras'), nk = el('small', 'hint'), nc = el('small', 'hint');
+  const pintarKg = () => {
+    bk.replaceChildren();
+    const its = filas.filter(f => !esSupervisor(f)).map(f => { const q = pk && pend && pend.get(f.id_vendedor), a = f.kg_total + (q ? n(q.kg_total) : 0), o = n(f.obj_kg), p = proyectar(a, info); return { f, a, o, pct: o > 0 ? a / o * 100 : null, est: p != null && o > 0 ? estadoDe(p / o * 100) : null }; }).sort((x, y) => (y.pct ?? -1) - (x.pct ?? -1));
+    const maxA = Math.max(1, ...its.map(i => i.a));
+    for (const i of its) {
+      const pa = pm.get(i.f.id_vendedor) ? n(pm.get(i.f.id_vendedor).kg_total) : null;
+      const vs = pa != null ? ` · Mes anterior al día ${av.prev.dia}: ${kgTxt(pa)}${pa > 0 ? ` (${i.a >= pa ? '+' : ''}${nf0.format((i.a - pa) / pa * 100)}%)` : ''}` : '';
+      bk.append(filaBarra(i.f.nombre, i.pct, valorFila(i.est, kgTxt(i.a)), `${pk ? 'Facturado + pendiente' : 'Real'} ${kgTxt(i.a)} · ${i.o > 0 ? `Objetivo ${kgTxt(i.o)} (${nf0.format(i.pct)}% logrado)` : 'sin objetivo cargado'}${vs}`, i.a / maxA * 100, i.est || undefined));
+    }
+    nk.textContent = pk ? 'Facturado + pedidos pendientes de facturar (simulación; lo oficial es lo facturado).' : '';
+  };
+  const pintarCcc = () => {
+    bc.replaceChildren();
+    const its = filas.filter(f => !esSupervisor(f) && (n(f.cartera) > 0 || n(f.clientes_con_compra) > 0)).map(f => { const q = pcc && pend && pend.get(f.id_vendedor), o = objetivoClientes(f), real = n(f.clientes_con_compra) + (q ? n(q.clientes_nuevos) : 0), p = proyectar(real, info); return { f, o, real, pct: o > 0 ? real / o * 100 : null, est: o > 0 && p != null ? estadoDe(p / o * 100) : null }; }).sort((x, y) => (y.pct ?? -1) - (x.pct ?? -1));
+    for (const i of its) bc.append(filaBarra(i.f.nombre, i.pct, valorFila(i.est, `${nf0.format(i.real)} clientes`), `${nf0.format(i.real)}${pcc ? ' (facturado + pendiente)' : ''} de ${nf0.format(i.o)} de objetivo`, 0, i.est || undefined));
+    nc.textContent = pcc ? 'Facturado + clientes con pedido pendiente de facturar (simulación; lo oficial es lo facturado).' : '';
+  };
+  const sk = selector(() => pk, v => { pk = v; }, pintarKg), sc = selector(() => pcc, v => { pcc = v; }, pintarCcc);
+  A.append(el('h4', null, 'Kilos por vendedor')); if (sk) A.append(sk); A.append(nk, bk);
+  B.append(el('h4', null, 'Clientes con compra por vendedor')); if (sc) B.append(sc); B.append(nc, bc);
+  pintarKg(); pintarCcc();
+  dos.append(A, B); body.append(dos);
   if (esJefe && mat.actual) matTopProductos(body, matFechaAvance(mat.actual));
 
   // Cómo viene cada vendedor en cada categoría (kg del mes y comparación con el mes anterior al mismo día)

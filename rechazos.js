@@ -1,6 +1,6 @@
 'use strict';
 /* Tema de la matinal "Análisis de rechazos": cada vendedor ve el suyo (estadísticas, clientes y motivos) y Mati ve el de todos, más los clientes con más rechazos de los últimos 3 meses. Análisis de los pedidos que se rechazaron (parcial o total) o que no salieron, según la app de logística.
-   3 gráficos (rechazos por vendedor, motivos, evolución por semana) y, por vendedor, sus clientes con más rechazos y los motivos asociados a él. */
+   2 gráficos (rechazos por vendedor, motivos) y el top 10 de clientes con más rechazos y, por vendedor, sus clientes con más rechazos y los motivos asociados a él. */
 
 const RECH_MOT = [[/no pid[ií]o/i, 'No pidió', 'v'], [/sin dinero/i, 'Sin dinero', 'v'], [/duplicad/i, 'Pedido duplicado', 'v'], [/deuda/i, 'Posee deuda', 'v'], [/cerrado/i, 'Cliente cerrado', 'v'], [/precio/i, 'Disconformidad con precios', 'v'],
   [/otro/i, 'Otro', 'p'], [/picking/i, 'Mal picking del depósito', 'l'], [/stock/i, 'Sin stock', 'l'], [/vencido|mal estado/i, 'Vencido / mal estado', 'l'], [/cruzada/i, 'Entrega cruzada', 'l']];
@@ -38,13 +38,13 @@ function rechPintar(caja, d) {
   const motArr = [...mot].map(([k, n]) => { const [t, g] = k.split('|'); return { et: t, v: n, c: RECH_GRUPO[g][1], sub: nf0.format(n / L.length * 100) + '%' }; }).sort((a, b) => b.v - a.v).slice(0, 10);
   const pm = el('div'); pm.append(matBarras(motArr), matLeyenda(Object.values(RECH_GRUPO).map(([t, c]) => [c, t])));
   graf.append(matPanel('Principales motivos', 'Por qué se rechazaron los pedidos (todos los vendedores).', pm));
-  // 3) Evolución por semana
-  const lun = f => { const x = new Date(f + 'T12:00:00'); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return iso(x); };
-  const sem = new Map(); for (const x of L) { const k = lun(x.dia); if (!sem.has(k)) sem.set(k, { v: 0, p: 0, l: 0 }); sem.get(k)[x.g]++; }
-  const ks = [...sem.keys()].sort();
-  const pe = el('div'); pe.append(matColumnas(ks.map(k => ({ et: k.split('-').reverse().slice(0, 2).join('/'), vals: [sem.get(k).v, sem.get(k).p, sem.get(k).l] })), ['#dc2626', '#f59e0b', '#94a3b8'], { apilado: true }),
-    matLeyenda(Object.values(RECH_GRUPO).map(([t, c]) => [c, t])), el('small', 'hint', 'Cada columna es una semana (se muestra el lunes).'));
-  graf.append(matPanel('Evolución por semana', null, pe));
+  // 3) Los 10 clientes con más pedidos rechazados (si todos tienen uno solo, van primero los de mayor monto)
+  const top = topCl(L).slice(0, 10), pt = el('div');
+  if (!top.length) pt.append(el('p', 'ped-ok', '✅ No hubo pedidos rechazados en el período.'));
+  else pt.append(matTabla(['#', 'Cliente', ...(propio ? [] : ['Vendedor']), 'Pedidos', 'Importe', 'Motivos'], top.map((c, i) => [String(i + 1), clienteN(c.cod, c.cliente), ...(propio ? [] : [[...c.vend].join(', ')]),
+    { t: String(c.n), c: c.n > 1 ? 'mat-est2 est-mal' : '' }, matPlata(c.imp), [...c.mot].sort((a, b) => b[1] - a[1]).map(([t, n]) => n > 1 ? `${t} ×${n}` : t).join(', ')]), 'cards'));
+  const pc = matPanel('Los 10 clientes con más pedidos rechazados', 'Ordenados por cantidad de pedidos rechazados o que no salieron; si empatan, por monto. Importe = suma de esos pedidos.', pt);
+  pc.style.gridColumn = '1 / -1'; graf.append(pc);
   caja.append(graf);
 
   // Detalle: motivos y clientes con más rechazos (cada vendedor ve solo el suyo; Mati, uno por vendedor)

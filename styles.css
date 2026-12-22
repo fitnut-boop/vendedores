@@ -1896,3 +1896,4 @@ body.bloqueo #login{background:var(--bg)}
 .mat-chk{position:relative}.mat-chk input[type=checkbox]{width:1px;height:1px;min-height:0;margin:0;padding:0;right:20px}
 .chip-user small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:768px){.top .chip-user small{letter-spacing:.06em}}
+@media(max-width:768px){.vend .v,.vend .v .acc{flex-wrap:wrap}.vend .v>div{min-width:0}.vend .v small{overflow-wrap:anywhere}}

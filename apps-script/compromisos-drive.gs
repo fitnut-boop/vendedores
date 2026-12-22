@@ -22,9 +22,9 @@ function sincronizarCompromisos() {
   const base = filas.map(c => {
     const dow = new Date(c.fecha + 'T12:00:00').getDay(), id = Number(c.id_vendedor);
     const virtual = dow === 2 || dow === 4 || ((dow === 3 || dow === 5) && id === 1);   // martes y jueves todos; miércoles y viernes solo Javier
-    const cargo = c.kg_compromiso != null, hora = cargo ? Utilities.formatDate(new Date(c.creado_en), tz, 'HH:mm') : '';
+    const cargo = c.kg_compromiso != null, hora = cargo ? Utilities.formatDate(new Date(c.creado_en), tz, 'HH:mm') : '', diaCarga = cargo ? Utilities.formatDate(new Date(c.creado_en), tz, 'yyyy-MM-dd') : '';
     let estado;
-    if (cargo) estado = !virtual ? 'Cargó (matinal presencial)' : (hora > COMPROMISOS_HORA_LIMITE ? 'Cargó tarde' : 'Cargó a tiempo');
+    if (cargo) estado = !virtual ? 'Cargó (matinal presencial)' : (diaCarga > c.fecha || (diaCarga === c.fecha && hora > COMPROMISOS_HORA_LIMITE) ? 'Cargó tarde' : 'Cargó a tiempo');
     else if (c.fecha < hoy || (virtual && horaAhora >= COMPROMISOS_HORA_LIMITE)) estado = 'No cargó';
     else estado = 'Todavía no cargó';
     const pasado = c.fecha < hoy;

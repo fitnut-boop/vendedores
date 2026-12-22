@@ -8,7 +8,7 @@ create unique index if not exists matinales_virtual_dia on matinales (fecha) whe
 
 drop policy if exists mat_leer on matinales;
 create policy mat_leer on matinales for select to authenticated using (
-  es_jefe() or (estado in ('activa', 'cerrada') and es_vendedor() and (tipo <> 'virtual' or participantes is null or mi_vendedor() = any (participantes))));
+  es_jefe() or (tipo <> 'uno_a_uno' and estado in ('activa', 'cerrada') and es_vendedor() and (tipo <> 'virtual' or participantes is null or mi_vendedor() = any (participantes))));
 
 create or replace function matinal_virtual_crear() returns uuid language plpgsql security definer set search_path = public as $f$
 declare ar timestamp := now() at time zone 'America/Argentina/Buenos_Aires'; hoy date := ar::date; dow int := extract(isodow from ar)::int; vid uuid;

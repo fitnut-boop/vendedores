@@ -1886,3 +1886,4 @@ body.bloqueo #login{background:var(--bg)}
 .mat-plan-t th, .mat-plan-t td { border: 1px solid #dbe2ee; padding: 6px 8px; vertical-align: top; text-align: left; }
 .mat-plan-t th { background: #f1f5fb; white-space: nowrap; }
 @media (max-width: 768px) { .mat-plan-t { display: block; overflow-x: auto; } }
+.mat-hoy-tabs{margin:0 0 12px}

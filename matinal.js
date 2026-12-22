@@ -4,14 +4,14 @@ const MAT_LOGISTICA = 'https://ruteando.advantageconsultora.com/vendedores.html'
 const MAT_TEMAS = [
   { k: 'seguridad', ico: '🚨', n: 'Contactos de seguridad', ob: true },
   { k: 'avance', ico: '📈', n: 'Avance de objetivos', ob: true },
-  { k: 'reconocimientos', ico: '🏅', n: 'Reconocimientos', ayuda: 'Dos reconocimientos para hacer seguimiento y empujar a los vendedores: el de la semana anterior y el del mes anterior. Se sugiere en la primera reunión del mes.', texto: true },
+  { k: 'reconocimientos', ico: '🏅', n: 'Reconocimientos', ayuda: 'Dos reconocimientos para hacer seguimiento y empujar a los vendedores: el de la semana anterior y el del mes anterior. El del mes va el primer lunes de semana completa; el de la semana, los viernes.', texto: true },
   { k: 'pedidos', ico: '🧾', n: 'Pedidos cargados', ob: true },
   { k: 'entregas', ico: '🚚', n: 'Pedidos entregados y no entregados', ob: true },
   { k: 'rechazos', ico: '🚫', n: 'Análisis de rechazos', ayuda: 'Cada vendedor ve sus rechazos (clientes, motivos y evolución) y Mati ve los de todos, más los clientes con más rechazos de los últimos 3 meses.' },
   { k: 'ruta', ico: '🗺️', n: 'Análisis de la ruta del día (en la vespertina, la de mañana)', ob: true },
   { k: 'compromiso', ico: '🎯', n: 'Compromiso del día', ob: true },
   { k: 'agenda', ico: '🗓️', n: 'Agenda de Mati', ayuda: 'Lo que hace Mati en el día: salidas con los vendedores, reuniones y otras actividades, ordenadas por horario. Los vendedores la ven para saber dónde está.' },
-  { k: 'ctasctes', ico: '💳', n: 'Ctas ctes', ayuda: 'Cómo viene cada vendedor con sus cuentas corrientes (cantidad contra la semana anterior, importe contra el mes anterior). Cada vendedor revisa las suyas y marca cuáles necesitan ayuda de Mati; Mati ve todas las que hay que ayudar a gestionar.' },
+  { k: 'ctasctes', ico: '💳', n: 'Ctas ctes', ayuda: 'Cómo viene cada vendedor con sus cuentas corrientes (cantidad contra la semana anterior, importe contra el mes anterior). Cada vendedor ve las suyas; el estado y los comentarios los carga solo el supervisor.' },
   { k: 'ejecucion', ico: '📸', n: 'Ejecución', ayuda: 'Cómo gestionar las ejecuciones y en qué hacer foco. Las fotos nuevas se cargan desde el Gestor de PDV.', texto: true },
   { k: 'stock', ico: '📦', n: 'Stock', ayuda: 'Productos con muchos días de stock que hay que salir a vender y los de pocos días, para cuidar la venta.', archivos: true, texto: true },
   { k: 'altas', ico: '🆕', n: 'Análisis ABM', ayuda: 'Altas, bajas y reactivaciones de clientes por vendedor: quiénes entraron, quiénes dejaron de comprar y quiénes volvieron. El plazo es para el detalle de altas.', meses: true },
@@ -54,6 +54,10 @@ const mat = { lista: [], uno: [], virt: [], actual: null, archivos: [], notas: [
 const matFecha = s => new Date(s + 'T12:00:00').toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' });
 const matAyer = f => { const d = new Date(f + 'T12:00:00'); d.setDate(d.getDate() - 1); return iso(d); };
 const matHora = t => (t ? new Date(t).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'America/Argentina/Buenos_Aires' }) : '');
+// ¿El compromiso se cargó tarde? (después del día, o el mismo día pasada la hora límite; cargarlo un día antes no es tarde)
+const matTarde = (creado, fecha, limite) => { if (!limite || !creado) return false; const d = new Date(creado).toLocaleDateString('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' }); return d > fecha || (d === fecha && matHora(creado) > limite); };
+// Una matinal virtual no se cierra a mano: pasado su día queda cerrada
+const matEstado = m => (m.tipo === 'virtual' && m.fecha < iso(new Date()) ? 'cerrada' : m.estado);
 const matPlata = n => '$' + Math.round(n || 0).toLocaleString('es-AR');
 const matNombreVend = id => id == null ? 'General' : (mat.vendedores.find(v => v.id === id) || {}).nombre_mostrar || ('Vendedor ' + id);
 
@@ -70,16 +74,34 @@ async function cargarMatinal() {
   if (!mat.vend) mat.vend = esJefe ? (mat.vendedores[0]?.id ?? null) : perfilActual.idVendedor;
   const todas = [...mat.lista, ...mat.uno, ...mat.virt];
   if (!mat.actual) { let g = null; try { g = sessionStorage.getItem('matActual'); } catch (e) {} mat.actual = todas.find(x => x.id === g) || null; if (mat.actual && mat.actual.estado === 'borrador') mat.editando = true; }
+  // El vendedor entra siempre a la reunión de hoy: primero la virtual si le toca; si no, la presencial activa
+  if (!esJefe) {
+    const hoy = iso(new Date()), deHoy = matDeHoy();
+    if (deHoy.length && (!mat.actual || mat.actual.fecha !== hoy || !deHoy.some(x => x.id === mat.actual.id))) mat.actual = deHoy[0];
+  }
   if (!mat.actual || !todas.find(x => x.id === mat.actual.id)) mat.actual = mat.lista.find(x => x.estado === 'activa') || (esJefe ? null : (mat.virt.find(x => x.estado === 'activa' && x.fecha === iso(new Date())) || mat.lista[0] || mat.virt[0])) || null;
   else mat.actual = todas.find(x => x.id === mat.actual.id);
   await matRender();
 }
 
+// Reuniones de hoy que puede seguir el vendedor (la virtual primero)
+function matDeHoy() {
+  const hoy = iso(new Date()), mi = perfilActual.idVendedor;
+  return [...mat.virt.filter(x => !x.participantes || x.participantes.includes(mi)), ...mat.lista.filter(x => x.estado === 'activa')].filter(x => x.fecha === hoy);
+}
 async function matRender() {
   const cont = $('#matCont'); cont.replaceChildren();
   try { if (mat.actual) sessionStorage.setItem('matActual', mat.actual.id); } catch (e) {}
   if (esJefe) cont.append(matPanelJefe());
   if (!mat.actual) { if (!esJefe) cont.append(el('p', 'hint', 'Todavía no hay una matinal activa. Cuando se autorice la vas a ver acá.')); return; }
+  if (!esJefe) {
+    const deHoy = matDeHoy();
+    if (deHoy.length > 1) {
+      const tabs = el('div', 'seg mat-hoy-tabs');
+      for (const x of deHoy) { const b = el('button', null, x.tipo === 'virtual' ? '💻 Matinal virtual' : x.tipo === 'vespertina' ? '🌙 Vespertina' : '☀️ Matinal'); b.type = 'button'; b.classList.toggle('on', x.id === mat.actual.id); b.addEventListener('click', () => { mat.actual = x; matRender(); }); tabs.append(b); }
+      cont.append(tabs);
+    }
+  }
   if (mat.actual.tipo === 'virtual') { cont.append(await matVirtual(mat.actual)); return; }
   if (mat.actual.tipo === 'uno_a_uno') { cont.append(esJefe ? await matUnoReunion() : el('p', 'hint', 'Esta reunión es privada.')); return; }
   if (mat.editando && esJefe) { cont.append(await matEditor()); cont.append(matBotonEliminar()); return; }
@@ -90,8 +112,8 @@ async function matRender() {
 const MAT_VIRTUAL_LIMITE = '09:00';
 async function matVirtual(m) {
   const caja = el('div', 'mat-reu mat-virtual'), miId = perfilActual.idVendedor, esMia = esJefe || (miId != null && (!m.participantes || m.participantes.includes(miId)));
-  const port = el('section', 'mat-portada');
-  port.append(el('small', null, 'Matinal virtual'), el('h2', null, matFecha(m.fecha)), el('p', null, esJefe
+  const port = el('section', 'mat-portada'), esHoy = m.fecha === iso(new Date()), deDia = esHoy ? 'de hoy' : 'de ese día';
+  port.append(el('small', null, 'Matinal virtual'), el('h2', null, matFecha(m.fecha)), el('p', null, !esHoy ? 'Esta matinal ya pasó: queda para consultar.' : esJefe
     ? 'Los vendedores revisan su ruta y cargan su compromiso hasta las 9:00. Después pueden cargarlo igual, pero queda marcado como tarde.'
     : 'Revisá cómo te fue ayer, mirá tu ruta de hoy y cargá tu compromiso. Tenés hasta las 9:00 (te lleva menos de 15 minutos).'));
   if (esJefe) { const eh = matBotonEliminar(true); if (eh) port.append(eh); }
@@ -99,9 +121,9 @@ async function matVirtual(m) {
   if (!esMia) { caja.append(el('p', 'hint', 'Hoy no te toca la matinal virtual.')); return caja; }
   const banner = (n, t, sub) => { const b = el('div', 'mat-sec-t'); const d = el('div'); d.append(el('b', null, t), el('small', null, sub)); b.append(el('span', 'mat-sec-n', n), d); return b; };
   const soloYo = esJefe ? null : miId, ids = m.participantes || null, sec = () => { const x = el('section', 'mat-virt-sec'); caja.append(x); return x; };
-  let s = sec(); s.append(banner('1', esJefe ? '¿Cumplieron lo de ayer?' : '¿Cumpliste lo de ayer?', 'Lo vendido contra lo que se habían comprometido.'));
+  let s = sec(); s.append(banner('1', esJefe ? '¿Cumplieron lo del día anterior?' : '¿Cumpliste lo del día anterior?', 'Lo vendido contra lo que se habían comprometido.'));
   await matCumplimiento(s, m.fecha, { soloId: soloYo, ids });
-  s = sec(); s.append(banner('2', esJefe ? 'La ruta de hoy' : 'Tu ruta de hoy', 'Los clientes del día: quiénes hace mucho que no compran, los grandes que faltan y las cuentas con deuda.'));
+  s = sec(); s.append(banner('2', (esJefe ? 'La ruta ' : 'Tu ruta ') + deDia, 'Los clientes del día: quiénes hace mucho que no compran, los grandes que faltan y las cuentas con deuda.'));
   const per = matPeriodo(m.fecha, m);
   const r = await sb.rpc('matinal_general', { p_desde: per.desde, p_hasta: per.hasta, p_fecha: m.fecha, p_meses: 3 });
   let datos = r.error ? null : r.data;
@@ -115,9 +137,9 @@ async function matVirtual(m) {
   }
   s = sec(); s.append(banner('3', esJefe ? 'La última vez que hicieron esta ruta' : 'La última vez que hiciste esta ruta', 'Mismo día de la semana, hace dos semanas: cuánto se habían comprometido y cuánto vendieron en realidad.'));
   await matCumplimiento(s, m.fecha, { hace: 14, soloId: soloYo, ids });
-  s = sec(); s.append(banner('4', esJefe ? 'Compromiso de hoy' : 'Tu compromiso de hoy', 'Con lo que viste, cargá cuántos kilos y cuántos clientes con compra te comprometés a lograr hoy.'));
+  s = sec(); s.append(banner('4', (esJefe ? 'Compromiso ' : 'Tu compromiso ') + deDia, esJefe ? 'Quiénes ya cargaron sus kilos y clientes con compra, y a qué hora.' : 'Con lo que viste, cargá cuántos kilos y cuántos clientes con compra te comprometés a lograr hoy.'));
   const o = { paso: '4', limite: MAT_VIRTUAL_LIMITE, ids };
-  if (esJefe) await matCompromisosJefe(s, m.fecha, o); else matCompromiso(s, m.fecha, miId, o);
+  if (esJefe) await matCompromisosJefe(s, m.fecha, o); else matCompromiso(s, m.fecha, miId, Object.assign(o, { pasada: !esHoy }));
   return caja;
 }
 
@@ -130,6 +152,7 @@ function matCalendarioPlan() {
   const inp = el('input'); inp.type = 'month'; inp.min = MAT_PLAN_DESDE.slice(0, 7); inp.value = mesIni;
   const fer = new Set(); let cargado = false;
   const pintar = () => {
+    if (!/^\d{4}-\d{2}$/.test(inp.value) || inp.value < inp.min) inp.value = mesIni;
     const [A, M] = inp.value.split('-').map(Number); cuerpo.querySelectorAll('.mat-plan-t').forEach(x => x.remove());
     const t = el('table', 'mat-plan-t'), cab = el('tr'); for (const h of ['Semana', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes']) cab.append(el('th', null, h)); t.append(cab);
     const d = new Date(A, M - 1, 1); while (d.getDay() !== 1) d.setDate(d.getDate() + 1);
@@ -139,7 +162,7 @@ function matCalendarioPlan() {
         const x = new Date(d); x.setDate(d.getDate() + k); const f = iso(x), p = matPlan(f), td = el('td');
         td.append(el('b', null, String(x.getDate()) + (x.getMonth() !== M - 1 ? '/' + (x.getMonth() + 1) : '')));
         if (fer.has(f)) td.append(el('div', 'hint', 'Feriado: no hay matinal'));
-        else if (p.virtual) td.append(el('div', 'hint', 'Virtual: ruta y compromiso (Javier también)'));
+        else if (p.virtual) td.append(el('div', 'hint', 'Virtual: ruta y compromiso (todos)'));
         else {
           const li = []; if (p.rec) li.push(p.rec === 'mes' ? 'Reconocimiento del mes anterior' : 'Reconocimiento semanal'); if (p.cierre) li.push('Cierre del mes anterior');
           for (const q of [...p.temas.filter(z => z !== 'reconocimientos'), ...p.pendientes]) li.push(MAT_PLAN_NOMBRES[q] || q);
@@ -195,11 +218,17 @@ function matPanelJefe() {
   crear.addEventListener('click', async () => {
     const ya = tipo.value !== 'uno_a_uno' && mat.lista.find(x => x.tipo === tipo.value && x.fecha === fecha.value);
     if (ya) { alert(`Ya hay una ${tipo.value} del ${matFecha(fecha.value)}. Solo se puede hacer una por día: la abro para que la edites.`); mat.actual = ya; mat.editando = ya.estado === 'borrador'; matRender(); return; }
+    if (!fecha.value) { alert('Elegí la fecha de la reunión.'); return; }
+    if (tipo.value === 'matinal') {
+      await cargarFeriados(); const dd = new Date(fecha.value + 'T12:00:00'), p = matPlan(fecha.value);
+      const aviso = !esHabil(dd) ? 'no es un día hábil (feriado o fin de semana)' : fecha.value >= MAT_PLAN_DESDE && p.virtual ? 'es día de matinal virtual (martes y jueves), que se crea sola' : '';
+      if (aviso && !confirm(`El ${matFecha(fecha.value)} ${aviso}. ¿Querés crear igual una matinal presencial?`)) return;
+    }
     crear.disabled = true;
     if (tipo.value === 'uno_a_uno') { await matUnoAbrir(Number(vsel.value), fecha.value); crear.disabled = false; return; }
     const plan = tipo.value === 'matinal' && fecha.value >= MAT_PLAN_DESDE ? matPlan(fecha.value) : null;
     const temas = MAT_TEMAS.map(t => plan ? (t.k === 'reconocimientos' ? { k: t.k, on: !!plan.rec, rec: plan.rec || 'sem', txt: '', meses: 3 } : { k: t.k, on: !!t.ob || plan.temas.includes(t.k), txt: '', meses: 3 }) : (t.k === 'reconocimientos' ? { k: t.k, on: primeraDe(fecha.value), rec: primeraDe(fecha.value) ? 'mes' : 'sem', txt: '', meses: 3 } : { k: t.k, on: !!t.ob, txt: '', meses: 3 }));
-    const { data, error } = await sb.from('matinales').insert({ tipo: tipo.value, fecha: fecha.value, temas }).select('id,tipo,fecha,estado,temas,creada_por,creada_en,activada_en,snapshot_en').single();
+    const { data, error } = await sb.from('matinales').insert({ tipo: tipo.value, fecha: fecha.value, temas }).select('id,tipo,fecha,estado,temas,creada_por,creada_en,activada_en,snapshot_en,id_vendedor,pagina_liberada,participantes').single();
     crear.disabled = false;
     if (error) { alert(msgErr(error)); return; }
     mat.actual = data; mat.editando = true; await cargarMatinal();
@@ -209,14 +238,14 @@ function matPanelJefe() {
   if (mat.lista.length || mat.uno.length || mat.virt.length) {
     const der = el('section', 'card mat-hist'); der.append(el('h3', null, 'Reuniones'));
     const ul = el('div', 'mat-lista'), todas = [...mat.lista, ...mat.uno, ...mat.virt].sort((x, y) => (y.fecha + y.creada_en).localeCompare(x.fecha + x.creada_en));
-    const textoDe = m => norm((m.tipo === 'uno_a_uno' ? '1 a 1 ' + matNombreVend(m.id_vendedor) : (m.tipo === 'matinal' ? 'Matinal' : m.tipo === 'virtual' ? 'Matinal virtual' : 'Vespertina')) + ' ' + matFecha(m.fecha) + ' ' + m.fecha + ' ' + ({ borrador: 'Borrador', activa: 'Activa', cerrada: 'Cerrada' }[m.estado] || ''));
+    const textoDe = m => norm((m.tipo === 'uno_a_uno' ? '1 a 1 ' + matNombreVend(m.id_vendedor) : (m.tipo === 'matinal' ? 'Matinal' : m.tipo === 'virtual' ? 'Matinal virtual' : 'Vespertina')) + ' ' + matFecha(m.fecha) + ' ' + m.fecha + ' ' + ({ borrador: 'Borrador', activa: 'Activa', cerrada: 'Cerrada' }[matEstado(m)] || ''));
     const pintarLista = q => {
       ul.replaceChildren();
       const n = norm(q || ''), vis = n ? todas.filter(m => textoDe(m).includes(n)) : todas.slice(0, MAT_MAX_LISTA);
       for (const m of vis) {
         const b = el('button', 'mat-it' + (mat.actual && mat.actual.id === m.id ? ' on' : ''));
         b.type = 'button';
-        b.append(el('b', null, m.tipo === 'uno_a_uno' ? '1 a 1 · ' + matNombreVend(m.id_vendedor) + ' · ' + matFecha(m.fecha) : (m.tipo === 'matinal' ? 'Matinal ' : m.tipo === 'virtual' ? 'Virtual · ' : 'Vespertina ') + matFecha(m.fecha)), el('span', 'mat-est ' + m.estado, { borrador: 'Borrador', activa: 'Activa', cerrada: 'Cerrada' }[m.estado]));
+        b.append(el('b', null, m.tipo === 'uno_a_uno' ? '1 a 1 · ' + matNombreVend(m.id_vendedor) + ' · ' + matFecha(m.fecha) : (m.tipo === 'matinal' ? 'Matinal ' : m.tipo === 'virtual' ? 'Virtual · ' : 'Vespertina ') + matFecha(m.fecha)), el('span', 'mat-est ' + matEstado(m), { borrador: 'Borrador', activa: 'Activa', cerrada: 'Cerrada' }[matEstado(m)]));
         b.addEventListener('click', () => { mat.actual = m; mat.editando = m.estado === 'borrador'; matRender(); });
         ul.append(b);
       }
@@ -1491,10 +1520,11 @@ function matCompromiso(body, fecha, idV, o) {
   let datos = null, previo = null, previoC = null, semAnt = null, creado = null;
   const kgf = n => nf0.format(n) + ' kg';
   const pintar = () => {
-    card.replaceChildren(el('h4', null, `${o.paso || '3'}. Tu compromiso de hoy`));
+    card.replaceChildren(el('h4', null, `${o.paso || '3'}. Tu compromiso ${o.pasada ? 'de ese día' : 'de hoy'}`));
     if (!datos) { card.append(el('p', 'hint', 'Calculando lo que hay que vender hoy…')); return; }
-    if (previo != null) card.append(el('p', 'mat-comp-ok', `Te comprometiste a vender ${kgf(previo)} y a lograr ${previoC != null ? previoC + ' clientes con compra' : 'clientes con compra (falta cargarlos)'} hoy.`));
-    if (o.limite && previo != null && creado) card.append(el('p', matHora(creado) > o.limite ? 'mat-comp-msg' : 'hint', matHora(creado) > o.limite ? `Lo cargaste a las ${matHora(creado)}, pasadas las ${o.limite}: queda registrado como cargado tarde.` : `Lo cargaste a las ${matHora(creado)}: a tiempo.`));
+    if (previo != null) card.append(el('p', 'mat-comp-ok', `Te comprometiste a vender ${kgf(previo)} y a lograr ${previoC != null ? previoC + ' clientes con compra' : 'clientes con compra (falta cargarlos)'}${o.pasada ? '' : ' hoy'}.`));
+    if (o.limite && previo != null && creado) card.append(el('p', matTarde(creado, fecha, o.limite) ? 'mat-comp-msg' : 'hint', matTarde(creado, fecha, o.limite) ? `Lo cargaste a las ${matHora(creado)}, pasadas las ${o.limite}: queda registrado como cargado tarde.` : `Lo cargaste a las ${matHora(creado)}: a tiempo.`));
+    if (o.pasada) { if (previo == null) card.append(el('p', 'hint', 'Ese día no cargaste compromiso.')); return; }
     card.append(el('p', 'hint', datos.obj > 0
       ? (datos.conPeso ? `Kilos: hoy te toca ${kgf(datos.requerido)} para ir al objetivo del mes. Mínimo: ${kgf(datos.minimo)}.` : `Kilos: para llegar al objetivo del mes hay que vender ${kgf(datos.requerido)} por día. Mínimo: ${kgf(datos.minimo)}.`)
       : 'No hay objetivo de kilos cargado para este mes: elegí cuántos te comprometés a vender hoy.'));
@@ -1543,7 +1573,7 @@ async function matCompromisosJefe(body, fecha, o) {
     const por = new Map((q.data || []).map(x => [x.id_vendedor, x])), kgf = n => nf0.format(n) + ' kg';
     const vs = mat.vendedores.filter(v => !o.ids || o.ids.includes(v.id));
     const filas = vs.map(v => { const c = por.get(v.id);
-      const tarde = o.limite && c && matHora(c.creado_en) > o.limite;
+      const tarde = c && matTarde(c.creado_en, fecha, o.limite);
       return [v.nombre_mostrar, c ? (tarde ? { t: `Cargó tarde (${matHora(c.creado_en)})`, c: 'mat-est2 est-pend' } : { t: o.limite ? `Cargó a tiempo (${matHora(c.creado_en)})` : 'Presente', c: 'mat-est2 est-ok' }) : { t: 'Todavía no cargó', c: 'mat-est2 est-mal' }, c ? kgf(c.kg_compromiso) : '—', c && c.clientes_compromiso != null ? nf0.format(c.clientes_compromiso) : (c ? 'falta' : '—'), c ? kgf(c.kg_requerido) : '—']; });
     const pres = vs.filter(v => por.has(v.id)).length;
     caja.append(el('small', 'hint', 'Con lo visto en los pasos anteriores, cada vendedor carga a cuántos kilos y a cuántos clientes con compra se compromete hoy. Quien carga queda presente en la matinal.'), matChips([['Presentes (con compromiso)', `${pres} de ${vs.length}`]]),

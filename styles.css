@@ -1282,13 +1282,13 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 #matCont{max-width:1100px;margin:0 auto}
 .mat-jefe{display:grid;gap:12px;grid-template-columns:1fr}
 .mat-form{display:grid;gap:10px}
-.mat-form label{display:grid;gap:4px;font-size:13px;color:#5b6784;font-weight:600}
-.mat-form select,.mat-form input{width:100%;min-height:42px;font-size:16px;color:#111}
+.mat-form label{display:grid;grid-template-columns:minmax(0,1fr);min-width:0;gap:4px;font-size:13px;color:#5b6784;font-weight:600}
+.mat-form select,.mat-form input{width:100%;min-width:0;min-height:42px;font-size:16px;color:#111}
 .mat-hist .mat-lista{max-height:260px;overflow:auto}
 @media(min-width:900px){
-  .mat-jefe{grid-template-columns:340px 1fr;align-items:start}
+  .mat-jefe{grid-template-columns:340px minmax(0,1fr);align-items:start}
   .mat-form{grid-template-columns:1fr 1fr}.mat-form .btn{grid-column:1/-1}
-  .mat-lista{grid-template-columns:1fr 1fr}
+  .mat-lista{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
   .mat-grid{grid-template-columns:1fr 1fr}
   .mat-ed{padding:22px}
 }

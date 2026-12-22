@@ -1537,7 +1537,8 @@ async function matCumplimiento(body, fecha, o) {
   const dia = objetivo || r.fecha;
   if (!dia) return;
   const paso = o.paso ? o.paso + '. ' : '';
-  caja.append(el('h4', null, `${paso}${esJefe ? (o.tituloJefe || o.titulo) : (o.titulo || o.tituloJefe)} · ${matFecha(dia)}`));
+  const tit = esJefe ? (o.tituloJefe || o.titulo) : (o.titulo || o.tituloJefe);
+  caja.append(el(tit ? 'h4' : 'p', tit ? null : 'mat-lead', `${tit ? paso + tit + ' · ' : 'Día evaluado: '}${matFecha(dia)}`));
   if (o.ayuda) caja.append(el('small', 'hint', o.ayuda));
   if (!filas.length) { caja.append(el('p', 'hint', objetivo ? 'Ese día no hay compromisos cargados.' : 'No hay compromisos cargados ese día.')); return; }
   const cel = (logrado, comp, unid) => {

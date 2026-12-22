@@ -85,7 +85,8 @@ function beesProcVisitas(rows) {
   const horario = Object.values(H).map(h => {
     const dias = Object.entries(h.dias), tarde = dias.filter(([, x]) => x.ini > 34200), temp = dias.filter(([, x]) => x.fin < 50400);
     return { id: h.id, rep: h.rep, dias: dias.length, tarde: tarde.length, minTarde: tarde.length ? Math.round(tarde.reduce((s, [, x]) => s + (x.ini - 34200) / 60, 0) / tarde.length) : 0,
-      temprano: temp.length, minTemp: temp.length ? Math.round(temp.reduce((s, [, x]) => s + (50400 - x.fin) / 60, 0) / temp.length) : 0 };
+      temprano: temp.length, minTemp: temp.length ? Math.round(temp.reduce((s, [, x]) => s + (50400 - x.fin) / 60, 0) / temp.length) : 0,
+      det: dias.map(([f, x]) => [f, x.ini, x.fin]).sort((p, q) => p[0] < q[0] ? -1 : 1) };
   });
   return { mes, visitas: { v: Object.values(V), dias: DIAS, filas: filas.length, hasta: filas.map(r => r.fecha).sort().pop(), descartado }, horario };
 }
@@ -178,13 +179,13 @@ async function beesPanel(mes, opciones) {
     tarjeta('GPS > 2 min', pc(t.gpsPct), t.gpsPct == null ? null : t.gpsPct / P.gps[0] * 100, [`Objetivo ${P.gps[0]}% · pesa ${P.gps[1]}%`], '', estado(t.gpsPct, P.gps[0])),
     tarjeta('Tareas (efectividad)', pc(t.tareas), t.tareas == null ? null : t.tareas / P.tar[0] * 100, [`Objetivo ${P.tar[0]}% · pesa ${P.tar[1]}%`], '', estado(t.tareas, P.tar[0])),
     tarjeta('Órdenes BEES', pc(t.ordenes), t.ordenes == null ? null : t.ordenes / P.ord[0] * 100, [`Objetivo ${P.ord[0]}% · pesa ${P.ord[1]}%`, 'Pedidos por Bees ÷ (Bees + cargados por Vendo)'], '', estado(t.ordenes, P.ord[0])),
-    tarjeta('CCC Customer', 'Pendiente', null, [`Objetivo ${P.cust[0]}% · pesa ${P.cust[1]}%`, 'Bees solo informa cantidad de pedidos, no cuántos clientes distintos compraron por Customer', t.custPed == null ? '' : `Referencia: ${pc(t.custPed)} de los pedidos son Customer`], 'sin-medidor'));
+    tarjeta('CCC Customer', pc(t.custPed), t.custPed == null ? null : t.custPed / P.cust[0] * 100, [`Objetivo ${P.cust[0]}% · pesa ${P.cust[1]}%`, 'Pedidos que hacen los clientes solos por la app Customer ÷ pedidos totales de Bees', 'Nestlé mide clientes distintos; acá se mide por pedidos'], '', estado(t.custPed, P.cust[0])));
   caja.append(K);
   const col = (v, obj) => (v == null ? '—' : { t: nf0.format(v) + '%', c: 'mat-est2 ' + (v >= obj ? 'est-ok' : v >= obj - 5 ? 'est-parc' : 'est-mal') });
   const nombre = f => (f.id != null && nom[f.id]) || f.rep;
   const orden = [...c.filas].sort((a, b) => (b.gpsPct == null ? -1 : b.gpsPct) - (a.gpsPct == null ? -1 : a.gpsPct));
   caja.append(el('h4', 'mat-sub-t', 'Por vendedor'));
-  caja.append(matTabla(['Vendedor', 'GPS > 2 min', 'Tareas', 'Órdenes BEES', 'Pedidos Bees / Vendo', 'Visitas planificadas', 'Justificadas'], orden.map(f => [nombre(f), col(f.gpsPct, P.gps[0]), col(f.tareas, P.tar[0]), col(f.ordenes, P.ord[0]), f.pedVendo != null ? `${nf0.format(f.pedBees)} / ${nf0.format(f.pedVendo)}` : '—', f.plan != null ? nf0.format(f.plan) : (f.gplan != null ? nf0.format(f.gplan) : '—'), f.jus != null ? nf0.format(f.jus) : '—'])));
+  caja.append(matTabla(['Vendedor', 'GPS > 2 min', 'Tareas', 'Órdenes BEES', 'Pedidos Bees / Vendo', 'CCC Customer', 'Pedidos Customer / Force', 'Visitas planificadas', 'Justificadas'], orden.map(f => [nombre(f), col(f.gpsPct, P.gps[0]), col(f.tareas, P.tar[0]), col(f.ordenes, P.ord[0]), f.pedVendo != null ? `${nf0.format(f.pedBees)} / ${nf0.format(f.pedVendo)}` : '—', col(f.custPed, P.cust[0]), f.pedidos != null ? `${nf0.format(f.customer || 0)} / ${nf0.format(f.force || 0)}` : '—', f.plan != null ? nf0.format(f.plan) : (f.gplan != null ? nf0.format(f.gplan) : '—'), f.jus != null ? nf0.format(f.jus) : '—'])));
   const faltan = archivos.filter(([k]) => !d[k]).map(([, n]) => n);
   caja.append(el('small', 'hint', 'Verde = cumple el objetivo · amarillo = a menos de 5 puntos · rojo = lejos. Nestlé liquida con sus propios números: esto sirve para seguir el mes.' + (faltan.length ? ` Faltan cargar: ${faltan.join(', ')}.` : '')));
   if (esJefe && o.horario !== false) {
@@ -194,8 +195,23 @@ async function beesPanel(mes, opciones) {
       const det = el('details', 'bees-hor'); det.append(el('summary', null, '🕘 Horario de ruta (solo supervisión)'));
       det.append(el('small', 'hint', 'Cuántos días del mes el vendedor arrancó la ruta después de las 9:30 o la terminó antes de las 14:00. Entre paréntesis, cuántos minutos fueron en promedio. Es información para vos y Gonzalo: no se comparte con el equipo.'));
       const cel = (n, dias, min, txt) => (!n ? { t: '✓ Ningún día', c: 'mat-est2 est-ok' } : { t: `${n} de ${dias} días (${min} min ${txt})`, c: 'mat-est2 ' + (n / Math.max(1, dias) >= 0.3 ? 'est-mal' : 'est-parc') });
-      det.append(matTabla(['Vendedor', 'Días con ruta', 'Empezó tarde (después de las 9:30)', 'Terminó temprano (antes de las 14:00)'],
-        [...H].sort((a, b) => (b.tarde + b.temprano) - (a.tarde + a.temprano)).map(h => [nombre(h), String(h.dias), cel(h.tarde, h.dias, h.minTarde, 'tarde'), cel(h.temprano, h.dias, h.minTemp, 'antes')]), 'cards'));
+      const hhmm = sg => { const m = Math.round(sg / 60); return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
+      const dia = f => { const d = new Date(f + 'T12:00:00'); return ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'][d.getDay()] + ' ' + f.split('-').reverse().slice(0, 2).join('/'); };
+      for (const h of [...H].sort((a, b) => (b.tarde + b.temprano) - (a.tarde + a.temprano))) {
+        const dv = el('details', 'mat-vend'), sm = el('summary'), c = el('div', 'mat-vend-c');
+        sm.append(el('b', null, nombre(h)), el('span', null, `Empezó tarde ${h.tarde} de ${h.dias} días${h.tarde ? ` (${h.minTarde} min en promedio)` : ''} · Terminó temprano ${h.temprano}${h.temprano ? ` (${h.minTemp} min)` : ''}`));
+        dv.append(sm);
+        if (h.det && h.det.length) {
+          c.append(matTabla(['Fecha', 'Llegó a la ruta', 'Terminó la ruta', 'Observación'], h.det.map(([f, ini, fin]) => {
+            const tarde = ini > 34200, temp = fin < 50400, obs = [];
+            if (tarde) obs.push(`Llegó ${Math.round((ini - 34200) / 60)} min tarde`);
+            if (temp) obs.push(`Terminó ${Math.round((50400 - fin) / 60)} min antes`);
+            return [dia(f), { t: hhmm(ini), c: 'mat-est2 ' + (tarde ? 'est-mal' : 'est-ok') }, { t: hhmm(fin), c: 'mat-est2 ' + (temp ? 'est-parc' : 'est-ok') }, obs.length ? obs.join(' · ') : '✓ En horario'];
+          }), 'cards'));
+          c.append(el('small', 'hint', 'Llegó = hora de inicio de la primera visita del día. Terminó = hora de fin de la última visita. En horario: entre las 9:30 y las 14:00.'));
+        } else c.append(el('p', 'hint', 'El detalle por día aparece en la próxima actualización de Bees desde Drive.'));
+        dv.append(c); det.append(dv);
+      }
       caja.append(det);
     }
   }

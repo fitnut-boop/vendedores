@@ -80,24 +80,19 @@ function matPanelJefe() {
   const crear = el('button', 'btn', 'Crear reunión'); crear.type = 'button';
   const vsel = el('select'); for (const v of mat.vendedores) { const o = el('option', null, v.nombre_mostrar); o.value = String(v.id); vsel.append(o); }
   const lv = el('label', null, 'Vendedor'); lv.append(vsel); lv.hidden = true;
-  // Reconocimientos: se elige acá, antes de crear la reunión
-  const recSel = el('select'); for (const [v, t] of [['no', 'Sin reconocimientos'], ['sem', 'De la semana anterior'], ['mes', 'Del mes anterior'], ['ambos', 'Los dos (semana y mes)']]) { const o = el('option', null, t); o.value = v; recSel.append(o); }
-  const lr = el('label', null, 'Reconocimientos'); lr.append(recSel);
   const primeraDe = f => !mat.lista.some(x => x.fecha.slice(0, 7) === f.slice(0, 7) && x.fecha <= f);
-  const sugerirRec = () => { recSel.value = primeraDe(fecha.value) ? 'mes' : 'no'; };
-  fecha.addEventListener('change', sugerirRec); sugerirRec();
-  tipo.addEventListener('change', () => { const u = tipo.value === 'uno_a_uno'; lv.hidden = !u; lr.hidden = u; crear.textContent = u ? 'Abrir 1 a 1' : 'Crear reunión'; });
+  tipo.addEventListener('change', () => { const u = tipo.value === 'uno_a_uno'; lv.hidden = !u; crear.textContent = u ? 'Abrir 1 a 1' : 'Crear reunión'; });
   crear.addEventListener('click', async () => {
     crear.disabled = true;
     if (tipo.value === 'uno_a_uno') { await matUnoAbrir(Number(vsel.value), fecha.value); crear.disabled = false; return; }
-    const temas = MAT_TEMAS.map(t => (t.k === 'reconocimientos' ? { k: t.k, on: recSel.value !== 'no', rec: recSel.value === 'no' ? 'mes' : recSel.value, txt: '', meses: 3 } : { k: t.k, on: !!t.ob, txt: '', meses: 3 }));
+    const temas = MAT_TEMAS.map(t => (t.k === 'reconocimientos' ? { k: t.k, on: primeraDe(fecha.value), rec: primeraDe(fecha.value) ? 'mes' : 'sem', txt: '', meses: 3 } : { k: t.k, on: !!t.ob, txt: '', meses: 3 }));
     const { data, error } = await sb.from('matinales').insert({ tipo: tipo.value, fecha: fecha.value, temas }).select('id,tipo,fecha,estado,temas,creada_por,creada_en,activada_en,snapshot_en').single();
     crear.disabled = false;
     if (error) { alert(msgErr(error)); return; }
     mat.actual = data; mat.editando = true; await cargarMatinal();
   });
   const lt = el('label', null, 'Tipo'), lf = el('label', null, 'Fecha'); lt.append(tipo); lf.append(fecha);
-  fila.append(lt, lv, lf, lr, crear); izq.append(fila); caja.append(izq);
+  fila.append(lt, lv, lf, crear); izq.append(fila); caja.append(izq);
   if (mat.lista.length || mat.uno.length) {
     const der = el('section', 'card mat-hist'); der.append(el('h3', null, 'Reuniones'));
     const ul = el('div', 'mat-lista'), todas = [...mat.lista, ...mat.uno].sort((x, y) => (y.fecha + y.creada_en).localeCompare(x.fecha + x.creada_en));
@@ -149,8 +144,14 @@ async function matEditor() {
     if (t.texto) { tx = el('textarea'); tx.rows = 3; tx.placeholder = 'Lo que querés decir o mostrar en este tema'; tx.value = e.txt || ''; det.append(tx); }
     if (t.meses) { me = el('input'); me.type = 'number'; me.min = 1; me.max = 12; me.value = e.meses || 3; const l = el('label', null, 'Plazo en meses: '); l.append(me); det.append(l); }
     if (t.archivos) det.append(matArchivosBox(t.k));
+    let rc = null;
+    if (t.k === 'reconocimientos') {
+      rc = el('select'); for (const [v, tt] of [['sem', 'De la semana anterior'], ['mes', 'Del mes anterior'], ['ambos', 'Los dos (semana y mes)']]) { const o = el('option', null, tt); o.value = v; rc.append(o); }
+      rc.value = e.rec || (matEsPrimera(m) ? 'mes' : 'sem');
+      const l = el('label', null, 'Qué reconocimientos mostrar: '); l.append(rc); det.append(l);
+    }
     box.append(det); (ob ? gOb : gOp).append(box);
-    refs[t.k] = { cb, tx, me };
+    refs[t.k] = { cb, tx, me, rc };
   }
   // Máximo 2 temas opcionales por reunión
   const MAX_OP = 99, opc = MAT_TEMAS.filter(t => !matOb(t, m)), nOp = () => opc.filter(t => refs[t.k].cb.checked).length;
@@ -159,7 +160,7 @@ async function matEditor() {
     if (refs[t.k].cb.checked && nOp() > MAX_OP) { refs[t.k].cb.checked = false; refs[t.k].cb.dispatchEvent(new Event('change')); aviso.textContent = 'Podés elegir como máximo 2 temas opcionales. Sacá uno para poder elegir otro.'; } else aviso.textContent = '';
   });
 
-  const recoger = () => MAT_TEMAS.map(t => ({ k: t.k, on: matOb(t, m) || refs[t.k].cb.checked, txt: refs[t.k].tx ? refs[t.k].tx.value : '', meses: refs[t.k].me ? Number(refs[t.k].me.value) || 3 : 3 }));
+  const recoger = () => MAT_TEMAS.map(t => ({ k: t.k, on: matOb(t, m) || refs[t.k].cb.checked, txt: refs[t.k].tx ? refs[t.k].tx.value : '', meses: refs[t.k].me ? Number(refs[t.k].me.value) || 3 : 3, ...(refs[t.k].rc ? { rec: refs[t.k].rc.value } : {}) }));
   const fila = el('div', 'mat-fila');
   const g = el('button', 'btn sec', 'Guardar'), a = el('button', 'btn', m.estado === 'activa' ? 'Guardar cambios' : 'Autorizar y activar');
   const x = el('button', 'btn sec', 'Volver'); g.type = a.type = x.type = 'button';
@@ -1185,9 +1186,29 @@ function matReconocimientos(body, av, e) {
       }
     } catch (err) { cont.replaceChildren(el('p', 'hint', msgErr(err))); }
   };
+  matRecCompromiso(body);
   if (elegido === 'ambos') body.append(tabs, cont); else body.append(cont);
   if (e && e.txt) body.append(el('p', 'mat-txt', e.txt));
   pintar();
+}
+// Reconocimiento del día: quién estuvo más cerca de lo que se comprometió (kg y clientes con compra) en el día anterior
+async function matRecCompromiso(body) {
+  const caja = el('section', 'mat-comp'); body.append(caja);
+  const q = await sb.rpc('compromiso_cumplimiento', { p_fecha: (mat.actual && mat.actual.fecha) || iso(new Date()) });
+  if (q.error || !q.data || !q.data.fecha) return;
+  const n = v => Number(v) || 0, err = (lo, co) => (n(co) > 0 ? Math.abs(n(lo) - n(co)) / n(co) : null);
+  const L = (q.data.filas || []).map(f => { const ek = err(f.kg_vendido, f.kg_compromiso), ec = err(f.clientes_logrados, f.clientes_compromiso), es = [ek, ec].filter(x => x != null); return { f, ek, ec, e: es.length ? es.reduce((a, b) => a + b, 0) / es.length : null }; }).filter(x => x.e != null).sort((a, b) => a.e - b.e);
+  if (!L.length) return;
+  caja.append(el('h4', null, `🎯 Más cerca de su compromiso · ${matFecha(q.data.fecha)}`));
+  caja.append(el('small', 'hint', 'Quién vendió más parecido a lo que se comprometió, en kilos y en clientes con compra. Pasarse o quedarse corto cuenta igual: se premia cumplir la palabra.'));
+  const g = el('div', 'mat-premios'), kgf = v => nf0.format(v) + ' kg';
+  L.slice(0, 3).forEach((x, i) => {
+    const c = el('div', 'mat-premio'), f = x.f;
+    c.append(el('small', null, ['🥇 1°', '🥈 2°', '🥉 3°'][i]), el('b', null, f.nombre), el('span', 'mat-premio-v', `${nf0.format(x.e * 100)}% de desvío`));
+    c.append(el('em', null, `${n(f.kg_compromiso) > 0 ? `Kg: ${kgf(n(f.kg_vendido))} de ${kgf(n(f.kg_compromiso))}` : ''}${n(f.kg_compromiso) > 0 && n(f.clientes_compromiso) > 0 ? ' · ' : ''}${n(f.clientes_compromiso) > 0 ? `Clientes: ${nf0.format(n(f.clientes_logrados))} de ${nf0.format(n(f.clientes_compromiso))}` : ''}`));
+    g.append(c);
+  });
+  caja.append(g);
 }
 function matRecRender(body, o) {
   if (!o.filas || !o.filas.length) { body.append(el('p', 'hint', 'Sin datos para armar los reconocimientos.')); return; }

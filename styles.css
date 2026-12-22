@@ -1880,3 +1880,9 @@ body.bloqueo #login{background:var(--bg)}
 .cc-sub-t{display:block;margin-bottom:8px;color:#0b2a6b}
 .cc-solo{margin:6px 0 0;color:#334155;font-size:14px}
 .mat-virtual .mat-virt-sec { margin-top: 18px; }
+.mat-plan { margin-top: 12px; }
+.mat-plan summary { cursor: pointer; font-weight: 700; }
+.mat-plan-t { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: .86rem; }
+.mat-plan-t th, .mat-plan-t td { border: 1px solid #dbe2ee; padding: 6px 8px; vertical-align: top; text-align: left; }
+.mat-plan-t th { background: #f1f5fb; white-space: nowrap; }
+@media (max-width: 768px) { .mat-plan-t { display: block; overflow-x: auto; } }

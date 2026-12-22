@@ -19,15 +19,30 @@ const MAT_TEMAS = [
   { k: 'segmentos', ico: '🏷️', n: 'Revisión de segmentos', ayuda: 'Cada semana los vendedores revisan el segmento de los clientes de un día de su ruta (en 5 semanas pasan por todos). Lo que haya que cambiar le llega por mail a Administración y a Comercial.' },
   { k: 'nuevos', ico: '✨', n: 'Nuevos productos', ayuda: 'Subí la foto de cada producto nuevo y, si querés, un comentario debajo de cada una.', archivos: true }
 ];
+
+// Calendario de temas (desde enero de 2027): la semana 1 es la primera semana completa del mes y cada semana pertenece al mes de su lunes.
+const MAT_PLAN_DESDE = '2027-01-01';
+function matPlan(f) {
+  const d = new Date(f + 'T12:00:00'), dow = d.getDay(), lun = new Date(d); lun.setDate(d.getDate() - ((dow + 6) % 7));
+  const semana = Math.ceil(lun.getDate() / 7), mes = iso(lun).slice(0, 7), r = { semana, dow, mes, lunes: iso(lun), temas: [], rec: null, cierre: false, pendientes: [], virtual: dow === 2 || dow === 4 };
+  if (dow === 1) {
+    r.temas.push('agenda');
+    if (semana === 1) { r.rec = 'mes'; r.cierre = true; } else if (semana === 3) r.temas.push('altas'); else if (semana === 2 || semana === 4) r.temas.push('stock', 'rechazos');
+  } else if (dow === 3) r.temas.push('ejecucion', 'ctasctes');
+  else if (dow === 5) { r.rec = 'sem'; r.pendientes.push('concursos'); }
+  if (r.rec) r.temas.push('reconocimientos');
+  return r;
+}
+const matConPlan = m => !!m && m.tipo === 'matinal' && m.fecha >= MAT_PLAN_DESDE;
 // ¿Es la primera reunión del mes? (la que se hace con el cierre del mes anterior)
-const matEsPrimera = m => !mat.lista.some(x => x.id !== m.id && x.fecha.slice(0, 7) === m.fecha.slice(0, 7) && (x.fecha < m.fecha || (x.fecha === m.fecha && x.creada_en < m.creada_en)));
+const matEsPrimera = m => matConPlan(m) ? matPlan(m.fecha).cierre : !mat.lista.some(x => x.id !== m.id && x.fecha.slice(0, 7) === m.fecha.slice(0, 7) && (x.fecha < m.fecha || (x.fecha === m.fecha && x.creada_en < m.creada_en)));
 // Fecha con la que se calcula el avance: la primera reunión del mes muestra el cierre del mes anterior
 const matFechaAvance = m => (matEsPrimera(m) ? iso(new Date(Number(m.fecha.slice(0, 4)), Number(m.fecha.slice(5, 7)) - 1, 0)) : m.fecha);
 // Obligatorio: los fijos y, en la primera reunión del mes, los reconocimientos
 // En la vespertina la ruta (la de mañana) es opcional: se puede destildar
 const matOb = (t, m) => !!t.ob && !(t.k === 'ruta' && m && m.tipo === 'vespertina');
 // Sugerido: opcional que queda ya marcado (los reconocimientos en la primera reunión del mes)
-const matSug = (t, m) => t.k === 'reconocimientos' && matEsPrimera(m);
+const matSug = (t, m) => matConPlan(m) ? matPlan(m.fecha).temas.includes(t.k) && !matOb(t, m) : t.k === 'reconocimientos' && matEsPrimera(m);
 const matTema = k => MAT_TEMAS.find(t => t.k === k);
 // Áreas a las que Mati deriva cada comentario (máximo 2). Al cerrar la matinal cada una recibe por mail lo suyo.
 const MAT_AREAS = [
@@ -106,6 +121,47 @@ async function matVirtual(m) {
   return caja;
 }
 
+// Vista del calendario de temas del mes (para ver qué toca cada día)
+const MAT_PLAN_NOMBRES = { agenda: 'Agenda de Mati', stock: 'Stock', rechazos: 'Rechazos', altas: 'Análisis ABM', ejecucion: 'Ejecuciones', ctasctes: 'Ctas ctes', concursos: 'Concursos (pendiente)' };
+function matCalendarioPlan() {
+  const det = el('details', 'card mat-plan'); det.append(el('summary', null, '📅 Calendario de temas del mes'));
+  const cuerpo = el('div'); det.append(cuerpo);
+  const hoy = new Date(), mesIni = iso(new Date(Math.max(hoy.getTime(), new Date(MAT_PLAN_DESDE + 'T12:00:00').getTime()))).slice(0, 7);
+  const inp = el('input'); inp.type = 'month'; inp.min = MAT_PLAN_DESDE.slice(0, 7); inp.value = mesIni;
+  const fer = new Set(); let cargado = false;
+  const pintar = () => {
+    const [A, M] = inp.value.split('-').map(Number); cuerpo.querySelectorAll('.mat-plan-t').forEach(x => x.remove());
+    const t = el('table', 'mat-plan-t'), cab = el('tr'); for (const h of ['Semana', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes']) cab.append(el('th', null, h)); t.append(cab);
+    const d = new Date(A, M - 1, 1); while (d.getDay() !== 1) d.setDate(d.getDate() + 1);
+    for (; d.getMonth() === M - 1; d.setDate(d.getDate() + 7)) {
+      const pl = matPlan(iso(d)), tr = el('tr'); tr.append(el('th', null, 'Semana ' + pl.semana));
+      for (let k = 0; k < 5; k++) {
+        const x = new Date(d); x.setDate(d.getDate() + k); const f = iso(x), p = matPlan(f), td = el('td');
+        td.append(el('b', null, String(x.getDate()) + (x.getMonth() !== M - 1 ? '/' + (x.getMonth() + 1) : '')));
+        if (fer.has(f)) td.append(el('div', 'hint', 'Feriado: no hay matinal'));
+        else if (p.virtual) td.append(el('div', 'hint', 'Virtual: ruta y compromiso (Javier también)'));
+        else {
+          const li = []; if (p.rec) li.push(p.rec === 'mes' ? 'Reconocimiento del mes anterior' : 'Reconocimiento semanal'); if (p.cierre) li.push('Cierre del mes anterior');
+          for (const q of [...p.temas.filter(z => z !== 'reconocimientos'), ...p.pendientes]) li.push(MAT_PLAN_NOMBRES[q] || q);
+          td.append(el('div', null, li.join(' · ') || '—'));
+          if (k === 2 || k === 4) td.append(el('div', 'hint', 'Javier: virtual'));
+        }
+        tr.append(td);
+      }
+      t.append(tr);
+    }
+    cuerpo.append(t);
+  };
+  inp.addEventListener('change', pintar);
+  det.addEventListener('toggle', async () => {
+    if (!det.open || cargado) return; cargado = true;
+    const q = await sb.from('feriados').select('fecha'); (q.data || []).forEach(x => fer.add(String(x.fecha).slice(0, 10))); pintar();
+  });
+  cuerpo.append(el('p', 'hint', 'La semana 1 es la primera semana completa del mes. Siempre van: contactos de seguridad, avance, pedidos cargados, pedidos entregados, ruta del día y compromiso. Revisión de segmentos y nuevos productos los tildás vos cuando los necesitás. Al crear una matinal, los temas del día se marcan solos.'), el('label', null, 'Mes '), inp);
+  cuerpo.lastChild.append(inp);
+  return det;
+}
+
 // Eliminar una matinal o vespertina creada por error: solo si es del día (fecha de hoy o creada hoy)
 function matBotonEliminar(enHeader) {
   const m = mat.actual, hoy = iso(new Date());
@@ -142,14 +198,15 @@ function matPanelJefe() {
     if (ya) { alert(`Ya hay una ${tipo.value} del ${matFecha(fecha.value)}. Solo se puede hacer una por día: la abro para que la edites.`); mat.actual = ya; mat.editando = ya.estado === 'borrador'; matRender(); return; }
     crear.disabled = true;
     if (tipo.value === 'uno_a_uno') { await matUnoAbrir(Number(vsel.value), fecha.value); crear.disabled = false; return; }
-    const temas = MAT_TEMAS.map(t => (t.k === 'reconocimientos' ? { k: t.k, on: primeraDe(fecha.value), rec: primeraDe(fecha.value) ? 'mes' : 'sem', txt: '', meses: 3 } : { k: t.k, on: !!t.ob, txt: '', meses: 3 }));
+    const plan = tipo.value === 'matinal' && fecha.value >= MAT_PLAN_DESDE ? matPlan(fecha.value) : null;
+    const temas = MAT_TEMAS.map(t => plan ? (t.k === 'reconocimientos' ? { k: t.k, on: !!plan.rec, rec: plan.rec || 'sem', txt: '', meses: 3 } : { k: t.k, on: !!t.ob || plan.temas.includes(t.k), txt: '', meses: 3 }) : (t.k === 'reconocimientos' ? { k: t.k, on: primeraDe(fecha.value), rec: primeraDe(fecha.value) ? 'mes' : 'sem', txt: '', meses: 3 } : { k: t.k, on: !!t.ob, txt: '', meses: 3 }));
     const { data, error } = await sb.from('matinales').insert({ tipo: tipo.value, fecha: fecha.value, temas }).select('id,tipo,fecha,estado,temas,creada_por,creada_en,activada_en,snapshot_en').single();
     crear.disabled = false;
     if (error) { alert(msgErr(error)); return; }
     mat.actual = data; mat.editando = true; await cargarMatinal();
   });
   const lt = el('label', null, 'Tipo'), lf = el('label', null, 'Fecha'); lt.append(tipo); lf.append(fecha);
-  fila.append(lt, lv, lf, crear); izq.append(fila); caja.append(izq);
+  fila.append(lt, lv, lf, crear); izq.append(fila); caja.append(izq); caja.append(matCalendarioPlan());
   if (mat.lista.length || mat.uno.length || mat.virt.length) {
     const der = el('section', 'card mat-hist'); der.append(el('h3', null, 'Reuniones'));
     const ul = el('div', 'mat-lista'), todas = [...mat.lista, ...mat.uno, ...mat.virt].sort((x, y) => (y.fecha + y.creada_en).localeCompare(x.fecha + x.creada_en));

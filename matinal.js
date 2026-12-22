@@ -1058,7 +1058,8 @@ async function matCtasCtes(body, miId) {
   if (!mias.length) { caja.append(el('p', 'hint', 'No hay cuentas corrientes para mostrar.')); return; }
   // Evolución: cantidad contra la semana anterior, importe contra el mes anterior (el historial se arma solo cada vez que se cargan las cuentas)
   const hist = his.data || [], cercano = (idV, desde) => { const xs = hist.filter(h => h.id_vendedor === idV && h.fecha <= desde); return xs.length ? xs[xs.length - 1] : null; };
-  const varTxt = (a, b, fmt) => (b == null ? { t: fmt(a) } : { t: `${fmt(a)} ${a >= b ? '▲' : '▼'} ${b > 0 ? nf0.format(Math.abs((a - b) / b * 100)) + '%' : ''}`.trim(), c: 'mat-est2 ' + (a <= b ? 'est-ok' : 'est-mal') });   // en deuda, bajar es bueno
+  // Solo una flecha: ▲ creció, ▼ bajó (en deuda, bajar es bueno: verde); sin flecha si no hay con qué comparar o quedó igual
+  const varTxt = (a, b, fmt) => (b == null ? { t: fmt(a) } : Math.round(a) === Math.round(b) ? { t: fmt(a) + '  =' } : { t: `${fmt(a)}  ${a > b ? '▲' : '▼'}`, c: 'mat-est2 ' + (a < b ? 'est-ok' : 'est-mal') });
   const peso = v => '$ ' + nf0.format(v);
   const ids = [...new Set(mias.map(x => x.id_vendedor))].sort((a, b) => nomV(a).localeCompare(nomV(b), 'es'));
   const resumen = ids.map(id => {
@@ -1067,17 +1068,28 @@ async function matCtasCtes(body, miId) {
     return [nomV(id), varTxt(cant, sem ? sem.cuentas : null, nf0.format.bind(nf0)), varTxt(saldo, mes ? n(mes.saldo) : null, peso), varTxt(venc, mes ? n(mes.vencido) : null, peso), ayuda ? { t: '🙋 ' + ayuda, c: 'mat-est2 est-pend' } : '—'];
   });
   caja.append(el('h4', null, '💳 Cómo vienen las cuentas corrientes'));
-  caja.append(matTabla(['Vendedor', 'Cuentas (vs. semana anterior)', 'Deuda total (vs. mes anterior)', 'Deuda vencida (vs. mes anterior)', 'Piden ayuda'], resumen, true));
+  caja.append(el('small', 'hint', '▲ creció · ▼ bajó. Cantidad de cuentas contra la semana anterior; deuda total y vencida contra el mes anterior. Tocá un vendedor para ver los clientes con los que pide ayuda.'));
+  const tablaRes = matTabla(['Vendedor', 'Cuentas', 'Deuda total', 'Deuda vencida', 'Piden ayuda'], resumen, 'cards');
+  caja.append(tablaRes);
   const primera = hist.length ? hist[0].fecha : hoy;
   if (!hist.some(h => h.fecha <= hace(7))) caja.append(el('small', 'hint', `La comparación con la semana anterior aparece desde el ${matFecha(iso(new Date(new Date(primera + 'T12:00:00').getTime() + 7 * 86400000)))}, y la del mes anterior desde el ${matFecha(iso(new Date(new Date(primera + 'T12:00:00').getTime() + 30 * 86400000)))}: el historial empezó a guardarse el ${matFecha(primera)}.`));
-  // Cuentas que necesitan ayuda de Mati
-  const pide = mias.filter(x => (g.get(x.codigo) || {}).estado === 'mati');
-  const blq = el('div', 'mat-cc-ayuda'); blq.append(el('h4', null, `🙋 Necesitan ayuda de Mati (${pide.length})`));
-  if (!pide.length) blq.append(el('p', 'hint', 'Ninguna por ahora.'));
-  else blq.append(matTabla(['Cliente', 'Vendedor', 'Vencido', 'Total', 'Comentario'], pide.sort((a, b) => n(b.vencido) - n(a.vencido)).map(x => [clienteN(x.codigo, x.nombre), nomV(x.id_vendedor), peso(n(x.vencido)), peso(n(x.saldo)), (g.get(x.codigo) || {}).nota || '']), true));
-  caja.append(blq);
+  // Tocar un vendedor abre una subtabla con los clientes con los que pide ayuda
+  [...tablaRes.querySelectorAll('tr')].slice(1).forEach((tr, i) => {
+    const id = ids[i], celda = tr.firstChild; celda.textContent = '▸ ' + nomV(id); tr.classList.add('cc-fila-tap'); tr.tabIndex = 0; tr.setAttribute('role', 'button'); tr.setAttribute('aria-expanded', 'false');
+    let sub = null;
+    const alternar = () => {
+      if (sub) { sub.remove(); sub = null; celda.textContent = '▸ ' + nomV(id); tr.setAttribute('aria-expanded', 'false'); tr.classList.remove('abierta'); return; }
+      const pide = mias.filter(x => x.id_vendedor === id && (g.get(x.codigo) || {}).estado === 'mati').sort((a, b) => n(b.saldo) - n(a.saldo));
+      sub = el('tr', 'cc-subfila'); const td = el('td'); td.colSpan = 5;
+      td.append(el('b', 'cc-sub-t', `🙋 Clientes con los que ${esJefe && miId == null ? nomV(id) + ' pide' : 'pedís'} ayuda (${pide.length})`));
+      if (!pide.length) td.append(el('p', 'hint', 'Ninguno por ahora.'));
+      else td.append(matTabla(['Cliente', 'Vencido', 'Total', 'Comentario'], pide.map(x => [clienteN(x.codigo, x.nombre), peso(n(x.vencido)), peso(n(x.saldo)), (g.get(x.codigo) || {}).nota || '—']), 'cards'));
+      sub.append(td); tr.after(sub); celda.textContent = '▾ ' + nomV(id); tr.setAttribute('aria-expanded', 'true'); tr.classList.add('abierta');
+    };
+    tr.addEventListener('click', alternar); tr.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); alternar(); } });
+  });
   // Las cuentas de cada vendedor: revisar y marcar cuáles necesitan ayuda
-  caja.append(el('h4', null, esJefe && miId == null ? 'Cuentas por vendedor' : 'Tus cuentas corrientes'), el('small', 'hint', 'Elegí cómo se gestiona cada una, poné la fecha en la que el cliente se comprometió a pagar y un comentario. Se guarda solo.'));
+  caja.append(el('h4', null, esJefe && miId == null ? 'Cuentas por vendedor' : 'Tus cuentas corrientes'), el('small', 'hint', 'Ordenadas de mayor a menor deuda. Elegí cómo se gestiona cada una, poné la fecha en la que el cliente se comprometió a pagar y un comentario. Se guarda solo.'));
   const tarjeta = x => {
     const prev = g.get(x.codigo) || { estado: 'vendedor' }, c = el('div', 'cc-it' + (prev.estado === 'mati' ? ' ayuda' : ''));
     const cab = el('div', 'cc-cab'); cab.append(el('b', null, clienteN(x.codigo, x.nombre)), el('span', 'cc-imp', `Vencido ${peso(n(x.vencido))} · Total ${peso(n(x.saldo))}`));
@@ -1098,7 +1110,7 @@ async function matCtasCtes(body, miId) {
     sel.onchange = guardar; fe.onchange = guardar; nt.onchange = guardar;
     const f = el('div', 'cc-ctl'); f.append(sel, fe, nt); c.append(f, msg); return c;
   };
-  const ordenar = xs => [...xs].sort((a, b) => ((g.get(b.codigo) || {}).estado === 'mati') - ((g.get(a.codigo) || {}).estado === 'mati') || n(b.vencido) - n(a.vencido));
+  const ordenar = xs => [...xs].sort((a, b) => n(b.saldo) - n(a.saldo) || n(b.vencido) - n(a.vencido));   // de mayor a menor importe (deuda total)
   if (esJefe && miId == null) {
     for (const id of ids) { const xs = mias.filter(x => x.id_vendedor === id), d = el('details', 'mat-vend'); d.append(el('summary', null, `${nomV(id)} · ${xs.length} cuentas · vencido ${peso(xs.reduce((s, x) => s + n(x.vencido), 0))}`)); ordenar(xs).forEach(x => d.append(tarjeta(x))); caja.append(d); }
   } else ordenar(mias).forEach(x => caja.append(tarjeta(x)));

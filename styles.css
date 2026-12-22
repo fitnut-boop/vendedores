@@ -1872,3 +1872,9 @@ body.bloqueo #login{background:var(--bg)}
 .mat-sec-n{flex:none;width:34px;height:34px;border-radius:50%;background:#fff;color:#0b2a6b;font-weight:800;font-size:18px;display:flex;align-items:center;justify-content:center}
 .ag-gcal{display:flex;flex-direction:column;gap:6px;align-items:flex-start;margin:8px 0 14px}
 .ag-gcal .btn{display:inline-block;text-decoration:none}
+.cc-fila-tap{cursor:pointer}
+.cc-fila-tap:hover td{background:#f5f7ff}
+.cc-fila-tap td:first-child{font-weight:700;color:#0b2a6b}
+.cc-fila-tap.abierta td{background:#eef2ff}
+.cc-subfila>td{background:#f8fafc;padding:10px 12px!important;border-left:4px solid #1d4ed8}
+.cc-sub-t{display:block;margin-bottom:8px;color:#0b2a6b}

@@ -485,7 +485,7 @@ async function pdvRepositorio() {
       info.append(el('b', null, clienteN(m.n, m.cliente)));
       const fila = el('div', 'pdv-card-meta');
       if (m.categoria) fila.append(el('span', 'pdv-chip', m.categoria));
-      if (m.cargo) fila.append(el('span', 'pdv-card-quien', '👤 ' + m.cargo));
+      if (m.cargo) fila.append(el('span', 'pdv-card-quien', '👤 ' + pdvQuien(m.cargo)));
       info.append(fila); card.append(marco, info); grid.append(card);
     }
   }
@@ -521,3 +521,6 @@ async function pdvIniciar() {
 document.querySelector('[data-sub="pdv"]')?.addEventListener('click', pdvIniciar);
 
 $('#pdvRepoMes')?.addEventListener('change', pdvRepositorio);
+
+// Las cuentas viejas se llaman "Vendedor05": se muestra el nombre del vendedor
+function pdvQuien(n) { const q = /^vendedor\s*0*(\d+)$/i.exec(String(n || '').trim()), v = q && typeof mat !== 'undefined' && mat.vendedores.find(x => x.id === Number(q[1])); return v ? v.nombre_mostrar : n; }

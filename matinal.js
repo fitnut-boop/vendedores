@@ -43,6 +43,8 @@ const matFechaAvance = m => (matEsPrimera(m) ? iso(new Date(Number(m.fecha.slice
 const matOb = (t, m) => !!t.ob && !(t.k === 'ruta' && m && m.tipo === 'vespertina');
 // Sugerido: opcional que queda ya marcado (los reconocimientos en la primera reunión del mes)
 const matSug = (t, m) => matConPlan(m) ? matPlan(m.fecha).temas.includes(t.k) && !matOb(t, m) : t.k === 'reconocimientos' && matEsPrimera(m);
+// Nombre corto para la botonera y el título del panel
+const matNombreTema = (t, m) => (t.k === 'ruta' ? (m && m.tipo === 'vespertina' ? 'Ruta de mañana' : 'Ruta del día') : t.k === 'entregas' ? 'Entregas y rechazos' : t.n);
 const matTema = k => MAT_TEMAS.find(t => t.k === k);
 // Áreas a las que Mati deriva cada comentario (máximo 2). Al cerrar la matinal cada una recibe por mail lo suyo.
 const MAT_AREAS = [
@@ -153,6 +155,7 @@ function matCalendarioPlan() {
   const hoy = new Date(), mesIni = iso(new Date(Math.max(hoy.getTime(), new Date(MAT_PLAN_DESDE + 'T12:00:00').getTime()))).slice(0, 7);
   const inp = el('input'); inp.type = 'month'; inp.min = MAT_PLAN_DESDE.slice(0, 7); inp.value = mesIni;
   const fer = new Set(); let cargado = false;
+  const DIAS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie'];
   const pintar = () => {
     if (!/^\d{4}-\d{2}$/.test(inp.value) || inp.value < inp.min) inp.value = mesIni;
     const [A, M] = inp.value.split('-').map(Number); cuerpo.querySelectorAll('.mat-plan-t').forEach(x => x.remove());
@@ -162,15 +165,17 @@ function matCalendarioPlan() {
       const pl = matPlan(iso(d)), tr = el('tr'); tr.append(el('th', null, 'Semana ' + pl.semana));
       for (let k = 0; k < 5; k++) {
         const x = new Date(d); x.setDate(d.getDate() + k); const f = iso(x), p = matPlan(f), td = el('td');
-        td.append(el('b', null, String(x.getDate()) + (x.getMonth() !== M - 1 ? '/' + (x.getMonth() + 1) : '')));
-        if (fer.has(f)) td.append(el('div', 'hint', 'Feriado: no hay matinal'));
-        else if (p.virtual) td.append(el('div', 'hint', 'Virtual: ruta y compromiso (todos)'));
+        const cabD = el('div', 'mat-plan-d'); cabD.append(el('small', null, DIAS[k]), el('b', null, String(x.getDate()) + (x.getMonth() !== M - 1 ? '/' + (x.getMonth() + 1) : ''))); td.append(cabD);
+        const li = el('div', 'mat-plan-li'), it = (t, c) => li.append(el('span', c || null, t));
+        if (f === iso(new Date())) td.classList.add('hoy');
+        if (fer.has(f)) { td.classList.add('fer'); it('Feriado', 'gris'); }
+        else if (p.virtual) { td.classList.add('vir'); it('💻 Virtual', 'gris'); }
         else {
-          const li = []; if (p.rec) li.push(p.rec === 'mes' ? 'Reconocimiento del mes anterior' : 'Reconocimiento semanal'); if (p.cierre) li.push('Cierre del mes anterior');
-          for (const q of [...p.temas.filter(z => z !== 'reconocimientos'), ...p.pendientes]) li.push(MAT_PLAN_NOMBRES[q] || q);
-          td.append(el('div', null, li.join(' · ') || '—'));
-          if (k === 2 || k === 4) td.append(el('div', 'hint', 'Javier: virtual'));
+          if (p.rec) it(p.rec === 'mes' ? '🏅 Reconocimiento del mes' : '🏅 Reconocimiento semanal'); if (p.cierre) it('📈 Cierre del mes anterior');
+          for (const q of [...p.temas.filter(z => z !== 'reconocimientos'), ...p.pendientes]) it(((matTema(q) || {}).ico || '') + ' ' + (MAT_PLAN_NOMBRES[q] || q));
+          if (k === 2 || k === 4) it('💻 Javier: virtual', 'gris');
         }
+        td.append(li);
         tr.append(td);
       }
       t.append(tr);
@@ -182,7 +187,7 @@ function matCalendarioPlan() {
     if (!det.open || cargado) return; cargado = true;
     const q = await sb.from('feriados').select('fecha'); (q.data || []).forEach(x => fer.add(String(x.fecha).slice(0, 10))); pintar();
   });
-  cuerpo.append(el('p', 'hint', 'La semana 1 es la primera semana completa del mes. Siempre van: contactos de seguridad, avance, pedidos cargados, pedidos entregados, ruta del día y compromiso. Revisión de segmentos y nuevos productos los tildás vos cuando los necesitás. Al crear una matinal, los temas del día se marcan solos.'), (() => { const l = el('label', null, 'Mes '); l.append(inp); return l; })());
+  cuerpo.append(el('p', 'hint', 'Al crear una matinal, los temas del día se marcan solos. Seguridad, avance, pedidos, entregas, ruta y compromiso van siempre. La semana 1 es la primera completa del mes.'), (() => { const l = el('label', 'mat-plan-mes', 'Mes '); l.append(inp); return l; })());
   return det;
 }
 
@@ -208,7 +213,7 @@ function matBotonEliminar(enHeader) {
 function matPanelJefe() {
   const caja = el('div', 'mat-jefe');
   const izq = el('section', 'card mat-crear');
-  izq.append(el('h3', null, 'Nueva reunión'), el('p', 'hint', 'Elegí si es matinal, vespertina o 1 a 1 (solo la ves vos) y para qué día.'));
+  izq.append(el('h3', null, 'Nueva reunión'), el('p', 'hint', 'La matinal virtual se crea sola. Los 1 a 1 solo los ves vos.'));
   const fila = el('div', 'mat-form');
   const tipo = el('select'); for (const [v, t] of [['matinal', 'Matinal'], ['vespertina', 'Vespertina'], ['uno_a_uno', '1 a 1 con un vendedor']]) { const o = el('option', null, t); o.value = v; tipo.append(o); }
   const fecha = el('input'); fecha.type = 'date'; fecha.value = iso(new Date());
@@ -236,7 +241,7 @@ function matPanelJefe() {
     mat.actual = data; mat.editando = true; await cargarMatinal();
   });
   const lt = el('label', null, 'Tipo'), lf = el('label', null, 'Fecha'); lt.append(tipo); lf.append(fecha);
-  fila.append(lt, lv, lf, crear); izq.append(fila); caja.append(izq); caja.append(matCalendarioPlan());
+  fila.append(lt, lv, lf, crear); izq.append(fila); caja.append(izq); const cal = matCalendarioPlan();
   if (mat.lista.length || mat.uno.length || mat.virt.length) {
     const der = el('section', 'card mat-hist'); der.append(el('h3', null, 'Reuniones'));
     const ul = el('div', 'mat-lista'), todas = [...mat.lista, ...mat.uno, ...mat.virt].sort((x, y) => (y.fecha + y.creada_en).localeCompare(x.fecha + x.creada_en));
@@ -261,6 +266,7 @@ function matPanelJefe() {
     pintarLista('');
     der.append(ul); caja.append(der);
   }
+  caja.append(cal);
   return caja;
 }
 
@@ -523,7 +529,7 @@ async function matReunion() {
   };
   activos.forEach((t, i) => {
     const e = m.temas.find(x => x.k === t.k) || {}, sec = el('section', 'mat-slide'); sec.id = 'mat-s-' + t.k;
-    const cab = el('div', 'mat-slide-cab'); cab.append(el('span', 'mat-num', String(i + 1)), el('h3', null, t.n));
+    const cab = el('div', 'mat-slide-cab'); cab.append(el('span', 'mat-num', String(i + 1)), el('h3', null, matNombreTema(t, m)));
     sec.append(cab);
     const body = el('div', 'mat-slide-body'); sec.append(body);
     if (soloCompu(t)) body.append(el('p', 'mat-movil', '🖥️ Este apartado se muestra en la pantalla de la reunión. Seguí con Mati desde ahí; cuando pase al siguiente, se actualiza solo acá.'));
@@ -531,7 +537,7 @@ async function matReunion() {
     else matCuerpo(body, t, e, datos, per, miId, av, extra);
     if (esJefe && t.k !== 'compromiso') { const cm = matNotaBox(t.k, null, t.n); cm.classList.add('mat-coment'); sec.append(el('h4', 'mat-coment-t', '📝 Comentarios de este apartado'), cm); }
     sec.hidden = true; caja.append(sec);
-    const b = el('button', null, (t.ico ? t.ico + ' ' : '') + t.n.replace(/ del día anterior| del día/, '')); b.type = 'button';
+    const b = el('button', null, (t.ico ? t.ico + ' ' : '') + matNombreTema(t, m)); b.type = 'button';
     if (esJefe && todosT.indexOf(t) + 1 === lib && m.estado === 'activa') b.classList.add('lib');
     b.addEventListener('click', () => mostrar(i)); nav.append(b); paginas.push({ t, sec, btn: b });
   });
@@ -545,7 +551,7 @@ async function matReunion() {
       const vis = todosT[(Number(m.pagina_liberada) || 1) - 1];
       barra.replaceChildren(el('small', null, `Los vendedores están viendo: ${vis && !['avance', 'reconocimientos'].includes(vis.k) ? vis.n : 'ningún panel todavía'}. Cuando cambies de pestaña, ellos cambian con vos.`));
       if (sigT) {
-        const bn = el('button', 'btn', `Siguiente: ${sigT.n} ▸`); bn.type = 'button';
+        const bn = el('button', 'btn', `Siguiente: ${matNombreTema(sigT, m)} ▸`); bn.type = 'button';
         bn.onclick = () => {
           mostrar(cur + 1);
           const aviso = AVISOS[sigT.k]; if (aviso) { const av2 = el('div', 'mat-aviso', '📣 ' + aviso); caja.insertBefore(av2, caja.querySelector('.mat-slide:not([hidden])')); setTimeout(() => av2.remove(), 15000); }
@@ -990,9 +996,11 @@ async function matCategoriasVendedor(caja, info, vend, hasta) {
       const v = (a - p) / p * 100;
       return { t: `${txt} ${v >= 0 ? '▲' : '▼'} ${nf0.format(Math.abs(v))}%`, c: 'mat-est2 ' + (v >= 0 ? 'est-ok' : 'est-mal') };
     };
+    const fuera = filas.filter(f => !vend.some(v => v.id === f.id_vendedor)), fA = fuera.reduce((a, f) => a + n(f.kg_acum), 0), fP = fuera.reduce((a, f) => a + n(f.kg_mes_ant), 0);
     const lineas = vend.map(v => [v.nombre, ...cats.map(c => { const f = por.get(v.id + '|' + c); return celda(f ? n(f.kg_acum) : 0, f ? n(f.kg_mes_ant) : 0); })]);
-    const tot = ['Total', ...cats.map(c => { const fs = filas.filter(f => f.categoria === c && vend.some(v => v.id === f.id_vendedor)); return celda(fs.reduce((a, f) => a + n(f.kg_acum), 0), fs.reduce((a, f) => a + n(f.kg_mes_ant), 0)); })];
+    const tot = ['Total vendedores', ...cats.map(c => { const fs = filas.filter(f => f.categoria === c && vend.some(v => v.id === f.id_vendedor)); return celda(fs.reduce((a, f) => a + n(f.kg_acum), 0), fs.reduce((a, f) => a + n(f.kg_mes_ant), 0)); })];
     caja.append(matTabla(['Vendedor', ...cats.map(c => catNom(c))], [...lineas, tot], true));
+    if (fA > 0 || fP > 0) caja.append(el('p', 'hint', `No incluye los clientes de la cuenta Supervisor: ${kgTxt(fA)} este mes contra ${kgTxt(fP)} el mes anterior a esta altura. En el total de arriba sí están.`));
   } catch (e) { caja.append(el('p', 'hint', 'No se pudo cargar el avance por categoría de cada vendedor.')); }
 }
 async function matAvanceCategorias(caja, info) {
@@ -1001,7 +1009,7 @@ async function matAvanceCategorias(caja, info) {
     if (error) { caja.append(el('p', 'hint', msgErr(error))); return; }
     const filas = (data || []).filter(c => c.categoria).map(c => catFila(c, info)).sort((a, b) => (a.pct ?? 999) - (b.pct ?? 999));
     if (!filas.length || filas.every(f => !f.acum)) { caja.append(el('p', 'hint', 'Todavía no hay ventas por categoría en este mes.')); return; }
-    const tot = catSuma(filas, 'Total', info), est = p => (p == null ? '—' : p >= 100 ? { t: 'En ritmo', c: 'mat-est2 est-ok' } : { t: 'Atrasado', c: 'mat-est2 est-mal' });
+    const tot = catSuma(filas, 'Total', info), est = p => (p == null ? '—' : p >= 100 ? { t: 'En ritmo', c: 'mat-est2 est-ok' } : p >= 85 ? { t: 'Cerca', c: 'mat-est2 est-cerca' } : { t: 'Atrasado', c: 'mat-est2 est-mal' });
     const f2 = f => [f.total ? f.cat : catNom(f.cat), kgTxt(f.acum), f.obj != null ? kgTxt(f.obj) : '—', f.pct == null ? '—' : nf0.format(f.pct) + '%', est(f.pct)];
     caja.append(matTabla(['Categoría', 'Kg acumulados', 'Objetivo', 'Proyección vs objetivo', 'Estado'], [...filas.map(f2), f2(tot)]));
   } catch (e) { caja.append(el('p', 'hint', 'No se pudo cargar el avance por categoría.')); }
@@ -1020,8 +1028,9 @@ function matNotaBox(tema, idVend, nombre, ph) {
     chips.append(el('small', 'mat-areas-t', '¿Con quién hay que hablarlo? Es obligatorio elegir al menos 1 (máximo 2).'));
     for (const a of MAT_AREAS) { const c = el('button', 'mat-area', `${a.n} (${a.p})`); c.type = 'button'; c.dataset.k = a.k; c.addEventListener('click', () => { if (sel.has(a.k)) sel.delete(a.k); else if (sel.size < 2) sel.add(a.k); pintar(); if (sel.size) chips.querySelector('.mat-areas-t').textContent = '¿Con quién hay que hablarlo? Es obligatorio elegir al menos 1 (máximo 2).'; }); chips.append(c); }
   }
+  if (reparte) { chips.hidden = true; t.addEventListener('focus', () => { chips.hidden = false; }); }
   b.addEventListener('click', async () => {
-    if (!t.value.trim()) return;
+    if (!t.value.trim()) { t.focus(); return; }
     if (reparte && !sel.size) { chips.classList.add('falta'); chips.querySelector('.mat-areas-t').textContent = '⚠️ Elegí al menos una persona o área para poder anotar el comentario (hasta 2).'; return; }
     b.disabled = true;
     const { data, error } = await sb.from('matinal_notas').insert({ matinal_id: mat.actual.id, id_vendedor: idVend, tema, texto: t.value.trim(), areas: reparte ? [...sel] : [] }).select().single();
@@ -1758,7 +1767,7 @@ function matAbm(body, a, p, pm, datos) {
   if (!filas.length) body.append(el('p', 'ped-ok', '✅ No hay clientes para recuperar.'));
   for (const o of filas) {
     const d = el('details', 'mat-vend'), sm = el('summary');
-    sm.append(el('b', null, o.v.nombre), el('span', null, `${o.b.length} para recuperar · ${o.s.length} altas sin comprar`));
+    sm.append(el('b', null, o.v.nombre), el('span', null, `${o.b.length} para recuperar · ${o.s.length} ${o.s.length === 1 ? 'alta' : 'altas'} sin comprar`));
     d.append(sm); const c = el('div', 'mat-vend-c');
     if (o.b.length) { c.append(el('h5', null, 'Dejaron de comprar')); c.append(matTabla(['Cliente', 'Sin comprar', 'Última compra', 'Bultos que compraba'], o.b.slice(0, 15).map(x => [clienteN(x.n, x.cliente), { t: nf0.format(x.dias) + ' días', c: 'mat-est2 ' + (x.dias > 120 ? 'est-mal' : 'est-pend') }, x.ult.split('-').reverse().join('/'), nf1.format(x.b180 || 0)]), 'cards')); if (o.b.length > 15) c.append(el('small', 'hint', `y ${o.b.length - 15} más de menor volumen`)); }
     if (o.s.length) { c.append(el('h5', null, 'Altas que todavía no compraron')); c.append(matTabla(['Cliente', 'Alta'], o.s.slice(0, 15).map(x => [clienteN(x.id_cliente ?? x.n, x.cliente), x.alta]), 'cards')); }
@@ -1809,7 +1818,7 @@ function matEntregasGraficos(body, todos) {
   g.append(matPanel('Estado de los pedidos', 'Porcentaje de cada estado sobre el total del período.', matBarras(E.filter(([k]) => mE.get(k)).map(([k, et, color]) => ({ et: et.replace('Entregado, cargado fuera de horario', 'Entregado fuera de horario'), v: mE.get(k), c: color, sub: nf0.format(mE.get(k) / n * 100) + '%' })))));
   const rech = (mE.get('rp') || 0) + (mE.get('rt') || 0), cerr = rech + (mE.get('ent') || 0) + (mE.get('ent_t') || 0);
   const pr = el('div'); pr.append(el('p', 'ped-pct' + (rech ? '' : ' ok'), cerr ? `${nf1.format(rech / cerr * 100)}% de rechazos` : 'Sin entregas cerradas'), el('small', 'hint', cerr ? `${rech} rechazados de ${cerr} entregas cerradas (parcial: ${mE.get('rp') || 0} · total: ${mE.get('rt') || 0}).` : ''));
-  const mot = new Map(); for (const x of todos) if (x.g === 'rp' || x.g === 'rt') { const k = x.mot || 'Sin motivo'; mot.set(k, (mot.get(k) || 0) + 1); }
+  const mot = new Map(); for (const x of todos) if (x.g === 'rp' || x.g === 'rt') { const mt = String(x.mot || 'Sin motivo').replace(/\s+/g, ' ').trim().toLowerCase(), k = mt.charAt(0).toUpperCase() + mt.slice(1); mot.set(k, (mot.get(k) || 0) + 1); }
   if (mot.size) pr.append(el('h5', null, 'Motivos de rechazo'), matBarras([...mot].sort((a, b) => b[1] - a[1]).map(([et, v]) => ({ et, v, c: '#dc2626' }))));
   else if (cerr) pr.append(el('p', 'ped-ok', '✅ Ningún pedido rechazado en el período'));
   g.append(matPanel('Rechazos', null, pr));
@@ -1875,7 +1884,7 @@ function matMapaRutas(body, rutas, miId) {
       b.onclick = () => { const on = b.classList.toggle('on'); on ? grupo.addTo(map) : map.removeLayer(grupo); };
       leyenda.append(b);
     });
-    est.textContent = sinGeo ? `${sinGeo} clientes sin ubicación cargada no se muestran en el mapa.` : 'Tocá un nombre para mostrar u ocultar la ruta de ese vendedor.';
+    est.textContent = sinGeo ? `${sinGeo === 1 ? '1 cliente sin ubicación cargada no se muestra' : sinGeo + ' clientes sin ubicación cargada no se muestran'} en el mapa.` : 'Tocá un nombre para mostrar u ocultar la ruta de ese vendedor.';
     // el mapa vive en un panel oculto: se ajusta cuando aparece
     let ajustado = false;
     new ResizeObserver(() => { if (mapa.clientWidth > 0) { map.invalidateSize(); if (!ajustado && todos.length) { map.fitBounds(todos, { padding: [20, 20] }); ajustado = true; } } }).observe(mapa);

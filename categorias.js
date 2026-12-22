@@ -86,7 +86,7 @@ async function cargarCategorias() {
     if (!f.total && !f.cat.startsWith('Nestlé') && esJefe) { r.classList.add('clic'); r.tabIndex = 0; r.setAttribute('role', 'button'); r.setAttribute('aria-expanded', 'false'); r.title = 'Tocá para ver el desglose'; const ab = () => catDesglose(r, f, info, corte); r.addEventListener('click', ab); r.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ab(); } }); }
     r.append(el('span', 'nom', f.total ? f.cat : catNom(f.cat)), el('span', 'num', nf1.format(f.acum)), el('span', 'num', nf1.format(f.proy)),
       el('span', 'num', f.obj != null ? nf1.format(f.obj) : '—'), el('b', 'num ' + e, f.pct == null ? '—' : nf1.format(f.pct) + '%'), barra, col(f.vsAnio), col(f.vsMes),
-      el('span', 'num', f.kgDia == null ? '—' : nf1.format(f.kgDia)), el('span', 'cat-est ' + e, e === 'ok' ? 'En ritmo' : e === 'bajo' ? 'Atrasado' : '—'));
+      el('span', 'num', f.kgDia == null ? '—' : nf1.format(f.kgDia)), el('span', 'cat-est ' + (e === 'bajo' && f.pct >= 85 ? 'med' : e), e === 'ok' ? 'En ritmo' : e === 'bajo' ? (f.pct >= 85 ? 'Cerca' : 'Atrasado') : '—'));
     return r;
   };
   for (const f of filas) tabla.append(fila(f));
@@ -149,7 +149,7 @@ async function cargarCCC() {
     r.append(el('span', 'nom', nombre), el('span', 'num', nf0.format(f.acum)), el('span', 'num', nf0.format(f.proy)), el('span', 'num', f.obj != null ? nf0.format(f.obj) : '—'),
       el('b', 'num ' + e, f.pct == null ? '—' : nf1.format(f.pct) + '%'), barra,
       el('span', 'num ' + (f.vsAnio == null ? '' : f.vsAnio >= 0 ? 'sube' : 'baja'), catPctTxt(f.vsAnio)), el('span', 'num ' + (f.vsMes == null ? '' : f.vsMes >= 0 ? 'sube' : 'baja'), catPctTxt(f.vsMes)),
-      el('span', 'num', f.dia == null ? '—' : nf0.format(Math.ceil(f.dia))), el('span', 'cat-est ' + e, e === 'ok' ? 'En ritmo' : e === 'bajo' ? 'Atrasado' : '—'));
+      el('span', 'num', f.dia == null ? '—' : nf0.format(Math.ceil(f.dia))), el('span', 'cat-est ' + (e === 'bajo' && f.pct >= 85 ? 'med' : e), e === 'ok' ? 'En ritmo' : e === 'bajo' ? (f.pct >= 85 ? 'Cerca' : 'Atrasado') : '—'));
     return r;
   };
   const sec = t => el('div', 'cat-sec', t);

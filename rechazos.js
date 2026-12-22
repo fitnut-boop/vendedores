@@ -16,8 +16,8 @@ const rechNom = s => String(s || 'Sin vendedor').trim().toLowerCase().replace(/(
 
 function rechPintar(caja, d) {
   const propio = !esJefe;
-  const L = (d.detalle || []).map(x => { const c = rechClasif(x); return { ...x, motivo: c.t, g: c.g, vend: rechNom(x.vendedor) }; });
-  const ped = new Map((d.pedidos || []).map(x => [rechNom(x.vendedor), Number(x.n) || 0])), totPed = [...ped.values()].reduce((a, b) => a + b, 0);
+  const L = (d.detalle || []).filter(x => !/supervisor/i.test(x.vendedor || '')).map(x => { const c = rechClasif(x); return { ...x, motivo: c.t, g: c.g, vend: rechNom(x.vendedor) }; });
+  const ped = new Map((d.pedidos || []).filter(x => !/supervisor/i.test(x.vendedor || '')).map(x => [rechNom(x.vendedor), Number(x.n) || 0])), totPed = [...ped.values()].reduce((a, b) => a + b, 0);
   if (!totPed) { caja.append(el('p', 'hint', 'No hay pedidos de la app de logística en este período.')); return; }
   const cnt = g => L.filter(x => x.g === g).length;
   caja.append(matChips([['Pedidos del período', nf0.format(totPed)], ['Con rechazo o sin salir', nf0.format(L.length) + ' (' + nf1.format(L.length / totPed * 100) + '%)'],
@@ -64,9 +64,9 @@ function rechPintar(caja, d) {
   const motArr = [...mot].map(([k, n]) => { const [t, g] = k.split('|'); return { et: t, v: n, c: RECH_GRUPO[g][1], sub: nf0.format(n / L.length * 100) + '%' }; }).sort((a, b) => b.v - a.v).slice(0, 10);
   const pm = el('div'); pm.append(matBarras(motArr), matLeyenda(Object.values(RECH_GRUPO).map(([t, c]) => [c, t])));
   graf.append(matPanel('Principales motivos', 'Por qué se rechazaron los pedidos (todos los vendedores).', pm));
-  // Top 3 de vendedores con menos rechazos asociados al vendedor (sin contar al usuario Supervisor)
+  // Top 3 de vendedores con menos rechazos asociados al vendedor
   if (!propio) {
-    const cand = lista.filter(o => o.ped > 0 && !/supervisor/i.test(o.nom)).sort((a, b) => a.v - b.v || a.v / a.ped - b.v / b.ped).slice(0, 3);
+    const cand = lista.filter(o => o.ped > 0).sort((a, b) => a.v - b.v || a.v / a.ped - b.v / b.ped).slice(0, 3);
     if (cand.length) {
       const g3 = el('div', 'mat-podio');
       [[1, 'p2', '🥈'], [0, 'p1', '🥇'], [2, 'p3', '🥉']].forEach(([i, cls, medalla]) => {
@@ -115,7 +115,7 @@ async function rechClientes3m(body) {
     const h = new Date(), d = new Date(); d.setMonth(d.getMonth() - 3);
     const r = await sb.rpc('analisis_rechazos', { p_desde: iso(d), p_hasta: iso(h) });
     cont.replaceChildren(); if (r.error) { cont.append(el('p', 'hint', msgErr(r.error))); return; }
-    const L = (r.data.detalle || []).map(x => { const c = rechClasif(x); return { ...x, motivo: c.t, g: c.g, vend: rechNom(x.vendedor) }; });
+    const L = (r.data.detalle || []).filter(x => !/supervisor/i.test(x.vendedor || '')).map(x => { const c = rechClasif(x); return { ...x, motivo: c.t, g: c.g, vend: rechNom(x.vendedor) }; });
     const m = new Map(); for (const x of L) { const k = x.cod || x.cliente; if (!m.has(k)) m.set(k, { cod: x.cod, cliente: x.cliente, n: 0, imp: 0, mot: new Map(), vend: new Set(), ult: x.dia }); const c = m.get(k); c.n++; c.imp += Number(x.rechazado ?? x.importe) || 0; c.vend.add(x.vend); c.mot.set(x.motivo, (c.mot.get(x.motivo) || 0) + 1); if (x.dia > c.ult) c.ult = x.dia; }
     const top = [...m.values()].sort((a, b) => b.n - a.n || b.imp - a.imp).slice(0, 25);
     const primero = L.length ? L[L.length - 1].dia : null;

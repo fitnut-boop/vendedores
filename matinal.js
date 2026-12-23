@@ -941,14 +941,16 @@ function matAvanceCuerpo(body, av, pend) {
     for (const [v, t] of [[false, 'Facturado'], [true, '+ Pendiente de facturar']]) { const bt = el('button', get() === v ? 'on' : '', t); bt.type = 'button'; bt.addEventListener('click', () => { set(v); g.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === bt)); redibujar(); }); g.append(bt); }
     return g;
   };
-  let pk = false, pcc = false;
+  let pk = false, pcc = false, prov = 'total';
+  // Proveedor: total, Nestlé o Purina + Hileret (igual que en el Resumen)
+  const PROV = { total: ['Total', 'kg_total', 'obj_kg'], nestle: ['Nestlé', 'kg_nestle', 'obj_kg_nestle'], otros: ['Purina + Hileret', 'kg_otros', 'obj_kg_otros'] };
   const bk = el('div', 'tbarras'), bc = el('div', 'tbarras'), nk = el('small', 'hint'), nc = el('small', 'hint');
   const pintarKg = () => {
-    bk.replaceChildren();
-    const its = filas.filter(f => !esSupervisor(f)).map(f => { const q = pk && pend && pend.get(f.id_vendedor), a = f.kg_total + (q ? n(q.kg_total) : 0), o = n(f.obj_kg), p = proyectar(a, info); return { f, a, o, pct: o > 0 ? a / o * 100 : null, est: p != null && o > 0 ? estadoDe(p / o * 100) : null }; }).sort((x, y) => (y.pct ?? -1) - (x.pct ?? -1));
+    bk.replaceChildren(); const [, cK, cO] = PROV[prov];
+    const its = filas.filter(f => !esSupervisor(f)).map(f => { const q = pk && pend && pend.get(f.id_vendedor), a = f[cK] + (q ? n(q[cK]) : 0), o = n(f[cO]), p = proyectar(a, info); return { f, a, o, pct: o > 0 ? a / o * 100 : null, est: p != null && o > 0 ? estadoDe(p / o * 100) : null }; }).sort((x, y) => (y.pct ?? -1) - (x.pct ?? -1));
     const maxA = Math.max(1, ...its.map(i => i.a));
     for (const i of its) {
-      const pa = pm.get(i.f.id_vendedor) ? n(pm.get(i.f.id_vendedor).kg_total) : null;
+      const pa = pm.get(i.f.id_vendedor) ? n(pm.get(i.f.id_vendedor)[cK]) : null;
       const vs = pa != null ? ` · Mes anterior al día ${av.prev.dia}: ${kgTxt(pa)}${pa > 0 ? ` (${i.a >= pa ? '+' : ''}${nf0.format((i.a - pa) / pa * 100)}%)` : ''}` : '';
       bk.append(filaBarra(i.f.nombre, i.pct, valorFila(i.est, kgTxt(i.a)), `${pk ? 'Facturado + pendiente' : 'Real'} ${kgTxt(i.a)} · ${i.o > 0 ? `Objetivo ${kgTxt(i.o)} (${nf0.format(i.pct)}% logrado)` : 'sin objetivo cargado'}${vs}`, i.a / maxA * 100, i.est || undefined));
     }
@@ -961,7 +963,9 @@ function matAvanceCuerpo(body, av, pend) {
     nc.textContent = pcc ? 'Facturado + clientes con pedido pendiente de facturar (simulación; lo oficial es lo facturado).' : '';
   };
   const sk = selector(() => pk, v => { pk = v; }, pintarKg), sc = selector(() => pcc, v => { pcc = v; }, pintarCcc);
-  A.append(el('h4', null, 'Kilos por vendedor')); if (sk) A.append(sk); A.append(nk, bk);
+  const sp = el('div', 'seg'); sp.setAttribute('role', 'group'); sp.setAttribute('aria-label', 'Proveedor');
+  for (const k in PROV) { const bt = el('button', k === prov ? 'on' : '', PROV[k][0]); bt.type = 'button'; bt.setAttribute('aria-pressed', k === prov); bt.addEventListener('click', () => { prov = k; sp.querySelectorAll('button').forEach(x => { x.classList.toggle('on', x === bt); x.setAttribute('aria-pressed', x === bt); }); pintarKg(); }); sp.append(bt); }
+  A.append(el('h4', null, 'Kilos por vendedor'), sp); if (sk) A.append(sk); A.append(nk, bk);
   B.append(el('h4', null, 'Clientes con compra por vendedor')); if (sc) B.append(sc); B.append(nc, bc);
   pintarKg(); pintarCcc();
   dos.append(A, B); body.append(dos);

@@ -1925,17 +1925,26 @@ body.bloqueo #login{background:var(--bg)}
 @media(max-width:768px){.vend .v,.vend .v .acc{flex-wrap:wrap}.vend .v>div{min-width:0}.vend .v small{overflow-wrap:anywhere}}
 @media(max-width:768px){.vend .v .acc{flex:1 1 100%;min-width:0}.vend .v .acc>*{max-width:100%}}
 
-/* Temática del año (solo en el Resumen): dibujos de línea y una frase corta, sin tapar ni mover los datos */
-.tema-res{display:flex;align-items:center;justify-content:space-between;gap:12px;pointer-events:none;margin:0 0 2px}
+/* Temática del año (solo en el Resumen): dibujos de línea y una frase corta, sin tapar los datos */
+.tema-res{display:flex;align-items:center;justify-content:space-between;gap:12px;pointer-events:none;margin:0 0 8px;padding:6px 12px 6px 14px;border-radius:16px;background:linear-gradient(90deg,color-mix(in srgb,var(--tb,#fff) 11%,#fff),color-mix(in srgb,var(--ta,#fff) 17%,#fff))}
 .tema-res:empty{display:none}
-.tema-res span{font:italic 14px/1.3 Georgia,'Times New Roman',serif;color:var(--muted)}
-.tema-res svg{flex:none;width:150px;height:auto;opacity:.8}
-.tema-res svg *{stroke-width:1.2;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.tema-res span{font:italic 600 16px/1.25 Georgia,'Times New Roman',serif;color:color-mix(in srgb,var(--ta) 62%,var(--ink))}
+.tema-res svg{flex:none;width:205px;height:auto}
+.tema-res svg *{stroke-width:1.45;stroke-linecap:round;stroke-linejoin:round;fill:none}
 .tema-res .a{stroke:var(--ta)}.tema-res .b{stroke:var(--tb)}.tema-res .v{stroke:var(--tv)}
-.tema-res svg .fa,.tema-res svg .fa *{fill:color-mix(in srgb,var(--ta) 14%,transparent)}
-.tema-res svg .fb{fill:color-mix(in srgb,var(--tb) 14%,transparent)}
-.tema-res svg .fv{fill:color-mix(in srgb,var(--tv) 14%,transparent)}
-.tema-res svg .hilo{stroke:var(--tb);stroke-width:.8;opacity:.55}
-.tema-res svg .punto{fill:var(--tb);opacity:.45}
-@media(min-width:900px){.res-cab{position:relative}.tema-res{position:absolute;right:0;top:-4px;gap:16px;margin:0}.tema-res svg{width:220px}.tema-res span{font-size:15px}}
+.tema-res svg .fa,.tema-res svg .fa *{fill:color-mix(in srgb,var(--ta) 30%,transparent)}
+.tema-res svg .fb{fill:color-mix(in srgb,var(--tb) 30%,transparent)}
+.tema-res svg .fv{fill:color-mix(in srgb,var(--tv) 30%,transparent)}
+.tema-res svg .hilo{stroke:var(--tb);stroke-width:1;opacity:.7}
+.tema-res svg .punto{fill:var(--tb);opacity:.6}
+@media(min-width:900px){.res-cab{position:relative}.res-cab h2{min-height:68px;display:flex;align-items:center}.tema-res{position:absolute;right:0;top:-2px;gap:20px;margin:0;padding:5px 18px 5px 22px}.tema-res svg{width:275px}.tema-res span{font-size:19px}}
 @media print{.tema-res{display:none}}
+
+/* Contactos de la empresa (emergencias) */
+.emp-tit{margin:20px 0 8px;font:700 13px/1.2 inherit;font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.emp-lista{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:10px}
+.emp-it{display:grid;grid-template-columns:auto 1fr auto;gap:8px 12px;align-items:center;align-content:center;text-decoration:none;color:inherit;border:1.5px solid #c9d8f8;background:#eef3ff;border-radius:14px;padding:12px 14px;min-height:64px}
+.emp-ini{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:#dbe6ff;color:#1f4fc0;font-weight:800;font-size:15px}
+.emp-t b,.emp-t small{display:block}.emp-t b{font-size:15px}.emp-t small{color:#5b6477;font-size:13px}
+.emp-n{font-size:18px;font-weight:800;color:#1f4fc0;white-space:nowrap}
+.emp-nota{grid-column:1/-1;border-top:1px dashed #c9d8f8;padding-top:7px;color:#5b6477;font-size:13px}

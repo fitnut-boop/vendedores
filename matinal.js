@@ -727,7 +727,7 @@ function matSeguridad(body) {
   body.append(el('p', 'mat-lead', 'Teléfonos de emergencia: gratuitos y las 24 horas. Ante cualquier situación en la ruta, llamar y avisar después al supervisor.'));
   const g = el('div', 'mat-emerg');
   for (const [n, t, d] of MAT_EMERG) { const a = el('a', 'mat-emerg-it'); a.href = 'tel:' + n; a.append(el('span', 'mat-emerg-n', n), el('span', 'mat-emerg-t', ''), el('small', null, d)); a.querySelector('.mat-emerg-t').append(el('b', null, t)); g.append(a); }
-  body.append(g);
+  const emp = el('div'); body.append(g, emp); contactosEmpresa(emp);
 }
 function matCuerpo(body, t, e, datos, per, miId, av, extra) {
   if (t.k === 'ctasctes') { matCtasCtes(body, miId); if (e && e.txt) body.append(el('p', 'mat-txt', e.txt)); return; }

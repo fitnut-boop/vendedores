@@ -58,7 +58,7 @@ const TEMAS = {
   patria: { t: 'Mes de la Patria', a: '#5a9bc9', b: '#c99a2e', v: '#5a9bc9', d: ['cinta', 'escarapela', 'sol', 'escarapela', 'cinta'], hilo: 1 },
   invierno: { t: 'Llega el invierno', a: '#6c9bc4', b: '#85583c', v: '#6c9bc4', d: ['copo', 'taza', 'copo', 'choco', 'copo'] },
   cafe: { t: 'Tiempo de café y chocolate', a: '#b07a52', b: '#7a4f36', v: '#7a4f36', d: ['grano', 'taza', 'choco', 'taza', 'grano'] },
-  cafe2: { t: 'Un café, un chocolate y a vender', a: '#a8645c', b: '#7a4f36', v: '#7a4f36', d: ['choco', 'grano', 'taza', 'grano', 'choco'] },
+  cafe2: { t: 'Café, chocolate y a vender', a: '#a8645c', b: '#7a4f36', v: '#7a4f36', d: ['choco', 'grano', 'taza', 'grano', 'choco'] },
   primavera: { t: 'Llegó la primavera', a: '#c4678d', b: '#c79a35', v: '#5c9a68', d: ['brote', 'flor', 'mariposa', 'flor', 'tulipan'] },
   madre: { t: 'Mes de mamá', a: '#c06a86', b: '#c79a6a', v: '#5c9468', d: ['tulipan', 'corazon', 'flor', 'corazon', 'tulipan'] },
   halloween: { t: 'Dulce Halloween', a: '#c9762f', b: '#75609c', v: '#64804a', d: ['caramelo', 'zapallo', 'luna', 'zapallo', 'caramelo'] },

@@ -805,6 +805,24 @@ const verSub = id => {
   scrollTo(0, 0);
 };
 document.querySelectorAll('[data-sub]').forEach(b => b.addEventListener('click', () => verSub(b.dataset.sub)));
+
+/* ---------- Contactos de la empresa para emergencias (solo con usuario ingresado: los teléfonos están en la base) ---------- */
+async function contactosEmpresa(caja) {
+  if (!sb || !logueado) return;
+  const { data, error } = await sb.from('contactos_empresa').select('nombre,cargo,telefono,nota').order('orden');
+  if (error) { caja.replaceChildren(el('p', 'hint', 'No se pudieron cargar los contactos de la empresa.')); return; }
+  if (!data.length) { caja.replaceChildren(); return; }
+  const g = el('div', 'emp-lista');
+  for (const c of data) {
+    const a = el('a', 'emp-it'), t = el('span', 'emp-t'); a.href = 'tel:+549' + c.telefono;
+    t.append(el('b', null, c.nombre), el('small', null, c.cargo));
+    a.append(el('span', 'emp-ini', c.nombre.split(/\s+/).map(x => x[0]).slice(0, 2).join('')), t, el('span', 'emp-n', c.telefono.replace(/^(\d{3})(\d{3})(\d{4})$/, '$1 $2-$3')));
+    if (c.nota) a.append(el('small', 'emp-nota', c.nota));
+    g.append(a);
+  }
+  caja.replaceChildren(el('h3', 'emp-tit', 'Empresa'), g);
+}
+$('#menuEmerg').addEventListener('click', () => contactosEmpresa($('#emergEmpresa')));
 document.querySelectorAll('.sub .volver').forEach(b => b.addEventListener('click', () => verSub(b.dataset.back || null)));
 
 function renderStatus() {

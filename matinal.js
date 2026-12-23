@@ -120,8 +120,8 @@ async function matVirtual(m) {
   const caja = el('div', 'mat-reu mat-virtual'), miId = perfilActual.idVendedor, esMia = esJefe || (miId != null && (!m.participantes || m.participantes.includes(miId)));
   const port = el('section', 'mat-portada'), esHoy = m.fecha === iso(new Date()), deDia = esHoy ? 'de hoy' : 'de ese día';
   port.append(el('small', null, 'Matinal virtual'), el('h2', null, matFecha(m.fecha)), el('p', null, !esHoy ? 'Esta matinal ya pasó: queda para consultar.' : esJefe
-    ? 'De 7:30 a 9:00 los vendedores pasan por cada solapa y cargan su compromiso. Después pueden cargarlo igual, pero queda marcado como tarde.'
-    : 'Pasá por cada solapa y al final cargá tu compromiso. Tenés de 7:30 a 9:00.'));
+    ? 'De 7:30 a 9:00 los vendedores pasan por cada solapa y cargan su compromiso. Desde las 9:00 ya no pueden cargarlo ni cambiarlo: solo lo podés cargar vos.'
+    : 'Pasá por cada solapa y al final cargá tu compromiso. Tenés de 7:30 a 9:00: después se cierra.'));
   if (esJefe) { const eh = matBotonEliminar(true); if (eh) port.append(eh); }
   caja.append(port);
   if (!esMia) { caja.append(el('p', 'hint', 'Hoy no te toca la matinal virtual.')); return caja; }
@@ -1641,6 +1641,8 @@ function matCompromiso(body, fecha, idV, o) {
     if (previo != null) card.append(el('p', 'mat-comp-ok', `Te comprometiste a vender ${kgf(previo)} y a lograr ${previoC != null ? previoC + ' clientes con compra' : 'clientes con compra (falta cargarlos)'}${o.pasada ? '' : ' hoy'}.`));
     if (o.limite && previo != null && creado) card.append(el('p', matTarde(creado, fecha, o.limite) ? 'mat-comp-msg' : 'hint', matTarde(creado, fecha, o.limite) ? `Lo cargaste a las ${matHora(creado)}, pasadas las ${o.limite}: queda registrado como cargado tarde.` : `Lo cargaste a las ${matHora(creado)}: a tiempo.`));
     if (o.pasada) { if (previo == null) card.append(el('p', 'hint', 'Ese día no cargaste compromiso.')); return; }
+    // Desde la hora límite la base tampoco lo acepta
+    if (o.limite && fecha === iso(new Date()) && matHora(new Date()) >= o.limite) { card.append(el('p', 'mat-comp-msg', previo != null ? 'La matinal virtual cerró a las 9:00: el compromiso ya no se puede cambiar.' : 'La matinal virtual cerró a las 9:00 y no cargaste tu compromiso. Avisale a Mati.')); return; }
     card.append(el('p', 'hint', datos.obj > 0
       ? (datos.conPeso ? `Kilos: hoy te toca ${kgf(datos.requerido)} para ir al objetivo del mes. Mínimo: ${kgf(datos.minimo)}.` : `Kilos: para llegar al objetivo del mes hay que vender ${kgf(datos.requerido)} por día. Mínimo: ${kgf(datos.minimo)}.`)
       : 'No hay objetivo de kilos cargado para este mes: elegí cuántos te comprometés a vender hoy.'));

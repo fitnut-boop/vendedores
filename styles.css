@@ -1990,16 +1990,25 @@ body.tem #tab-res .bfina i{background:linear-gradient(90deg,var(--tr1),var(--tr2
 
 /* Pedidos cargados: kilos por vendedor y proveedor */
 .ped-kg{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:0 0 14px}
-.ped-kg h3{margin:0 0 8px;font-size:18px}
-.ped-kg table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
-.ped-kg th,.ped-kg td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:right;font-size:15px}
-.ped-kg td{white-space:nowrap}
-.ped-kg th:first-child{text-align:left}
-.ped-kg thead th{font-size:12.5px;color:var(--muted);vertical-align:bottom}
-.ped-kg td:last-child{font-weight:700}
-.ped-kg .tot th,.ped-kg .tot td{font-weight:700;border-bottom:0;background:var(--hl)}
-.ped-kg tbody tr:last-child>*{border-bottom:0}
-@media(max-width:520px){.ped-kg{padding:12px 10px}.ped-kg th,.ped-kg td{padding:8px 4px;font-size:13.5px}.ped-kg thead th{font-size:11.5px}}
+.ped-kg h3{margin:0 0 2px;font-size:18px}
+.ped-kg>table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;margin-top:8px}
+.ped-kg>table>*>tr>*{padding:10px 8px;border-bottom:1px solid var(--line);text-align:right;font-size:15px}
+.ped-kg>table>*>tr>td{white-space:nowrap}
+.ped-kg>table>*>tr>th:first-child{text-align:left}
+.ped-kg>table>thead>tr>th{font-size:12.5px;color:var(--muted);vertical-align:bottom}
+.ped-kg>table>*>tr>td:last-child{font-weight:700}
+.ped-kg>table>tbody>tr.tot>*{font-weight:700;background:var(--hl)}
+.ped-kg>table>tbody>tr:last-child>*{border-bottom:0}
+.ped-v{cursor:pointer}
+.ped-v:hover>*,.ped-v.abierta>*{background:var(--hl)}
+.ped-abrir{display:flex;align-items:center;gap:10px;background:none;border:0;padding:0;margin:0;min-height:0;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.ped-abrir i{font-style:normal;font-size:20px;line-height:1;color:var(--muted);transition:transform .15s}
+.ped-v.abierta .ped-abrir i{transform:rotate(90deg)}
+.ped-abrir b,.ped-abrir small{display:block}
+.ped-abrir small{font-weight:400;font-size:12.5px;color:var(--muted)}
+.ped-det[hidden]{display:none}
+.ped-kg>table>tbody>tr.ped-det>td{padding:10px 8px 16px;white-space:normal;text-align:left;font-weight:400}
+@media(max-width:520px){.ped-kg{padding:12px 10px}.ped-kg>table>*>tr>*{padding:9px 4px;font-size:13.5px}.ped-kg>table>thead>tr>th{font-size:11.5px}.ped-abrir{gap:6px}.ped-kg>table>tbody>tr.ped-det>td{padding:8px 0 14px}}
 /* Matinal virtual: solapas y cartel de confirmación */
 .mat-virt-nav button.on{background:#14306f;border-color:#14306f;color:#fff}
 .mat-virt-nav button.visto::before{content:"✓ ";color:#15803d}

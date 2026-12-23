@@ -11,17 +11,33 @@ function pedKg(l) {
   const tot = l.reduce((s, x) => s + (Number(x.kg) || 0), 0), nes = l.reduce((s, x) => s + (Number(x.kg_nestle) || 0), 0);
   return { tot, nes, otr: Math.max(0, tot - nes) };
 }
-const pedKgTxt = l => { const k = pedKg(l); return `${nf0.format(k.tot)} kg (Nestlé ${nf0.format(k.nes)} · Purina + Hileret ${nf0.format(k.otr)})`; };
+const pedCuantos = n => `${nf0.format(n)} pedido${n === 1 ? '' : 's'}`;
+// Los pedidos de un vendedor, con su total
+function pedDetalle(l) {
+  const filasT = l.map(x => [x.hora || '—', x.id_cliente, x.cliente || '', { t: /bees/i.test(x.origen || '') ? 'BEES' : 'Vendo', c: 'mat-est2 ' + (/bees/i.test(x.origen || '') ? 'est-pend' : 'est-ok') }, nf1.format(Number(x.kg) || 0), x.facturado ? { t: 'Facturado', c: 'mat-si' } : 'Sin facturar']);
+  const tot = t => ({ t, c: 'mat-tot' });
+  filasT.push([tot('TOTAL'), tot(''), tot(pedCuantos(l.length)), tot(''), tot(nf1.format(pedKg(l).tot)), tot('')]);
+  return matTabla(['Hora', 'N° cliente', 'Razón social', 'Origen', 'Kg', 'Estado'], filasT, 'cards');
+}
+// Una sola tabla: kilos de cada vendedor y, al tocar la fila, sus pedidos
 function pedTablaKg(filas) {
   const porV = new Map(); for (const x of filas) { if (!porV.has(x.id_vendedor)) porV.set(x.id_vendedor, { n: x.vendedor, f: [] }); porV.get(x.id_vendedor).f.push(x); }
   const caja = el('section', 'ped-kg'), t = el('table'), cab = el('tr');
   for (const h of ['Vendedor', 'Nestlé', 'Purina + Hileret', 'Total']) cab.append(el('th', null, h));
   const th = el('thead'), tb = el('tbody'); th.append(cab); t.append(th, tb);
-  const fila = (nom, l, cls) => { const k = pedKg(l), r = el('tr', cls || null); r.append(el('th', null, nom), ...[k.nes, k.otr, k.tot].map(v => el('td', null, nf0.format(v) + ' kg'))); tb.append(r); };
+  const celdas = l => { const k = pedKg(l); return [k.nes, k.otr, k.tot].map(v => el('td', null, nf0.format(v) + ' kg')); };
   const orden = [...porV.values()].sort((a, b) => pedKg(b.f).tot - pedKg(a.f).tot);
-  for (const g of orden) fila(!esJefe ? 'Mis pedidos' : g.n, g.f);
-  if (orden.length > 1) fila('Total', filas, 'tot');
-  caja.append(el('h3', null, esJefe ? 'Kilos vendidos por vendedor' : 'Mis kilos vendidos'), t);
+  for (const g of orden) {
+    const r = el('tr', 'ped-v'), c = el('th'), b = el('button', 'ped-abrir'), tx = el('span'); b.type = 'button'; b.setAttribute('aria-expanded', 'false');
+    tx.append(el('b', null, esJefe ? g.n : 'Mis pedidos'), el('small', null, pedCuantos(g.f.length))); b.append(el('i', null, '›'), tx); c.append(b); r.append(c, ...celdas(g.f)); tb.append(r);
+    let det = null;
+    r.addEventListener('click', () => {
+      if (!det) { det = el('tr', 'ped-det'); const d = el('td'); d.colSpan = 4; d.append(pedDetalle(g.f)); det.append(d); det.hidden = true; r.after(det); }
+      det.hidden = !det.hidden; r.classList.toggle('abierta', !det.hidden); b.setAttribute('aria-expanded', String(!det.hidden));
+    });
+  }
+  if (orden.length > 1) { const r = el('tr', 'tot'); r.append(el('th', null, 'Total'), ...celdas(filas)); tb.append(r); }
+  caja.append(el('h3', null, esJefe ? 'Kilos vendidos por vendedor' : 'Mis kilos vendidos'), el('small', 'hint', esJefe ? 'Tocá un vendedor para ver sus pedidos.' : 'Tocá la fila para ver tus pedidos.'), t);
   return caja;
 }
 async function pedCargar() {
@@ -82,18 +98,6 @@ async function pedCargar() {
     lista.append(al);
   }
   tablaKg.after(pedGraficos(filas));
-  const porV = new Map();
-  filas.forEach(x => { if (!porV.has(x.id_vendedor)) porV.set(x.id_vendedor, { nombre: x.vendedor, f: [] }); porV.get(x.id_vendedor).f.push(x); });
-  const una = porV.size === 1 && !esJefe;
-  for (const g of porV.values()) {
-    const box = el('details', 'mat-vend');   // todo cerrado: se abre el que se quiere consultar
-    box.append(el('summary', null, `${una ? 'Mis pedidos' : g.nombre} · ${g.f.length} pedidos · ${pedKgTxt(g.f)}`));
-    const filasT = g.f.map(x => [x.hora || '—', x.id_cliente, x.cliente || '', { t: /bees/i.test(x.origen || '') ? 'BEES' : 'Vendo', c: 'mat-est2 ' + (/bees/i.test(x.origen || '') ? 'est-pend' : 'est-ok') }, nf1.format(Number(x.kg) || 0), x.facturado ? { t: 'Facturado', c: 'mat-si' } : 'Sin facturar']);
-    const tot = t => ({ t, c: 'mat-tot' });
-    filasT.push([tot('TOTAL'), tot(''), tot(`${g.f.length} pedidos`), tot(''), tot(nf1.format(g.f.reduce((s, x) => s + (Number(x.kg) || 0), 0))), tot('')]);
-    box.append(matTabla(['Hora', 'N° cliente', 'Razón social', 'Origen', 'Kg', 'Estado'], filasT, 'cards'));
-    lista.append(box);
-  }
 }
 function pedIr(f) { ped.fecha = f; pedCargar(); }
 document.querySelectorAll('[data-sub="ped"]').forEach(b => b.addEventListener('click', () => { ped.fecha = pedHoyIso(); ped.vend = ''; const s = $('#pedVend'); if (s) s.value = ''; pedCargar(); }));

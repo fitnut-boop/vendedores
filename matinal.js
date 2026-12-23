@@ -125,7 +125,7 @@ async function matVirtual(m) {
   if (!esMia) { caja.append(el('p', 'hint', 'Hoy no te toca la matinal virtual.')); return caja; }
   const banner = (n, t, sub) => { const b = el('div', 'mat-sec-t'); const d = el('div'); d.append(el('b', null, t), el('small', null, sub)); b.append(el('span', 'mat-sec-n', n), d); return b; };
   const soloYo = esJefe ? null : miId, ids = m.participantes || null, sec = () => { const x = el('section', 'mat-virt-sec'); caja.append(x); return x; };
-  let s = sec(); s.append(banner('1', esJefe ? '¿Cumplieron lo del día anterior?' : '¿Cumpliste lo del día anterior?', esJefe ? 'Lo vendido contra lo que se habían comprometido.' : 'Lo que vendiste contra lo que te habías comprometido.'));
+  let s = sec(); s.append(banner('1', esJefe ? '¿Cumplieron lo del día anterior?' : '¿Cumpliste lo del día anterior?', esJefe ? 'Los pedidos que cargaron ese día contra lo que se habían comprometido.' : 'Los pedidos que cargaste ese día contra lo que te habías comprometido.'));
   await matCumplimiento(s, m.fecha, { soloId: soloYo, ids });
   s = sec(); s.append(banner('2', (esJefe ? 'La ruta ' : 'Tu ruta ') + deDia, 'Los clientes del día: quiénes hace mucho que no compran, los grandes que faltan y las cuentas con deuda.'));
   const per = matPeriodo(m.fecha, m);
@@ -737,8 +737,8 @@ function matCuerpo(body, t, e, datos, per, miId, av, extra) {
   if (t.k === 'segmentos') { matSegmentos(body, mat.actual.fecha, miId); return; }
   if (t.k === 'compromiso') {
     const soloYo = esJefe ? null : miId;
-    matCumplimiento(body, mat.actual.fecha, { paso: '1', titulo: '¿Cumpliste lo de ayer?', tituloJefe: '¿Cumplieron lo de ayer?', ayuda: 'Compara lo que vendieron con lo que se habían comprometido. Verde: llegó. Rojo: no llegó.', soloId: soloYo });
-    matCumplimiento(body, mat.actual.fecha, { paso: '2', hace: 14, titulo: 'La última vez que hiciste esta ruta', tituloJefe: 'La última vez que hicieron esta ruta', ayuda: 'Es el mismo día de la semana, hace dos semanas: cuánto se habían comprometido y cuánto vendieron en realidad.', soloId: soloYo });
+    matCumplimiento(body, mat.actual.fecha, { paso: '1', titulo: '¿Cumpliste lo de ayer?', tituloJefe: '¿Cumplieron lo de ayer?', ayuda: 'Compara el compromiso con los pedidos cargados ese mismo día, estén facturados o no. Verde: llegó. Rojo: no llegó.', soloId: soloYo });
+    matCumplimiento(body, mat.actual.fecha, { paso: '2', hace: 14, titulo: 'La última vez que hiciste esta ruta', tituloJefe: 'La última vez que hicieron esta ruta', ayuda: 'Es el mismo día de la semana, hace dos semanas: cuánto se habían comprometido y cuánto cargaron en pedidos ese día.', soloId: soloYo });
     if (esJefe) matCompromisosJefe(body, mat.actual.fecha); else if (miId != null) { body.append(el('p', 'hint', 'Con lo que viste en los dos pasos anteriores y en el análisis de tu ruta, cargá tu compromiso de hoy. Podés completarlo hasta que cierre la matinal; después podés subirlo, pero no bajarlo. Así queda registrada tu asistencia.')); matCompromiso(body, mat.actual.fecha, miId, { pasada: mat.actual.fecha < iso(new Date()) }); }
     return;
   }
@@ -1433,7 +1433,7 @@ async function matRecCompromiso(body) {
   const L = (q.data.filas || []).map(f => { const ek = err(f.kg_vendido, f.kg_compromiso), ec = err(f.clientes_logrados, f.clientes_compromiso), es = [ek, ec].filter(x => x != null); return { f, ek, ec, e: es.length ? es.reduce((a, b) => a + b, 0) / es.length : null }; }).filter(x => x.e != null).sort((a, b) => a.e - b.e);
   if (!L.length) return;
   caja.append(el('h4', null, `🎯 Más cerca de su compromiso · ${matFecha(q.data.fecha)}`));
-  caja.append(el('small', 'hint', 'Quién vendió más parecido a lo que se comprometió, en kilos y en clientes con compra. Pasarse o quedarse corto cuenta igual: se premia cumplir la palabra.'));
+  caja.append(el('small', 'hint', 'Quién cargó pedidos más parecidos a lo que se comprometió ese día, en kilos y en clientes. Pasarse o quedarse corto cuenta igual: se premia cumplir la palabra.'));
   const g = el('div', 'mat-premios'), kgf = v => nf0.format(v) + ' kg';
   L.slice(0, 3).forEach((x, i) => {
     const c = el('div', 'mat-premio'), f = x.f;
@@ -1654,7 +1654,7 @@ async function matCumplimiento(body, fecha, o) {
     const ok = Number(logrado) >= Number(comp);
     return { t: `${ok ? '✓' : '✗'} Logró ${nf0.format(logrado)} de ${nf0.format(comp)}`, c: 'mat-est2 ' + (ok ? 'est-ok' : 'est-mal') };
   };
-  caja.append(matTabla(['Vendedor', 'Kilos (vendido de lo comprometido)', 'Clientes con compra (logrados de los comprometidos)'],
+  caja.append(matTabla(['Vendedor', 'Kilos (pedidos de lo comprometido)', 'Clientes con pedido (logrados de los comprometidos)'],
     filas.map(f => [f.nombre, cel(f.kg_vendido, f.kg_compromiso, ' kg'), celC(f.clientes_logrados, f.clientes_compromiso)]), 'cards'));
 }
 

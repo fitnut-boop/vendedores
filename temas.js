@@ -1,5 +1,5 @@
 'use strict';
-/* Temática del año: solo en el Resumen, un detalle chico al lado del título (dibujos de línea + una frase corta).
+/* Temática del año: solo en el Resumen. Cambia encabezado, fondo, recuadros, botones y barras, y suma dibujos y una frase.
    Depende de la fecha de hoy, no del mes elegido. Para ver una en particular: agregar ?tema=carnaval a la dirección. */
 
 // Dibujos de 24×24. A y B son los dos colores de la temática (trazo a / b, relleno suave fa / fb)
@@ -45,24 +45,24 @@ const TEMA_DIB = {
   helada: '<path class="a fa" d="M6.5 8h11l-1.3 12.5H7.8z"/><path class="a" d="M7 12c2 1.2 3.4-.8 5 0s3 .8 4.9 0"/><path class="b" d="M12.5 8l1.7-5h2.8"/>',
   palito: '<path class="a fa" d="M8 16V8a4 4 0 0 1 8 0v8z"/><path class="a" d="M10.8 8.5V13M13.2 8.5V13"/><path class="b" d="M12 16v5"/>'
 };
-// a, b y v son los colores; hilo = los dibujos cuelgan de un hilo, como una guirnalda
+// a, b y v son los colores de los dibujos; d1, d2 y d3 los fondos oscuros (con letra blanca, contraste 4.5 o más); f el fondo de la página; verde = barras en verde (en rojo parecerían atrasadas); hilo = los dibujos cuelgan de un hilo, como una guirnalda
 const TEMAS = {
-  navidad: { t: 'Felices fiestas', a: '#b4433f', b: '#b8892b', v: '#3f7d58', d: ['bola', 'estrella', 'pino', 'campana', 'bola'], hilo: 1 },
-  anionuevo: { t: 'Feliz año nuevo', a: '#5b78b5', b: '#b8892b', v: '#5b78b5', d: ['chispa', 'estrella', 'copas', 'reloj', 'chispa'] },
-  reyes: { t: 'Llegan los Reyes', a: '#7d62a8', b: '#b8892b', v: '#3f7d58', d: ['fugaz', 'corona2', 'corona', 'corona2', 'estrella'] },
-  carnaval: { t: 'Tiempo de carnaval', a: '#a3569a', b: '#d08a2e', v: '#2f8f8a', d: ['papelitos', 'serpentina', 'antifaz', 'serpentina', 'papelitos'] },
-  enamorados: { t: 'Día de los enamorados', a: '#c0506a', b: '#cf8e9c', v: '#3f7d58', d: ['corazonB', 'corazon', 'carta', 'corazon', 'corazonB'], hilo: 1 },
-  clases: { t: 'Vuelta a clases', a: '#4a76b8', b: '#c48a2c', v: '#b4504a', d: ['lapiz', 'cuaderno', 'manzana', 'lapiz', 'cuaderno'] },
-  pascua: { t: 'Felices Pascuas', a: '#a56a9b', b: '#c99a3d', v: '#5c9468', d: ['tulipan', 'huevo', 'huevoB', 'huevo', 'tulipan'] },
-  otonio: { t: 'Colores de otoño', a: '#b8653a', b: '#c0902f', v: '#7c8a45', d: ['hojaB', 'hoja', 'bellota', 'hoja', 'hojaB'] },
-  patria: { t: 'Mes de la Patria', a: '#5a9bc9', b: '#c99a2e', v: '#5a9bc9', d: ['cinta', 'escarapela', 'sol', 'escarapela', 'cinta'], hilo: 1 },
-  invierno: { t: 'Llega el invierno', a: '#6c9bc4', b: '#85583c', v: '#6c9bc4', d: ['copo', 'taza', 'copo', 'choco', 'copo'] },
-  cafe: { t: 'Tiempo de café y chocolate', a: '#b07a52', b: '#7a4f36', v: '#7a4f36', d: ['grano', 'taza', 'choco', 'taza', 'grano'] },
-  cafe2: { t: 'Café, chocolate y a vender', a: '#a8645c', b: '#7a4f36', v: '#7a4f36', d: ['choco', 'grano', 'taza', 'grano', 'choco'] },
-  primavera: { t: 'Llegó la primavera', a: '#c4678d', b: '#c79a35', v: '#5c9a68', d: ['brote', 'flor', 'mariposa', 'flor', 'tulipan'] },
-  madre: { t: 'Mes de mamá', a: '#c06a86', b: '#c79a6a', v: '#5c9468', d: ['tulipan', 'corazon', 'flor', 'corazon', 'tulipan'] },
-  halloween: { t: 'Dulce Halloween', a: '#c9762f', b: '#75609c', v: '#64804a', d: ['caramelo', 'zapallo', 'luna', 'zapallo', 'caramelo'] },
-  verano: { t: 'Se viene el verano', a: '#3f94ab', b: '#d0972f', v: '#3f94ab', d: ['palito', 'sol', 'helada', 'sol', 'palito'] }
+  navidad: { verde: 1, t: 'Felices fiestas', d1: '#8f1d22', d2: '#c23a35', d3: '#1f6b45', f: '#fdf1ec', a: '#b4433f', b: '#b8892b', v: '#3f7d58', d: ['bola', 'estrella', 'pino', 'campana', 'bola'], hilo: 1 },
+  anionuevo: { t: 'Feliz año nuevo', d1: '#1b2350', d2: '#3f4fa0', d3: '#8a6414', f: '#f2f2fd', a: '#5b78b5', b: '#b8892b', v: '#5b78b5', d: ['chispa', 'estrella', 'copas', 'reloj', 'chispa'] },
+  reyes: { t: 'Llegan los Reyes', d1: '#46277a', d2: '#7a4fb8', d3: '#8a6210', f: '#f7f1fd', a: '#7d62a8', b: '#b8892b', v: '#3f7d58', d: ['fugaz', 'corona2', 'corona', 'corona2', 'estrella'] },
+  carnaval: { t: 'Tiempo de carnaval', d1: '#7d1f7a', d2: '#bc3d97', d3: '#0f7a78', f: '#fdf0fa', a: '#a3569a', b: '#d08a2e', v: '#2f8f8a', d: ['papelitos', 'serpentina', 'antifaz', 'serpentina', 'papelitos'] },
+  enamorados: { t: 'Día de los enamorados', d1: '#9c1f47', d2: '#c0496e', d3: '#a83a62', f: '#ffeff4', a: '#c0506a', b: '#cf8e9c', v: '#3f7d58', d: ['corazonB', 'corazon', 'carta', 'corazon', 'corazonB'], hilo: 1 },
+  clases: { t: 'Vuelta a clases', d1: '#1d4480', d2: '#3970be', d3: '#a8571a', f: '#f0f6fe', a: '#4a76b8', b: '#c48a2c', v: '#b4504a', d: ['lapiz', 'cuaderno', 'manzana', 'lapiz', 'cuaderno'] },
+  pascua: { t: 'Felices Pascuas', d1: '#6d3f86', d2: '#975ba2', d3: '#3d7a55', f: '#fbf3fc', a: '#a56a9b', b: '#c99a3d', v: '#5c9468', d: ['tulipan', 'huevo', 'huevoB', 'huevo', 'tulipan'] },
+  otonio: { t: 'Colores de otoño', d1: '#7f3413', d2: '#b05724', d3: '#7a5a12', f: '#fdf4e7', a: '#b8653a', b: '#c0902f', v: '#7c8a45', d: ['hojaB', 'hoja', 'bellota', 'hoja', 'hojaB'] },
+  patria: { t: 'Mes de la Patria', d1: '#1f5f93', d2: '#3776a4', d3: '#93690f', f: '#ecf6fd', a: '#5a9bc9', b: '#c99a2e', v: '#5a9bc9', d: ['cinta', 'escarapela', 'sol', 'escarapela', 'cinta'], hilo: 1 },
+  invierno: { t: 'Llega el invierno', d1: '#1d4a73', d2: '#3f75a1', d3: '#6b4028', f: '#ecf4fb', a: '#6c9bc4', b: '#85583c', v: '#6c9bc4', d: ['copo', 'taza', 'copo', 'choco', 'copo'] },
+  cafe: { t: 'Tiempo de café y chocolate', d1: '#4a2a18', d2: '#8a5634', d3: '#a3552a', f: '#faf2e9', a: '#b07a52', b: '#7a4f36', v: '#7a4f36', d: ['grano', 'taza', 'choco', 'taza', 'grano'] },
+  cafe2: { t: 'Café, chocolate y a vender', d1: '#5a2320', d2: '#a4524a', d3: '#4f3120', f: '#fbf0ec', a: '#a8645c', b: '#7a4f36', v: '#7a4f36', d: ['choco', 'grano', 'taza', 'grano', 'choco'] },
+  primavera: { t: 'Llegó la primavera', d1: '#a3326a', d2: '#b1527d', d3: '#35784a', f: '#fdf1f6', a: '#c4678d', b: '#c79a35', v: '#5c9a68', d: ['brote', 'flor', 'mariposa', 'flor', 'tulipan'] },
+  madre: { t: 'Mes de mamá', d1: '#93345a', d2: '#aa5878', d3: '#a0603a', f: '#fdf1f4', a: '#c06a86', b: '#c79a6a', v: '#5c9468', d: ['tulipan', 'corazon', 'flor', 'corazon', 'tulipan'] },
+  halloween: { t: 'Dulce Halloween', d1: '#3d2564', d2: '#6f4a9c', d3: '#b4530f', f: '#fbf2e6', a: '#c9762f', b: '#75609c', v: '#64804a', d: ['caramelo', 'zapallo', 'luna', 'zapallo', 'caramelo'] },
+  verano: { t: 'Se viene el verano', d1: '#0d6178', d2: '#1a7c92', d3: '#a95f08', f: '#ebf9fb', a: '#3f94ab', b: '#d0972f', v: '#3f94ab', d: ['palito', 'sol', 'helada', 'sol', 'palito'] }
 };
 // Domingo de Pascua (cambia todos los años)
 function temaPascua(y) {
@@ -80,17 +80,38 @@ function temaDe(f) {
   if (m === 10) { const dm = 15 + (7 - new Date(y, 9, 15).getDay()) % 7; return d <= dm ? 'madre' : 'halloween'; }   // Día de la Madre: tercer domingo
   return { 3: 'clases', 4: 'otonio', 5: 'patria', 6: 'invierno', 7: 'cafe', 8: 'cafe2', 9: 'primavera', 11: 'verano' }[m];
 }
+// Un dibujo de la temática como imagen de fondo. cols = [a, b, v]; piezas = [[nombre, x, y, escala, giro], …]
+function temaImg(piezas, w, h, cols, relleno, extra, op) {
+  const st = ['a', 'b', 'v'].map((c, i) => `.${c}{stroke:${cols[i]}}.f${c},.f${c} *{fill:${cols[i]};fill-opacity:${relleno}}`).join('');
+  const g = piezas.map(([n, x, y, e, r]) => `<g transform="translate(${x} ${y}) rotate(${r || 0}) scale(${e}) translate(-12 -12)">${TEMA_DIB[n].replace(/ style="[^"]*"/g, '')}</g>`).join('');
+  return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><style>*{fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}${st}</style>${extra || ''}<g opacity="${op || 1}">${g}</g></svg>`)}")`;
+}
 function temaPintar() {
   const caja = document.querySelector('#temaRes'); if (!caja) return;
   const q = new URLSearchParams(location.search).get('tema'), k = q && Object.hasOwn(TEMAS, q) ? q : temaDe(new Date()), T = TEMAS[k];
   if (caja.dataset.tema === k) return;
   caja.dataset.tema = k;
-  for (const c of ['a', 'b', 'v']) caja.style.setProperty('--t' + c, T[c]);
+  const R = document.documentElement.style, col = [T.a, T.b, T.v], [p, s, c] = T.d;
+  for (const [n, v] of [['a', T.a], ['b', T.b], ['v', T.v], ['1', T.d1], ['2', T.d2], ['3', T.d3], ['f', T.f], ['r1', T.verde ? T.d3 : T.d1], ['r2', T.verde ? '#3f9a68' : T.d2]]) R.setProperty('--t' + n, v);
+  // Fondo de la página, encabezado, guirnalda de arriba y un dibujo para cada recuadro
+  R.setProperty('--t-fondo', temaImg([[c, 50, 45, 2, -12], [s, 175, 105, 1.7, 14], [p, 70, 185, 1.7, 10], [c, 205, 225, 1.4, -8]], 250, 270, col, .22));
+  R.setProperty('--t-cab', temaImg([[s, 40, 28, 1.7, -14], [c, 125, 62, 2, 10], [p, 205, 26, 1.7, 14]], 240, 92, ['#fff', '#ffe2a0', '#fff'], .2, '', .17));
+  R.setProperty('--t-guia', temaImg([[p, 25, 25, 1.05], [s, 75, 29, 1.05], [c, 125, 30, 1.15], [s, 175, 29, 1.05], [p, 225, 25, 1.05]], 250, 46, col, .3, `<path d="M0 6Q125 24 250 6" stroke="${T.b}"/>`));
+  [p, s, c].forEach((n, i) => { R.setProperty('--t-sello' + i, temaImg([[n, 32, 32, 2.4, -10]], 64, 64, col, .3)); R.setProperty('--t-marca' + i, temaImg([[n, 32, 32, 2.4, -10]], 64, 64, ['#fff', '#fff', '#fff'], .25, '', .55)); });
   const xs = [20, 65, 110, 155, 200], ys = T.hilo ? [13, 19, 21, 19, 13] : [12, 12, 12, 12, 12];
   const hilo = T.hilo ? '<path class="hilo" d="M2 6Q110 32 218 6"/>' : [42.5, 87.5, 132.5, 177.5].map(x => `<circle class="punto" cx="${x}" cy="24" r="1.1"/>`).join('');
   // Los dibujos son fijos de este archivo: no entra nada escrito por usuarios
   caja.innerHTML = `<span></span><svg viewBox="0 0 220 48" aria-hidden="true" focusable="false">${hilo}${T.d.map((n, i) => `<g transform="translate(${xs[i] - 12} ${ys[i]})">${TEMA_DIB[n]}</g>`).join('')}</svg>`;
   caja.firstChild.textContent = T.t;
 }
-temaPintar();
+// La temática viste la pantalla solo mientras está abierto el Resumen
+function temaVestir() {
+  const res = document.querySelector('#tab-res'), on = !!res && !res.hidden && !document.body.classList.contains('bloqueo');
+  if (document.body.classList.contains('tem') !== on) document.body.classList.toggle('tem', on);
+}
+temaPintar(); temaVestir();
+{
+  const o = new MutationObserver(temaVestir), r = document.querySelector('#tab-res');
+  o.observe(document.body, { attributes: true, attributeFilter: ['class'] }); if (r) o.observe(r, { attributes: true, attributeFilter: ['hidden'] });
+}
 document.addEventListener('visibilitychange', () => { if (!document.hidden) temaPintar(); });

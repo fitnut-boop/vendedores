@@ -9,6 +9,7 @@ function enviarMailsMatinales() {
   const props = PropertiesService.getScriptProperties();
   const clave = props.getProperty('SUPABASE_ANON_KEY'), token = props.getProperty('TOKEN_OBJETIVOS');
   if (!clave || !token) throw new Error('Faltan las propiedades SUPABASE_ANON_KEY y TOKEN_OBJETIVOS.');
+  try { enviarMailVirtual(); } catch (e) { Logger.log('Compromisos de la virtual: ' + e); }   // a las 9:00, compromisos de la matinal virtual -> Mati (mismo disparador)
   try { enviarMailsSegmentos(); } catch (e) { Logger.log('Segmentos: ' + e); }   // revision de segmentos de clientes (mismo disparador)
   try { enviarMailsCtasCtes(); } catch (e) { Logger.log('Ctas ctes: ' + e); }   // cambios en la gestion de cuentas corrientes -> Administracion (mismo disparador)
   const llamar = (fn, cuerpo) => UrlFetchApp.fetch(SUPABASE_URL + '/rest/v1/rpc/' + fn, { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
@@ -144,4 +145,44 @@ function enviarMailsCtasCtes() {
   const k = llamar('cc_mail_marcar', { token: token, p_ids: cambios.map(c => c.id) });
   if (k.getResponseCode() >= 300) throw new Error('cc_mail_marcar: ' + k.getContentText());
   Logger.log('Mail de ctas ctes: ' + cambios.length + ' cambio(s)');
+}
+
+/**
+ * Al cerrar la matinal virtual (9:00), Mati recibe a que se comprometio cada vendedor y quien no cargo. La base decide si corresponde
+ * (solo ese dia, de 9:00 a 12:00 y una vez). Se llama desde enviarMailsMatinales.
+ */
+function enviarMailVirtual() {
+  const props = PropertiesService.getScriptProperties();
+  const clave = props.getProperty('SUPABASE_ANON_KEY'), token = props.getProperty('TOKEN_OBJETIVOS');
+  if (!clave || !token) return;
+  const llamar = (fn, cuerpo) => UrlFetchApp.fetch(SUPABASE_URL + '/rest/v1/rpc/' + fn, { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: { apikey: clave, Authorization: 'Bearer ' + clave }, payload: JSON.stringify(cuerpo) });
+  const r = llamar('virtual_mail_pendiente', { token: token });
+  if (r.getResponseCode() >= 300) throw new Error('virtual_mail_pendiente: ' + r.getContentText());
+  const d = JSON.parse(r.getContentText() || 'null');
+  if (!d || !d.email || !d.filas.length) { Logger.log('Compromisos de la virtual: nada para mandar'); return; }
+  const m = mailVirtual(d);
+  // Se marca antes de mandar: si algo falla despues, no se repite cada 10 minutos
+  const k = llamar('virtual_mail_marcar', { token: token, p_id: d.id });
+  if (k.getResponseCode() >= 300) throw new Error('virtual_mail_marcar: ' + k.getContentText());
+  MailApp.sendEmail({ to: d.email, subject: m.asunto, htmlBody: m.html });
+  Logger.log('Mail de compromisos de la virtual ' + d.fecha);
+}
+
+function mailVirtual(d) {
+  const esc = t => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const num = n => String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  const fecha = d.fecha.split('-').reverse().join('/');
+  const si = d.filas.filter(f => f.kg != null), no = d.filas.filter(f => f.kg == null);
+  const td = (t, der) => '<td style="padding:7px 12px;border-bottom:1px solid #e2e8f0' + (der ? ';text-align:right' : '') + '">' + t + '</td>';
+  const th = (t, der) => '<th style="padding:7px 12px;text-align:' + (der ? 'right' : 'left') + '">' + t + '</th>';
+  const suma = c => si.reduce((s, f) => s + (Number(f[c]) || 0), 0);
+  const tabla = !si.length ? '<p>Nadie cargó su compromiso.</p>'
+    : '<table style="border-collapse:collapse;font-size:14px"><tr style="background:#eef2fb">' + th('Vendedor') + th('Kilos', 1) + th('Clientes con compra', 1) + th('Kilos por día que pide el objetivo', 1) + th('Hora') + '</tr>'
+      + si.map(f => '<tr>' + td('<b>' + esc(f.nombre) + '</b>') + td(num(f.kg) + ' kg', 1) + td(f.clientes == null ? '—' : num(f.clientes), 1) + td(f.kg_requerido == null ? '—' : num(f.kg_requerido) + ' kg', 1) + td(esc(f.hora)) + '</tr>').join('')
+      + (si.length > 1 ? '<tr style="background:#eef2fb;font-weight:bold">' + td('Total') + td(num(suma('kg')) + ' kg', 1) + td(num(suma('clientes')), 1) + td('', 1) + td('') + '</tr>' : '') + '</table>';
+  const faltan = no.length ? '<h3 style="color:#b91c1c;margin-bottom:4px">Faltó cargar (' + no.length + ')</h3><ul>' + no.map(f => '<li>' + esc(f.nombre) + '</li>').join('') + '</ul>' : '<p style="color:#047857"><b>Cargaron todos.</b></p>';
+  return { asunto: 'Compromisos ' + fecha + ': cargaron ' + si.length + ' de ' + d.filas.length + (no.length ? ' · faltó ' + no.map(f => f.nombre).join(', ') : ''),
+    html: '<div style="font-family:Arial,sans-serif;color:#0f172a"><h2 style="color:#0b2a6b">Compromisos de la matinal virtual del ' + fecha + '</h2>' + faltan + '<h3 style="color:#0b2a6b;margin-bottom:6px">A qué se comprometió cada uno</h3>' + tabla
+      + '<p style="color:#64748b;font-size:12px">La carga cerró a las 9:00. Si hay que agregar o corregir un compromiso, podés hacerlo vos en la app: Matinal › la virtual de hoy › Compromiso › Editar compromisos.</p></div>' };
 }

@@ -1924,3 +1924,18 @@ body.bloqueo #login{background:var(--bg)}
 @media(max-width:768px){.top .chip-user small{letter-spacing:.06em}}
 @media(max-width:768px){.vend .v,.vend .v .acc{flex-wrap:wrap}.vend .v>div{min-width:0}.vend .v small{overflow-wrap:anywhere}}
 @media(max-width:768px){.vend .v .acc{flex:1 1 100%;min-width:0}.vend .v .acc>*{max-width:100%}}
+
+/* Temática del año (solo en el Resumen): dibujos de línea y una frase corta, sin tapar ni mover los datos */
+.tema-res{display:flex;align-items:center;justify-content:space-between;gap:12px;pointer-events:none;margin:0 0 2px}
+.tema-res:empty{display:none}
+.tema-res span{font:italic 14px/1.3 Georgia,'Times New Roman',serif;color:var(--muted)}
+.tema-res svg{flex:none;width:150px;height:auto;opacity:.8}
+.tema-res svg *{stroke-width:1.2;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.tema-res .a{stroke:var(--ta)}.tema-res .b{stroke:var(--tb)}.tema-res .v{stroke:var(--tv)}
+.tema-res svg .fa,.tema-res svg .fa *{fill:color-mix(in srgb,var(--ta) 14%,transparent)}
+.tema-res svg .fb{fill:color-mix(in srgb,var(--tb) 14%,transparent)}
+.tema-res svg .fv{fill:color-mix(in srgb,var(--tv) 14%,transparent)}
+.tema-res svg .hilo{stroke:var(--tb);stroke-width:.8;opacity:.55}
+.tema-res svg .punto{fill:var(--tb);opacity:.45}
+@media(min-width:900px){.res-cab{position:relative}.tema-res{position:absolute;right:0;top:-4px;gap:16px;margin:0}.tema-res svg{width:220px}.tema-res span{font-size:15px}}
+@media print{.tema-res{display:none}}

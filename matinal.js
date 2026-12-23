@@ -68,7 +68,7 @@ const matNombreVend = id => id == null ? 'General' : (mat.vendedores.find(v => v
 async function cargarMatinal() {
   const est = $('#matEstado'); est.textContent = '';
   if (!sb || !perfilActual) { est.textContent = 'Ingresá con tu usuario para ver la matinal.'; return; }
-  try { await sb.rpc('matinal_virtual_crear'); } catch (e) {}   // la matinal virtual se crea sola desde las 8:00; si todavía no se creó, la crea el primero que entra
+  try { await sb.rpc('matinal_virtual_crear'); } catch (e) {}   // la matinal virtual se crea sola desde las 7:30; si todavía no se creó, la crea el primero que entra
   const [m, v] = await Promise.all([
     sb.from('matinales').select('id,tipo,fecha,estado,temas,creada_por,creada_en,activada_en,snapshot_en,id_vendedor,pagina_liberada,participantes').order('fecha', { ascending: false }).order('creada_en', { ascending: false }).limit(80),
     sb.from('vendedores_config').select('id,nombre_mostrar').eq('en_tablero', true).order('orden')
@@ -114,39 +114,110 @@ async function matRender() {
   poner(await matReunion());
 }
 
-/* ---------- Matinal virtual: revisar la ruta del día y cargar el compromiso (hasta las 9:00) ---------- */
+/* ---------- Matinal virtual (7:30 a 9:00): solapas de avance, pedidos, entregas y ruta, y al final el compromiso ---------- */
 const MAT_VIRTUAL_LIMITE = '09:00';
 async function matVirtual(m) {
   const caja = el('div', 'mat-reu mat-virtual'), miId = perfilActual.idVendedor, esMia = esJefe || (miId != null && (!m.participantes || m.participantes.includes(miId)));
   const port = el('section', 'mat-portada'), esHoy = m.fecha === iso(new Date()), deDia = esHoy ? 'de hoy' : 'de ese día';
   port.append(el('small', null, 'Matinal virtual'), el('h2', null, matFecha(m.fecha)), el('p', null, !esHoy ? 'Esta matinal ya pasó: queda para consultar.' : esJefe
-    ? 'Los vendedores revisan su ruta y cargan su compromiso hasta las 9:00. Después pueden cargarlo igual, pero queda marcado como tarde.'
-    : 'Revisá cómo te fue ayer, mirá tu ruta de hoy y cargá tu compromiso. Tenés hasta las 9:00 (te lleva menos de 15 minutos).'));
+    ? 'De 7:30 a 9:00 los vendedores pasan por cada solapa y cargan su compromiso. Después pueden cargarlo igual, pero queda marcado como tarde.'
+    : 'Pasá por cada solapa y al final cargá tu compromiso. Tenés de 7:30 a 9:00.'));
   if (esJefe) { const eh = matBotonEliminar(true); if (eh) port.append(eh); }
   caja.append(port);
   if (!esMia) { caja.append(el('p', 'hint', 'Hoy no te toca la matinal virtual.')); return caja; }
-  const banner = (n, t, sub) => { const b = el('div', 'mat-sec-t'); const d = el('div'); d.append(el('b', null, t), el('small', null, sub)); b.append(el('span', 'mat-sec-n', n), d); return b; };
-  const soloYo = esJefe ? null : miId, ids = m.participantes || null, sec = () => { const x = el('section', 'mat-virt-sec'); caja.append(x); return x; };
-  let s = sec(); s.append(banner('1', esJefe ? '¿Cumplieron lo del día anterior?' : '¿Cumpliste lo del día anterior?', esJefe ? 'Los pedidos que cargaron ese día contra lo que se habían comprometido.' : 'Los pedidos que cargaste ese día contra lo que te habías comprometido.'));
-  await matCumplimiento(s, m.fecha, { soloId: soloYo, ids });
-  s = sec(); s.append(banner('2', (esJefe ? 'La ruta ' : 'Tu ruta ') + deDia, 'Los clientes del día: quiénes hace mucho que no compran, los grandes que faltan y las cuentas con deuda.'));
+  const soloYo = esJefe ? null : miId, ids = m.participantes || null;
+  const espera = el('p', 'hint', 'Cargando la matinal…'); caja.append(espera);
   const per = matPeriodo(m.fecha, m);
-  const r = await sb.rpc('matinal_general', { p_desde: per.desde, p_hasta: per.hasta, p_fecha: m.fecha, p_meses: 3 });
+  const [r, av] = await Promise.all([sb.rpc('matinal_general', { p_desde: per.desde, p_hasta: per.hasta, p_fecha: m.fecha, p_meses: 3 }), matAvanceDatos(m.fecha)]);
   let datos = r.error ? null : r.data;
-  if (!datos) s.append(el('p', 'hint', r.error ? msgErr(r.error) : 'Sin datos de la ruta.'));
-  else {
+  if (datos) {
     if (ids) datos = datos.filter(v => ids.includes(v.id));
     mat.rutasMapa = datos.map(v => ({ id: v.id, nombre: v.nombre, clientes: (v.ruta && !Array.isArray(v.ruta) && v.ruta.clientes) || [] }));
     if (!esJefe) datos = datos.filter(v => v.id === miId);
-    mat.snapOn = false;
-    matCuerpo(s, matTema('ruta'), {}, datos, per, miId, null, null);
   }
-  s = sec(); s.append(banner('3', esJefe ? 'La última vez que hicieron esta ruta' : 'La última vez que hiciste esta ruta', esJefe ? 'Mismo día de la semana, hace dos semanas: cuánto se habían comprometido y cuánto vendieron en realidad.' : 'Mismo día de la semana, hace dos semanas: cuánto te habías comprometido y cuánto vendiste en realidad.'));
-  await matCumplimiento(s, m.fecha, { hace: 14, soloId: soloYo, ids });
-  s = sec(); s.append(banner('4', (esJefe ? 'Compromiso ' : 'Tu compromiso ') + deDia, esJefe ? 'Quiénes ya cargaron sus kilos y clientes con compra, y a qué hora.' : 'Con lo que viste, cargá cuántos kilos y cuántos clientes con compra te comprometés a lograr hoy.'));
-  const o = { paso: '4', limite: MAT_VIRTUAL_LIMITE, ids };
-  if (esJefe) await matCompromisosJefe(s, m.fecha, o); else matCompromiso(s, m.fecha, miId, Object.assign(o, { pasada: !esHoy }));
+  mat.snapOn = false;
+  // Solapas para ir pasando; se anota cuáles abrió (en este dispositivo) para la confirmación del compromiso
+  const clave = 'matVisto_' + m.id + '_' + (miId ?? 'jefe'); let vistos = new Set();
+  try { vistos = new Set(JSON.parse(localStorage.getItem(clave) || '[]')); } catch (e) {}
+  const conDatos = k => (s, body) => { if (datos) matCuerpo(body, matTema(k), {}, datos, per, miId, null, null); else body.append(el('p', 'hint', r.error ? msgErr(r.error) : 'Sin datos.')); };
+  const pasos = [
+    { k: 'avance', ico: '📈', n: 'Avance', t: esJefe ? 'Avance del mes' : 'Tu avance del mes', d: (s, body) => { if (esJefe) matAvance(body, av); else matAvanceMio(body, av, miId); } },
+    { k: 'pedidos', ico: '🧾', n: 'Pedidos cargados', t: 'Pedidos cargados', d: conDatos('pedidos') },
+    { k: 'entregas', ico: '🚚', n: 'Entregados', t: 'Pedidos entregados y no entregados', d: conDatos('entregas') },
+    { k: 'ruta', ico: '🗺️', n: 'Ruta', t: (esJefe ? 'La ruta ' : 'Tu ruta ') + deDia, d: conDatos('ruta') },
+    { k: 'compromiso', ico: '🎯', n: 'Compromiso', t: (esJefe ? 'Compromiso ' : 'Tu compromiso ') + deDia, d: (s, body) => {
+      matCumplimiento(body, m.fecha, { paso: '1', titulo: '¿Cumpliste lo del día anterior?', tituloJefe: '¿Cumplieron lo del día anterior?', ayuda: 'Los pedidos cargados ese día contra lo comprometido.', soloId: soloYo, ids });
+      matCumplimiento(body, m.fecha, { paso: '2', hace: 14, titulo: 'La última vez que hiciste esta ruta', tituloJefe: 'La última vez que hicieron esta ruta', ayuda: 'Mismo día de la semana, hace dos semanas.', soloId: soloYo, ids });
+      const o = { paso: '3', limite: MAT_VIRTUAL_LIMITE, ids };
+      if (esJefe) matCompromisosJefe(body, m.fecha, o);
+      else matCompromiso(body, m.fecha, miId, Object.assign(o, { pasada: !esHoy, revisar: () => pasos.slice(0, -1).map((p, i) => ({ n: p.n, ico: p.ico, ok: vistos.has(p.k), ir: () => ver(i) })) }));
+    } }
+  ];
+  const nav = el('nav', 'mat-nav mat-virt-nav'), pie = el('div', 'mat-virt-pie'), ant = el('button', 'btn sec', 'Anterior'), sig = el('button', 'btn', ''); ant.type = sig.type = 'button'; pie.append(ant, sig);
+  // Comentarios por solapa: el vendedor escribe los suyos el mismo día; el supervisor ve los de todos
+  let coms = [];
+  const pintarComs = () => pasos.forEach(p => {
+    const l = coms.filter(c => c.tema === p.k); p.btn.textContent = `${p.ico} ${p.n}${l.length ? ` 💬${l.length}` : ''}`;
+    p.coms.replaceChildren(...l.map(c => {
+      const f = el('div', 'mat-vcom'), t = el('div'); t.append(el('small', null, `${esJefe ? matNombreVend(c.id_vendedor) + ' · ' : ''}${matHora(c.creado_en)}`), el('p', null, c.texto)); f.append(t);
+      if (!esJefe && esHoy) { const x = el('button', 'link', 'Borrar'); x.type = 'button'; x.addEventListener('click', async () => { if (!confirm('¿Borrar este comentario?')) return; x.disabled = true; const q = await sb.from('matinal_comentarios').delete().eq('id', c.id); if (q.error) { x.disabled = false; alert(msgErr(q.error)); return; } coms = coms.filter(y => y.id !== c.id); pintarComs(); }); f.append(x); }
+      return f;
+    }));
+    if (!l.length && (esJefe || !esHoy)) p.coms.append(el('p', 'hint', 'Sin comentarios en esta solapa.'));
+  });
+  const traerComs = async () => { const q = await sb.from('matinal_comentarios').select('id,id_vendedor,tema,texto,creado_en').eq('matinal_id', m.id).order('creado_en'); if (!q.error) { coms = (q.data || []).filter(c => esJefe || c.id_vendedor === miId); pintarComs(); } };
+  const cajaComs = p => {
+    const c = el('div', 'mat-vcoms'); p.coms = el('div'); c.append(el('h4', 'mat-coment-t', '💬 Comentarios'), p.coms);
+    if (esJefe || !esHoy) return c;
+    const t = el('textarea'), b = el('button', 'btn sec', 'Enviar comentario'), msg = el('p', 'mat-comp-msg'); t.rows = 2; t.maxLength = 1000; t.placeholder = 'Escribí tu comentario para Mati'; t.setAttribute('aria-label', 'Comentario sobre ' + p.n); b.type = 'button';
+    b.addEventListener('click', async () => {
+      const texto = t.value.trim(); if (!texto) { t.focus(); return; }
+      b.disabled = true; msg.textContent = '';
+      const q = await sb.from('matinal_comentarios').insert({ matinal_id: m.id, id_vendedor: miId, tema: p.k, texto }).select('id,id_vendedor,tema,texto,creado_en').single();
+      b.disabled = false; if (q.error) { msg.textContent = 'No se pudo enviar: ' + msgErr(q.error); return; }
+      t.value = ''; coms.push(q.data); pintarComs();
+    });
+    c.append(t, b, msg); return c;
+  };
+  let cur = 0;
+  const ver = (i, inicial) => {
+    if (!pasos[i]) return;
+    cur = i; const p = pasos[i];
+    if (!p.hecho) { p.hecho = true; p.d(p.sec, p.body); }
+    if (esJefe && !inicial) traerComs();   // el supervisor ve los que van llegando
+    if (!vistos.has(p.k)) { vistos.add(p.k); try { localStorage.setItem(clave, JSON.stringify([...vistos])); } catch (e) {} }
+    pasos.forEach((x, j) => { x.sec.hidden = j !== i; x.btn.classList.toggle('on', j === i); x.btn.classList.toggle('visto', vistos.has(x.k)); x.btn.setAttribute('aria-current', j === i ? 'step' : 'false'); });
+    ant.disabled = i === 0; sig.hidden = i === pasos.length - 1; if (!sig.hidden) sig.textContent = `Siguiente: ${pasos[i + 1].n}`;
+    p.btn.scrollIntoView({ block: 'nearest', inline: 'center' });
+    try { sessionStorage.setItem('matPag_' + m.id, String(i)); } catch (e) {}
+    if (!inicial) scrollTo({ top: Math.max(0, nav.getBoundingClientRect().top + scrollY - 70), behavior: 'smooth' });
+  };
+  ant.addEventListener('click', () => ver(cur - 1)); sig.addEventListener('click', () => ver(cur + 1));
+  espera.remove(); caja.append(nav);
+  pasos.forEach((p, i) => {
+    p.sec = el('section', 'mat-slide'); p.body = el('div', 'mat-slide-body'); p.sec.hidden = true;
+    const cab = el('div', 'mat-slide-cab'); cab.append(el('span', 'mat-num', String(i + 1)), el('h3', null, p.t)); p.sec.append(cab, p.body, cajaComs(p)); caja.append(p.sec);
+    p.btn = el('button', null, `${p.ico} ${p.n}`); p.btn.type = 'button'; p.btn.addEventListener('click', () => ver(i)); nav.append(p.btn);
+  });
+  caja.append(pie);
+  let ini = 0; try { ini = Math.min(pasos.length - 1, Math.max(0, Number(sessionStorage.getItem('matPag_' + m.id)) || 0)); } catch (e) {}
+  pintarComs(); ver(ini, true); traerComs();
   return caja;
+}
+// Avance propio del vendedor en la matinal virtual: kilos (total, Nestlé, Purina + Hileret) y clientes con compra contra su objetivo
+function matAvanceMio(body, av, miId) {
+  const f = av && !av.error && av.filas.find(x => x.id_vendedor === miId);
+  if (!f) { body.append(el('p', 'hint', av && av.error ? av.error : 'Todavía no hay datos de tu avance este mes.')); return; }
+  const n = v => Math.max(0, Number(v) || 0), info = { ...av.info, ini: new Date(av.info.ini + 'T12:00:00'), fin: new Date(av.info.fin + 'T12:00:00') }, pf = ((av.prev && av.prev.filas) || []).find(x => x.id_vendedor === miId);
+  body.append(el('p', 'mat-lead', `Día hábil ${info.trab} de ${info.habiles}${info.restantes ? ` · quedan ${info.restantes}` : ''}`));
+  const K = el('section', 'kcards'), objC = n(objetivoClientes(f));
+  for (const [t, a, o, b, fmt, u] of [['Total kg', n(f.kg_total), n(f.obj_kg), pf && n(pf.kg_total), kgTxt, ''], ['Nestlé · kg', n(f.kg_nestle), n(f.obj_kg_nestle), pf && n(pf.kg_nestle), kgTxt, ''], ['Purina + Hileret · kg', n(f.kg_otros), n(f.obj_kg_otros), pf && n(pf.kg_otros), kgTxt, ''], ['Clientes con compra', n(f.clientes_con_compra), objC, pf && n(pf.clientes_con_compra), nf0.format, ' clientes']]) {
+    const p = proyectar(a, info), l = [o > 0 ? `Objetivo ${fmt(o)}${u}` : 'Sin objetivo cargado'];
+    if (o > a) l.push(`Te faltan ${fmt(o - a)}${u}`);
+    if (b != null) l.push(`Mes anterior al día ${av.prev.dia}: ${fmt(b)}`);
+    K.append(tarjeta(t, fmt(a), o > 0 ? a / o * 100 : null, l, '', p != null && o > 0 ? estadoDe(p / o * 100) : null));
+  }
+  body.append(K, el('p', 'hint', 'Es lo facturado hasta ahora. El avance de todo el equipo está en la solapa Resumen.'));
 }
 
 // Vista del calendario de temas del mes (para ver qué toca cada día)
@@ -1533,6 +1604,32 @@ async function matRequerido(fecha, idV) {
   return { obj, hecho, rest, base, kgSemana, diasSemana: sem.length, pesoDia: conPeso ? peso / pesoTotal * (sem.length || 1) : 1, conPeso, requerido, minimo: Math.max(1, Math.ceil(requerido * 0.75)), objC, hechoC, reqC, minC: Math.max(1, Math.ceil(reqC * 0.75)) };
 }
 
+// Apartados que hay que haber revisado antes del compromiso. En la presencial, los que se vieron antes de ese panel.
+function matApartados() {
+  const m = mat.actual; if (!m) return [];
+  return MAT_TEMAS.slice(0, MAT_TEMAS.findIndex(t => t.k === 'compromiso')).filter(t => t.k !== 'seguridad' && (matOb(t, m) || (m.temas.find(x => x.k === t.k) || {}).on)).map(t => ({ n: matNombreTema(t, m), ico: t.ico, ok: true }));
+}
+// Cartel antes de guardar el compromiso: el vendedor confirma que revisó todos los apartados. Devuelve true solo si confirma.
+function matConfirmarRevision(lista, kg, cl) {
+  return new Promise(ok => {
+    const antes = document.activeElement, fondo = el('div', 'mat-modal'), c = el('div', 'mat-modal-caja mat-conf'), falta = lista.filter(x => !x.ok), ul = el('ul');
+    c.setAttribute('role', 'dialog'); c.setAttribute('aria-modal', 'true'); c.setAttribute('aria-label', 'Confirmar compromiso');
+    const fin = v => { removeEventListener('keydown', tecla, true); fondo.remove(); if (antes && antes.focus) antes.focus(); ok(v); };
+    const tecla = e => {
+      if (e.key === 'Escape') { e.stopPropagation(); fin(false); return; }
+      if (e.key !== 'Tab') return;
+      const f = [...c.querySelectorAll('button')], i = f.indexOf(document.activeElement); e.preventDefault(); f[(i + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus();
+    };
+    for (const x of lista) { const li = el('li', x.ok ? 'ok' : 'falta'); li.append(el('span', null, x.ok ? '✓' : '○'), `${x.ico || ''} ${x.n}`); if (!x.ok) li.append(el('small', null, 'sin abrir')); ul.append(li); }
+    const si = el('button', 'btn', falta.length ? `Ir a ${falta[0].n}` : 'Sí, revisé todo'), no = el('button', 'btn sec', 'Volver'); si.type = no.type = 'button';
+    si.addEventListener('click', () => { if (falta.length) { fin(false); falta[0].ir && falta[0].ir(); } else fin(true); }); no.addEventListener('click', () => fin(false));
+    c.append(el('h3', null, falta.length ? 'Te falta revisar algo' : '¿Revisaste todos los apartados?'),
+      el('p', null, falta.length ? 'Antes de comprometerte tenés que pasar por todas las solapas.' : 'Al confirmar, dejás registrado que revisaste:'), ul);
+    if (!falta.length) c.append(el('p', 'mat-conf-c', `Tu compromiso: ${nf0.format(kg)} kg y ${nf0.format(cl)} clientes con compra.`));
+    c.append(si, no); fondo.append(c); document.body.append(fondo); addEventListener('keydown', tecla, true); si.focus();
+  });
+}
+
 function matCompromiso(body, fecha, idV, o) {
   o = o || {};
   const card = el('section', 'mat-comp'); body.append(card);
@@ -1559,8 +1656,10 @@ function matCompromiso(body, fecha, idV, o) {
       const kg = Number(inp.value), cl = Number(inc.value);
       if (!kg || kg < datos.minimo) { msg.textContent = `Los kilos tienen que ser ${kgf(datos.minimo)} o más.`; return; }
       if (!cl || cl < datos.minC) { msg.textContent = `Los clientes con compra tienen que ser ${datos.minC} o más.`; return; }
-      btn.disabled = true; msg.textContent = '';
-      const r = await sb.rpc('compromiso_guardar', { p_fecha: fecha, p_vendedor: idV, p_kg: kg, p_requerido: Math.round(datos.requerido * 100) / 100, p_clientes: Math.round(cl), p_clientes_req: Math.round(datos.reqC * 100) / 100 });
+      msg.textContent = '';
+      if (!await matConfirmarRevision(o.revisar ? o.revisar() : matApartados(), kg, Math.round(cl))) return;
+      btn.disabled = true;
+      const r = await sb.rpc('compromiso_guardar', { p_reviso: true, p_fecha: fecha, p_vendedor: idV, p_kg: kg, p_requerido: Math.round(datos.requerido * 100) / 100, p_clientes: Math.round(cl), p_clientes_req: Math.round(datos.reqC * 100) / 100 });
       btn.disabled = false;
       if (r.error) { msg.textContent = msgErr(r.error); return; }
       previo = kg; previoC = Math.round(cl); pintar();
@@ -1586,17 +1685,17 @@ async function matCompromisosJefe(body, fecha, o) {
   const caja = el('section', 'mat-comp'); body.append(caja);
   const pintar = async () => {
     caja.replaceChildren(el('h4', null, `${o.paso || '3'}. Compromiso de hoy · ${matFecha(fecha)}`));
-    const { data: qd, error: qe } = await sb.from('compromisos_dia').select('id_vendedor,kg_compromiso,kg_requerido,kg_minimo,clientes_compromiso,clientes_requerido,actualizado_en,creado_en').eq('fecha', fecha);
+    const { data: qd, error: qe } = await sb.from('compromisos_dia').select('id_vendedor,kg_compromiso,kg_requerido,kg_minimo,clientes_compromiso,clientes_requerido,actualizado_en,creado_en,revisado_en').eq('fecha', fecha);
     if (qe) { caja.append(el('p', 'hint', msgErr(qe))); return; }
     const q = { data: qd };
     const por = new Map((q.data || []).map(x => [x.id_vendedor, x])), kgf = n => nf0.format(n) + ' kg';
     const vs = mat.vendedores.filter(v => !o.ids || o.ids.includes(v.id));
     const filas = vs.map(v => { const c = por.get(v.id);
       const tarde = c && matTarde(c.creado_en, fecha, o.limite);
-      return [v.nombre_mostrar, c ? (tarde ? { t: `Cargó tarde (${matHora(c.creado_en)})`, c: 'mat-est2 est-pend' } : { t: o.limite ? `Cargó a tiempo (${matHora(c.creado_en)})` : 'Presente', c: 'mat-est2 est-ok' }) : { t: 'Todavía no cargó', c: 'mat-est2 est-mal' }, c ? kgf(c.kg_compromiso) : '—', c && c.clientes_compromiso != null ? nf0.format(c.clientes_compromiso) : (c ? 'falta' : '—'), c ? kgf(c.kg_requerido) : '—']; });
+      return [v.nombre_mostrar, c ? (tarde ? { t: `Cargó tarde (${matHora(c.creado_en)})`, c: 'mat-est2 est-pend' } : { t: o.limite ? `Cargó a tiempo (${matHora(c.creado_en)})` : 'Presente', c: 'mat-est2 est-ok' }) : { t: 'Todavía no cargó', c: 'mat-est2 est-mal' }, c ? kgf(c.kg_compromiso) : '—', c && c.clientes_compromiso != null ? nf0.format(c.clientes_compromiso) : (c ? 'falta' : '—'), c ? kgf(c.kg_requerido) : '—', c && c.revisado_en ? { t: '✓ Confirmó', c: 'mat-est2 est-ok' } : '—']; });
     const pres = vs.filter(v => por.has(v.id)).length;
     caja.append(el('small', 'hint', 'Con lo visto en los pasos anteriores, cada vendedor carga a cuántos kilos y a cuántos clientes con compra se compromete hoy. Quien carga queda presente en la matinal.'), matChips([['Presentes (con compromiso)', `${pres} de ${vs.length}`]]),
-      matTabla(['Vendedor', 'Asistencia', 'Se compromete a (kilos)', 'Se compromete a (clientes con compra)', 'Kilos por día que pide el objetivo del mes'], filas, 'cards'));
+      matTabla(['Vendedor', 'Asistencia', 'Se compromete a (kilos)', 'Se compromete a (clientes con compra)', 'Kilos por día que pide el objetivo del mes', '¿Revisó los apartados?'], filas, 'cards'));
     // El dueño de la matinal puede corregir o cargar el compromiso de cualquier vendedor (sin el mínimo del 75%)
     const ed = el('details', 'mat-comp-edit'); ed.append(el('summary', null, '✏️ Editar compromisos'));
     ed.append(el('small', 'hint', 'Cambiá los kilos o los clientes de un vendedor y tocá Guardar. Queda registrado como presente.'));

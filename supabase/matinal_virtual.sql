@@ -1,3 +1,4 @@
+-- (Horario actual: 7:30, ver matinal_virtual_revision.sql.)
 -- Matinal virtual: se crea sola a las 8:00 (martes a viernes, sin feriados) y los vendedores tienen hasta las 9:00 para revisar su ruta y cargar su compromiso.
 -- Martes y jueves participan todos; miércoles y viernes solo Javier (id 1). Lunes no hay (Javier viene a la oficina). Fuera de las 9:00 se puede cargar igual y queda marcado como tarde.
 alter table matinales add column if not exists participantes integer[];   -- null = todos los vendedores

@@ -6,6 +6,24 @@ const pedHoyIso = () => iso(new Date());
 const pedSumaDia = (f, n) => { const d = new Date(f + 'T12:00:00'); d.setDate(d.getDate() + n); return iso(d); };
 const pedTituloDia = f => new Date(f + 'T12:00:00').toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' });
 
+// Kilos de un grupo de pedidos: Nestlé, Purina + Hileret (todo lo que no es Nestlé, igual que en el Resumen) y total
+function pedKg(l) {
+  const tot = l.reduce((s, x) => s + (Number(x.kg) || 0), 0), nes = l.reduce((s, x) => s + (Number(x.kg_nestle) || 0), 0);
+  return { tot, nes, otr: Math.max(0, tot - nes) };
+}
+const pedKgTxt = l => { const k = pedKg(l); return `${nf0.format(k.tot)} kg (Nestlé ${nf0.format(k.nes)} · Purina + Hileret ${nf0.format(k.otr)})`; };
+function pedTablaKg(filas) {
+  const porV = new Map(); for (const x of filas) { if (!porV.has(x.id_vendedor)) porV.set(x.id_vendedor, { n: x.vendedor, f: [] }); porV.get(x.id_vendedor).f.push(x); }
+  const caja = el('section', 'ped-kg'), t = el('table'), cab = el('tr');
+  for (const h of ['Vendedor', 'Nestlé', 'Purina + Hileret', 'Total']) cab.append(el('th', null, h));
+  const th = el('thead'), tb = el('tbody'); th.append(cab); t.append(th, tb);
+  const fila = (nom, l, cls) => { const k = pedKg(l), r = el('tr', cls || null); r.append(el('th', null, nom), ...[k.nes, k.otr, k.tot].map(v => el('td', null, nf0.format(v) + ' kg'))); tb.append(r); };
+  const orden = [...porV.values()].sort((a, b) => pedKg(b.f).tot - pedKg(a.f).tot);
+  for (const g of orden) fila(!esJefe ? 'Mis pedidos' : g.n, g.f);
+  if (orden.length > 1) fila('Total', filas, 'tot');
+  caja.append(el('h3', null, esJefe ? 'Kilos vendidos por vendedor' : 'Mis kilos vendidos'), t);
+  return caja;
+}
 async function pedCargar() {
   if (!sb || !perfilActual) { $('#pedEstado').textContent = 'Ingresá con tu usuario para ver los pedidos.'; return; }
   const est = $('#pedEstado'), lista = $('#pedLista'), kp = $('#pedKpis');
@@ -19,17 +37,18 @@ async function pedCargar() {
   }
   $('#pedFecha').value = ped.fecha;
   $('#pedSig').disabled = ped.fecha >= pedHoyIso();
-  est.textContent = 'Cargando…'; lista.replaceChildren(); kp.replaceChildren(); document.querySelectorAll('#sub-ped .ped-graf').forEach(g => g.remove());
+  est.textContent = 'Cargando…'; lista.replaceChildren(); kp.replaceChildren(); document.querySelectorAll('#sub-ped .ped-graf, #sub-ped .ped-kg').forEach(g => g.remove());
   const q = await sb.rpc('pedidos_cargados', { p_fecha: ped.fecha, p_vendedor: esJefe && ped.vend ? Number(ped.vend) : null });
   if (q.error) { est.textContent = msgErr(q.error); return; }
   // Un vendedor ve solo lo suyo (también cuando el administrador mira la app "como vendedor", donde la base devolvería todo)
   const filas = (q.data || []).filter(x => esJefe || x.id_vendedor === perfilActual.idVendedor);
   est.textContent = '';
-  const kg = filas.reduce((s, x) => s + (Number(x.kg) || 0), 0), clientes = new Set(filas.map(x => x.id_cliente)).size;
+  const kg = pedKg(filas), clientes = new Set(filas.map(x => x.id_cliente)).size;
   const bees = filas.filter(x => /bees/i.test(x.origen || '')).length;
-  kp.append(...[['Pedidos', nf0.format(filas.length)], ['Clientes', nf0.format(clientes)], ['Kg', nf0.format(kg)], ['Bees · Vendo', `${bees} · ${filas.length - bees}`]]
+  kp.append(...[['Pedidos', nf0.format(filas.length)], ['Clientes', nf0.format(clientes)], ['Kg total', nf0.format(kg.tot)], ['Bees · Vendo', `${bees} · ${filas.length - bees}`]]
     .map(([t, v]) => { const c = el('div', 'kcard'); c.append(el('small', null, t), el('b', null, v)); return c; }));
   if (!filas.length) { lista.append(el('p', 'hint', `No hay pedidos cargados el ${pedTituloDia(ped.fecha)}.`)); return; }
+  const tablaKg = pedTablaKg(filas); kp.after(tablaKg);   // lo primero: kg de cada vendedor, separados por proveedor
   // Alerta arriba de todo: pedidos que pueden estar duplicados (mismo cliente y productos en común)
   const du = await sb.rpc('pedidos_duplicados', { p_fecha: ped.fecha, p_vendedor: esJefe && ped.vend ? Number(ped.vend) : null });
   const dups = (du.data || []).filter(x => esJefe || x.id_vendedor === perfilActual.idVendedor);
@@ -62,13 +81,13 @@ async function pedCargar() {
     }
     lista.append(al);
   }
-  kp.after(pedGraficos(filas)); 
+  tablaKg.after(pedGraficos(filas));
   const porV = new Map();
   filas.forEach(x => { if (!porV.has(x.id_vendedor)) porV.set(x.id_vendedor, { nombre: x.vendedor, f: [] }); porV.get(x.id_vendedor).f.push(x); });
   const una = porV.size === 1 && !esJefe;
   for (const g of porV.values()) {
     const box = el('details', 'mat-vend');   // todo cerrado: se abre el que se quiere consultar
-    box.append(el('summary', null, `${una ? 'Mis pedidos' : g.nombre} · ${g.f.length} pedidos · ${nf0.format(g.f.reduce((s, x) => s + (Number(x.kg) || 0), 0))} kg`));
+    box.append(el('summary', null, `${una ? 'Mis pedidos' : g.nombre} · ${g.f.length} pedidos · ${pedKgTxt(g.f)}`));
     const filasT = g.f.map(x => [x.hora || '—', x.id_cliente, x.cliente || '', { t: /bees/i.test(x.origen || '') ? 'BEES' : 'Vendo', c: 'mat-est2 ' + (/bees/i.test(x.origen || '') ? 'est-pend' : 'est-ok') }, nf1.format(Number(x.kg) || 0), x.facturado ? { t: 'Facturado', c: 'mat-si' } : 'Sin facturar']);
     const tot = t => ({ t, c: 'mat-tot' });
     filasT.push([tot('TOTAL'), tot(''), tot(`${g.f.length} pedidos`), tot(''), tot(nf1.format(g.f.reduce((s, x) => s + (Number(x.kg) || 0), 0))), tot('')]);
@@ -98,8 +117,5 @@ function pedGraficos(filas) {
   const mH = cuenta(x => { const h = parseInt(String(x.hora || '').slice(0, 2), 10); return isNaN(h) ? 'Sin hora' : h < 10 ? 'Antes de las 10' : h < 12 ? '10 a 12' : h < 14 ? '12 a 14' : h < 17 ? '14 a 17' : 'Después de las 17'; });
   g.append(matPanel('Horario de carga', 'A qué hora entraron los pedidos.', matBarras(['Antes de las 10', '10 a 12', '12 a 14', '14 a 17', 'Después de las 17', 'Sin hora'].filter(k => mH.get(k)).map(et => ({ et, v: mH.get(et), c: '#14306f' })))));
 
-  // Kg por vendedor (solo si hay más de uno: el supervisor sin filtro)
-  const kgV = new Map(); for (const x of filas) kgV.set(x.vendedor, (kgV.get(x.vendedor) || 0) + (Number(x.kg) || 0));
-  if (kgV.size > 1) g.append(matPanel('Kilos por vendedor', null, matBarras([...kgV].sort((a, b) => b[1] - a[1]).map(([et, v]) => ({ et, v: Math.round(v), c: '#16a34a' })), n => nf0.format(n) + ' kg')));
   return g;
 }

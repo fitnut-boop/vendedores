@@ -1987,3 +1987,33 @@ body.tem #tab-res .bfina i{background:linear-gradient(90deg,var(--tr1),var(--tr2
 .cum-it{padding:3px 10px;border-radius:99px;background:var(--hl);white-space:nowrap}.cum-it b{color:var(--ink)}
 .cum-it.cerca{background:#ffe9a8;color:#5f4300}
 @media(max-width:720px){.cum-hoy{padding:10px 14px;gap:10px}.cum-ic{font-size:28px}.cum-tx b{font-size:18px}.cum-tx span{font-size:13px}.cum-prox{font-size:13px;padding:8px 11px}.cum-tit{flex-basis:100%}}
+
+/* Pedidos cargados: kilos por vendedor y proveedor */
+.ped-kg{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:0 0 14px}
+.ped-kg h3{margin:0 0 8px;font-size:18px}
+.ped-kg table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.ped-kg th,.ped-kg td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:right;font-size:15px}
+.ped-kg td{white-space:nowrap}
+.ped-kg th:first-child{text-align:left}
+.ped-kg thead th{font-size:12.5px;color:var(--muted);vertical-align:bottom}
+.ped-kg td:last-child{font-weight:700}
+.ped-kg .tot th,.ped-kg .tot td{font-weight:700;border-bottom:0;background:var(--hl)}
+.ped-kg tbody tr:last-child>*{border-bottom:0}
+@media(max-width:520px){.ped-kg{padding:12px 10px}.ped-kg th,.ped-kg td{padding:8px 4px;font-size:13.5px}.ped-kg thead th{font-size:11.5px}}
+/* Matinal virtual: solapas y cartel de confirmación */
+.mat-virt-nav button.on{background:#14306f;border-color:#14306f;color:#fff}
+.mat-virt-nav button.visto::before{content:"✓ ";color:#15803d}
+.mat-virt-nav button.on.visto::before{color:#bbf7d0}
+.mat-virt-pie{display:flex;justify-content:space-between;gap:10px;margin:0 0 16px}
+.mat-virt-pie .btn:last-child{margin-left:auto}.mat-virt-pie .btn:disabled{opacity:.4}.mat-virt-pie .btn[hidden]{display:none}
+.mat-conf{max-height:90vh;overflow:auto}
+.mat-conf ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.mat-conf li{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:10px;background:#ecfdf5;color:#065f46;font-weight:600}
+.mat-conf li.falta{background:#fff7ed;color:#9a3412}.mat-conf li small{margin-left:auto}
+.mat-conf .mat-conf-c{font-weight:700;color:#0b2a6b}
+.mat-vcoms{margin-top:18px;border-top:1px dashed #cbd5e1;padding-top:12px;display:grid;gap:8px}
+.mat-vcoms h4{margin:0}
+.mat-vcoms textarea{width:100%;box-sizing:border-box;padding:11px 12px;border:1px solid #cbd5e1;border-radius:12px;font:inherit;font-size:16px;resize:vertical}
+.mat-vcoms .btn{justify-self:start}
+.mat-vcom{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;background:#f1f5fd;border-radius:12px;padding:8px 12px;margin-bottom:6px}
+.mat-vcom p{margin:2px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}.mat-vcom small{color:#5b6784;font-weight:600}.mat-vcom button{flex:none}

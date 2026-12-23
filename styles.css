@@ -1940,6 +1940,11 @@ body.tem .tema-res{display:flex;align-items:center;justify-content:space-between
 .tema-res svg .fa,.tema-res svg .fa *,.tema-res svg .fv{fill:rgba(255,255,255,.24)}
 .tema-res svg .fb{fill:rgba(255,226,160,.3)}
 .tema-res svg .hilo{stroke:#ffe2a0;stroke-width:1}.tema-res svg .punto{fill:#ffe2a0}
+/* demás solapas: solo encabezado, fondo apenas teñido y botón de la solapa activa */
+body.tem-s{--bg:color-mix(in srgb,var(--tf) 60%,#f5f7fb);background:var(--bg)}
+body.tem-s::before{content:'';position:fixed;inset:0;z-index:-1;background:var(--t-fondo) center top/250px 270px;opacity:.15;pointer-events:none}
+body.tem-s .top{background:var(--t-cab) center/240px 92px,linear-gradient(120deg,var(--t1),var(--t2));box-shadow:0 6px 18px color-mix(in srgb,var(--t1) 24%,transparent)}
+body.tem-s .tabs{--brand:var(--t1);--hl:color-mix(in srgb,var(--t2) 13%,#fff)}
 /* recuadros de días: colores alternados con un dibujo de fondo */
 body.tem .kpi-strip .ks{color:#fff;border-color:transparent;background:var(--t-marca0) right -6px bottom -7px/var(--sm,46px) no-repeat,linear-gradient(150deg,var(--t2),var(--t1));box-shadow:0 5px 14px color-mix(in srgb,var(--t1) 26%,transparent)}
 body.tem .kpi-strip .ks:nth-child(even){background:var(--t-marca2) right -6px bottom -7px/var(--sm,46px) no-repeat,linear-gradient(150deg,color-mix(in srgb,var(--t3) 88%,#fff),var(--t3))}
@@ -1961,7 +1966,7 @@ body.tem #tab-res .panel:nth-child(2) .tb-barra i:not(.nd){background:linear-gra
 body.tem #tab-res .bfina i{background:linear-gradient(90deg,var(--tr1),var(--tr2))}
 @media(max-width:899px){body.tem #tab-res::before{height:36px;background-size:196px 36px;margin:-8px 0 0}body.tem .kpi-strip{--sm:28px}body.tem #kCards{--st:42px}}
 @media(min-width:900px){.res-cab{position:relative}body.tem .res-cab h2{min-height:72px;display:flex;align-items:center}body.tem .tema-res{position:absolute;right:0;top:-2px;gap:26px;margin:0;padding:5px 20px 5px 26px}.tema-res svg{width:285px}.tema-res span{font-size:22px}}
-@media print{.tema-res,body.tem::before,body.tem #tab-res::before{display:none!important}}
+@media print{.tema-res,body.tem-s::before,body.tem::before,body.tem #tab-res::before{display:none!important}}
 
 /* Contactos de la empresa (emergencias) */
 .emp-tit{margin:20px 0 8px;font:700 13px/1.2 inherit;font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}

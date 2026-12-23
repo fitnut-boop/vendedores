@@ -1,5 +1,5 @@
 'use strict';
-/* Temática del año: solo en el Resumen. Cambia encabezado, fondo, recuadros, botones y barras, y suma dibujos y una frase.
+/* Temática del año: en el Resumen completa y en las demás solapas suave. En el Resumen cambia encabezado, fondo, recuadros, botones y barras, y suma dibujos y una frase.
    Depende de la fecha de hoy, no del mes elegido. Para ver una en particular: agregar ?tema=carnaval a la dirección. */
 
 // Dibujos de 24×24. A y B son los dos colores de la temática (trazo a / b, relleno suave fa / fb)
@@ -104,10 +104,11 @@ function temaPintar() {
   caja.innerHTML = `<span></span><svg viewBox="0 0 220 48" aria-hidden="true" focusable="false">${hilo}${T.d.map((n, i) => `<g transform="translate(${xs[i] - 12} ${ys[i]})">${TEMA_DIB[n]}</g>`).join('')}</svg>`;
   caja.firstChild.textContent = T.t;
 }
-// La temática viste la pantalla solo mientras está abierto el Resumen
+// Resumen abierto: temática completa (tem). Las demás solapas: versión suave (tem-s), sin tocar tablas ni recuadros
 function temaVestir() {
-  const res = document.querySelector('#tab-res'), on = !!res && !res.hidden && !document.body.classList.contains('bloqueo');
-  if (document.body.classList.contains('tem') !== on) document.body.classList.toggle('tem', on);
+  const res = document.querySelector('#tab-res'), c = document.body.classList, app = !c.contains('bloqueo'), on = app && !!res && !res.hidden;
+  if (c.contains('tem') !== on) c.toggle('tem', on);
+  if (c.contains('tem-s') !== (app && !on)) c.toggle('tem-s', app && !on);
 }
 temaPintar(); temaVestir();
 {

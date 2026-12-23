@@ -56,6 +56,8 @@ const mat = { lista: [], uno: [], virt: [], actual: null, archivos: [], notas: [
 const matFecha = s => new Date(s + 'T12:00:00').toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' });
 const matAyer = f => { const d = new Date(f + 'T12:00:00'); d.setDate(d.getDate() - 1); return iso(d); };
 const matHora = t => (t ? new Date(t).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'America/Argentina/Buenos_Aires' }) : '');
+// Reuniones 1 a 1: ocultas por ahora (no se borró nada). Para volver a mostrarlas, poner true
+const MAT_UNO_VISIBLE = false;
 // ¿El compromiso se cargó tarde? (después del día, o el mismo día pasada la hora límite; cargarlo un día antes no es tarde)
 const matTarde = (creado, fecha, limite) => { if (!limite || !creado) return false; const d = new Date(creado).toLocaleDateString('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' }); return d > fecha || (d === fecha && matHora(creado) > limite); };
 // Una matinal virtual no se cierra a mano: pasado su día queda cerrada
@@ -72,7 +74,7 @@ async function cargarMatinal() {
     sb.from('vendedores_config').select('id,nombre_mostrar').eq('en_tablero', true).order('orden')
   ]);
   if (m.error) { est.textContent = msgErr(m.error); return; }
-  mat.uno = (m.data || []).filter(x => x.tipo === 'uno_a_uno'); mat.virt = (m.data || []).filter(x => x.tipo === 'virtual'); mat.lista = (m.data || []).filter(x => x.tipo !== 'uno_a_uno' && x.tipo !== 'virtual'); mat.vendedores = (v.data || []).filter(x => !/supervisor/i.test(x.nombre_mostrar));
+  mat.uno = MAT_UNO_VISIBLE ? (m.data || []).filter(x => x.tipo === 'uno_a_uno') : []; mat.virt = (m.data || []).filter(x => x.tipo === 'virtual'); mat.lista = (m.data || []).filter(x => x.tipo !== 'uno_a_uno' && x.tipo !== 'virtual'); mat.vendedores = (v.data || []).filter(x => !/supervisor/i.test(x.nombre_mostrar));
   if (!mat.vend) mat.vend = esJefe ? (mat.vendedores[0]?.id ?? null) : perfilActual.idVendedor;
   const todas = [...mat.lista, ...mat.uno, ...mat.virt];
   if (!mat.actual) { let g = null; try { g = sessionStorage.getItem('matActual'); } catch (e) {} mat.actual = todas.find(x => x.id === g) || null; if (mat.actual && mat.actual.estado === 'borrador') mat.editando = true; }
@@ -213,9 +215,9 @@ function matBotonEliminar(enHeader) {
 function matPanelJefe() {
   const caja = el('div', 'mat-jefe');
   const izq = el('section', 'card mat-crear');
-  izq.append(el('h3', null, 'Nueva reunión'), el('p', 'hint', 'La matinal virtual se crea sola. Los 1 a 1 solo los ves vos.'));
+  izq.append(el('h3', null, 'Nueva reunión'), el('p', 'hint', 'La matinal virtual se crea sola.' + (MAT_UNO_VISIBLE ? ' Los 1 a 1 solo los ves vos.' : '')));
   const fila = el('div', 'mat-form');
-  const tipo = el('select'); for (const [v, t] of [['matinal', 'Matinal'], ['vespertina', 'Vespertina'], ['uno_a_uno', '1 a 1 con un vendedor']]) { const o = el('option', null, t); o.value = v; tipo.append(o); }
+  const tipo = el('select'); for (const [v, t] of [['matinal', 'Matinal'], ['vespertina', 'Vespertina'], ...(MAT_UNO_VISIBLE ? [['uno_a_uno', '1 a 1 con un vendedor']] : [])]) { const o = el('option', null, t); o.value = v; tipo.append(o); }
   const fecha = el('input'); fecha.type = 'date'; fecha.value = iso(new Date());
   const crear = el('button', 'btn', 'Crear reunión'); crear.type = 'button';
   const vsel = el('select'); for (const v of mat.vendedores) { const o = el('option', null, v.nombre_mostrar); o.value = String(v.id); vsel.append(o); }

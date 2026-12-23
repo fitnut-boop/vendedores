@@ -223,6 +223,7 @@ async function initAuth() {
     bn.append(tx, bt); document.body.prepend(bn); document.body.classList.add('con-como');
   }
   aplicarRol();
+  setTimeout(() => { if (typeof cargarCumples === 'function') cargarCumples(); }, 0);
   if (esAdmin) cargarVendedores();
   if (!perfilActual.cuentaLista) setTimeout(() => { if (typeof abrirCuenta === 'function') abrirCuenta(true); }, 300);   // primer ingreso: mail asociado y contraseña propia
   return true;

@@ -1971,3 +1971,14 @@ body.tem #tab-res .bfina i{background:linear-gradient(90deg,var(--tr1),var(--tr2
 .emp-t b,.emp-t small{display:block}.emp-t b{font-size:15px}.emp-t small{color:#5b6477;font-size:13px}
 .emp-n{font-size:18px;font-weight:800;color:#1f4fc0;white-space:nowrap}
 .emp-nota{grid-column:1/-1;border-top:1px dashed #c9d8f8;padding-top:7px;color:#5b6477;font-size:13px}
+
+/* Cumpleaños del equipo (Resumen) */
+#resCumple:not(:empty){margin:0 0 14px;display:grid;gap:8px}
+.cum-hoy{display:flex;align-items:center;gap:14px;padding:12px 18px;border-radius:18px;color:#fff;background:linear-gradient(110deg,#a3265f,#7a3fb0 55%,#2c5fc4);box-shadow:0 6px 18px rgba(90,40,130,.28)}
+.cum-ic{font-size:34px;line-height:1}.cum-fin{margin-left:auto}
+.cum-tx{display:grid;gap:2px;min-width:0}.cum-tx b{font:700 21px/1.2 Georgia,'Times New Roman',serif;overflow-wrap:anywhere}.cum-tx span{font-size:14.5px}
+.cum-prox{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:9px 14px;border-radius:14px;background:var(--card);border:1px solid var(--line);font-size:14px;color:var(--muted)}
+.cum-tit{font-weight:700;color:var(--brand);margin-right:4px}
+.cum-it{padding:3px 10px;border-radius:99px;background:var(--hl);white-space:nowrap}.cum-it b{color:var(--ink)}
+.cum-it.cerca{background:#ffe9a8;color:#5f4300}
+@media(max-width:720px){.cum-hoy{padding:10px 14px;gap:10px}.cum-ic{font-size:28px}.cum-tx b{font-size:18px}.cum-tx span{font-size:13px}.cum-prox{font-size:13px;padding:8px 11px}.cum-tit{flex-basis:100%}}

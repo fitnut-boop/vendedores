@@ -478,6 +478,25 @@ async function syncCccMes(chess: Chess, db: any, mes: string, meses: number) {
   return out;
 }
 
+// Ventas por día, vendedor y cliente de meses viejos (hacia atrás desde "mes"), para comparar el Resumen contra el año anterior. Va a ventas_hist, no a ventas_dia.
+async function syncHistorico(chess: Chess, db: any, mes: string, meses: number) {
+  const out: any[] = [];
+  let [y, m] = mes.split('-').map(Number);
+  for (let i = 0; i < meses; i++) {
+    const ini = new Date(Date.UTC(y, m - 1, 1)).toISOString().slice(0, 10), fin = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+    const crudas = await chess.todos('/ventas/', (l) => [l.idEmpresa, l.idDocumento, l.letra, l.serie, l.nrodoc, l.idLinea].join('|'), { fechaDesde: ini, fechaHasta: fin, detallado: true });
+    const filas = agruparVentas(crudas);
+    if (!filas.length) throw new Error('Chess devolvió 0 ventas entre ' + ini + ' y ' + fin + ': no se guarda nada.');
+    const { error } = await db.rpc('guardar_ventas_hist', { p_desde: ini, p_hasta: fin, p_filas: filas });
+    if (error) throw new Error('guardar_ventas_hist: ' + error.message);
+    const vendedores: Record<string, string> = {};
+    for (const l of crudas) if (l.idVendedor != null) vendedores[String(l.idVendedor)] = txt(l.dsVendedor);
+    out.push({ mes: ini.slice(0, 7), lineas: crudas.length, filas: filas.length, kg: Math.round(filas.reduce((t: number, f: any) => t + f.kg, 0)), vendedores });
+    m--; if (m === 0) { m = 12; y--; }
+  }
+  return out;
+}
+
 /* ---------- entrada ---------- */
 
 Deno.serve(async (req: Request) => {
@@ -511,6 +530,7 @@ Deno.serve(async (req: Request) => {
     if (solo === 'ventas') out.ventas = await syncVentas(chess, db, url.searchParams.get('mes') === 'anterior');
     if (solo === 'categorias') out.categorias = await syncCategoriasMes(chess, db, url.searchParams.get('mes') || hoyAR().slice(0, 7), Math.min(Number(url.searchParams.get('meses')) || 1, 3));
     if (solo === 'ccc') out.ccc = await syncCccMes(chess, db, url.searchParams.get('mes') || hoyAR().slice(0, 7), Math.min(Number(url.searchParams.get('meses')) || 1, 3));
+    if (solo === 'historico') out.historico = await syncHistorico(chess, db, url.searchParams.get('mes') || hoyAR().slice(0, 7), Math.min(Number(url.searchParams.get('meses')) || 1, 3));
     return Response.json({ ok: true, ...out });
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);

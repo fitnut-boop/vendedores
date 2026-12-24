@@ -1,7 +1,7 @@
 /* Fórmula N (concurso mensual de Nestlé): puntos por cliente contra un objetivo de la distribuidora.
-   El cálculo está en la base (supabase/formula_n.sql) y toma la mecánica de cada mes de lo que se carga en Objetivos: acá no hay reglas fijas.
+   El cálculo está en la base (supabase/formula_n.sql) y toma la mecánica de cada mes de lo que se carga al final de Resumen → Fórmula N: acá no hay reglas fijas.
    - fnPanel(): tablero, en Resumen → Fórmula N y en las matinales.
-   - cargarConcursos(): carga del mes, en Objetivos → Concursos (solo jefes). */
+   - fnCarga(): carga del mes, debajo del tablero (solo jefes). */
 const FN_KPI = {
   polvo: { n: 'Bebidas en polvo', c: 'Polvo', d: 'Clientes que compraron Nesquik en polvo', falta: 'Nesquik en polvo' },
   potenciador: { n: 'Potenciador', c: 'Potenc.', d: 'Punto extra si además compraron', falta: 'Potenciador' },
@@ -23,7 +23,7 @@ async function fnPanel(o) {
   if (q.error || !q.data) { cont.append(el('p', 'hint', q.error ? msgErr(q.error) : 'Entrá con tu usuario para ver la Fórmula N.')); return cont; }
   const D = q.data, miId = perfilActual && perfilActual.idVendedor, mesTxt = fnFecha(D.periodo, { month: 'long' });
   if (!D.config) {
-    cont.append(el('p', 'fn-vacio', `Todavía no están cargados los objetivos de la Fórmula N de ${mesTxt}.` + (esJefe ? ' Se cargan en Objetivos → Concursos.' : '')));
+    cont.append(el('p', 'fn-vacio', `Todavía no están cargados los objetivos de la Fórmula N de ${mesTxt}.` + (esJefe ? ' Los cargan los jefes en Resumen → Fórmula N.' : '')));
     return cont;
   }
   const vivo = !o.hasta && D.hasta < D.fin, cerrado = D.hasta >= D.fin, pct = Number(D.pct) || 0, obj = Number(D.objetivo) || 0, base = Number(D.config.premio) || 0, ex = D.config.extra;
@@ -126,6 +126,11 @@ async function renderFormulaN() {
   const cont = $('#vistaFn'), n = ++fnPedido; if (!cont.childElementCount) cont.replaceChildren(el('p', 'hint', 'Cargando Fórmula N…'));
   const mes = iso(mesRes), p = await fnPanel({ mes }); if (n !== fnPedido) return;
   fnUlt = { mes, t: Date.now() }; cont.replaceChildren(p);
+  if (!esJefe) return;
+  // Carga del mes: abierta si falta cargarlo; si no, se despliega
+  const falta = !!p.querySelector('.fn-vacio'), d = el('details', 'panel fn-carga'), caja = el('div'), abrir = () => { if (!caja.childElementCount) fnCarga(caja, new Date(mes + 'T12:00:00')); };
+  d.append(el('summary', null, `Cargar o corregir ${fnFecha(mes, { month: 'long' })}: objetivos, premio, productos y clientes`), caja);
+  d.addEventListener('toggle', () => { if (d.open) abrir(); }); if (falta) { d.open = true; abrir(); } p.append(d);
 }
 // Al cambiar de mes se recarga; con la actualización automática del Resumen, solo si pasaron 20 minutos (para no perder el filtro elegido)
 const _cargarResumenFn = cargarResumen;
@@ -139,16 +144,14 @@ function fnMatinal(body, m) {
   fnPanel({ mes: f.slice(0, 7) + '-01', hasta: corte || (pasada ? f : null), ruta }).then(p => caja.replaceChildren(p));
 }
 
-/* ---------- Objetivos → Concursos: carga del mes ---------- */
+/* ---------- Carga del mes ---------- */
 const fnNums = t => [...new Set((String(t).match(/\d+/g) || []).map(Number))];
-async function cargarConcursos() {
-  const cont = $('#conc'); if (!cont || !sb) return;
-  const per = iso(mesObj), mesTxt = `${NOMBRE_MES(mesObj)} ${mesObj.getFullYear()}`; cont.replaceChildren(el('p', 'hint', 'Cargando…'));
-  const q = await sb.rpc('fn_tablero', { p_periodo: per }); if (iso(mesObj) !== per) return;
+async function fnCarga(cont, mes) {
+  const per = iso(primerDia(mes)), mesTxt = `${NOMBRE_MES(mes)} ${mes.getFullYear()}`; cont.replaceChildren(el('p', 'hint', 'Cargando…'));
+  const q = await sb.rpc('fn_tablero', { p_periodo: per });
   if (q.error || !q.data) { cont.replaceChildren(el('p', 'hint', q.error ? msgErr(q.error) : 'Sin permiso.')); return; }
   const D = q.data, nueva = !D.config, c = D.config || { ...(D.sugerida || {}), objetivos: {}, extra: null }, ob = c.objetivos || {};
-  cont.replaceChildren(el('h3', null, `Fórmula N · ${mesTxt}`), el('p', 'hint', nueva ? 'Este mes todavía no está cargado. Los productos vienen copiados del último mes: revisalos contra la presentación de Nestlé, cargá los objetivos y guardá.' : `Cargado. Los puntos se ven en Resumen → Fórmula N.${esJefe ? ' Si Nestlé cambia algo, corregilo acá y guardá.' : ''}`));
-  if (!esJefe) return;
+  cont.replaceChildren(el('p', 'hint', nueva ? 'Este mes todavía no está cargado. Los productos vienen copiados del último mes: revisalos contra la presentación de Nestlé, cargá los objetivos y guardá.' : 'Ya está cargado. Si Nestlé cambia algo, corregilo acá y guardá.'));
   const R = {}, campo = (g, k, et, val, num, ay) => { const l = el('label', null, et), i = el(num ? 'input' : 'textarea'); if (num) { i.type = 'number'; i.min = '0'; i.inputMode = 'numeric'; } else i.rows = 2; i.value = val ?? ''; l.append(i); if (ay) l.append(el('small', 'fn-ay', ay)); g.append(l); R[k] = i; };
   const g1 = el('div', 'conc-ed-grid'); for (const k of Object.keys(FN_KPI)) campo(g1, 'o_' + k, FN_KPI[k].n, ob[k], true, k === 'potenciador' ? 'Vacío = sin objetivo, suma como extra' : '');
   const g2 = el('div', 'conc-ed-grid'); campo(g2, 'premio', 'Premio al 100% ($ por persona)', c.premio ?? 150000, true); campo(g2, 'exD', 'Premio extra desde (%)', c.extra && c.extra.desde, true, 'Vacío = no hay'); campo(g2, 'exP', 'Premio extra ($ por persona)', c.extra && c.extra.premio, true);
@@ -186,9 +189,7 @@ async function cargarConcursos() {
     const ids = fnNums(R.cnc.value); b.disabled = true; dice('Guardando…');
     const r = await sb.rpc('fn_guardar_config', { p_periodo: per, p_datos: datos, p_cnc: ids.length ? ids : null });
     b.disabled = false; if (r.error) { dice('No se pudo guardar: ' + msgErr(r.error), true); return; }
-    await cargarConcursos(); const ok = el('p', 'msg', 'Guardado.'); $('#conc').append(ok);
+    await renderFormulaN(); scrollTo({ top: 0, behavior: 'smooth' });
   });
   cont.append(la, el('h4', 'conc-sub', 'Objetivos (puntos)'), g1, el('h4', 'conc-sub', 'Premio'), g2, el('h4', 'conc-sub', 'Clientes a recuperar (CNC)'), g4, cuenta, prod, b, msg);
 }
-document.addEventListener('tabcambio', e => { if (e.detail === 'obj') cargarConcursos(); });
-for (const id of ['#objAnt', '#objSig']) { const b = $(id); if (b) b.addEventListener('click', () => setTimeout(cargarConcursos, 50)); }

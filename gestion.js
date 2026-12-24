@@ -101,13 +101,13 @@ let mesRut = primerDia(new Date());
 const iniciales = n => (n || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(s => s[0].toUpperCase()).join('');
 const nClientes = n => `${nf0.format(n)} cliente${Number(n) === 1 ? '' : 's'}`;
 
-// Semana del ciclo en la que estamos (rutas quincenales/mensuales). Semana ISO del año: con ciclo de 2, las impares son la 1 y las pares la 2.
-function semanaISO(f) {
-  const d = new Date(Date.UTC(f.getFullYear(), f.getMonth(), f.getDate())); const dia = d.getUTCDay() || 7;
-  d.setUTCDate(d.getUTCDate() + 4 - dia);
-  return Math.ceil(((d - Date.UTC(d.getUTCFullYear(), 0, 1)) / 864e5 + 1) / 7);
+// Semana del ciclo en la que estamos (rutas quincenales / cada N semanas). Se cuenta corrido desde el lunes 29/12/2025 (semana 1), no por semana del año:
+// 2026 tiene 53 semanas y se repetiría la semana 1 al pasar a 2027. Misma cuenta que _ruta_toca() en la base.
+function cicloDe(f, per) {
+  const p = Math.max(1, per), n = Math.floor((Date.UTC(f.getFullYear(), f.getMonth(), f.getDate()) - Date.UTC(2025, 11, 29)) / (7 * 864e5));
+  return ((n % p) + p) % p + 1;
 }
-const cicloHoy = per => ((semanaISO(new Date()) - 1) % Math.max(1, per)) + 1;
+const cicloHoy = per => cicloDe(new Date(), per);
 const diasDe = r => String(r.dias_visita || '').split(/[,\s]+/).filter(Boolean);
 const claveSem = r => (Number(r.periodicidad) > 1 ? 's' + (Number(r.semana) || 1) : 'w');
 const etiquetaRuta = (r, dc) => `${NOM_DIA_C[dc] || 'Sin día'} · ${Number(r.periodicidad) > 1 ? 'Sem. ' + (Number(r.semana) || 1) : 'Semanal'} · Ruta ${r.id_ruta}`;

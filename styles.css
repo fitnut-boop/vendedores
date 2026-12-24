@@ -2026,3 +2026,4 @@ body.tem #tab-res .bfina i{background:linear-gradient(90deg,var(--tr1),var(--tr2
 .mat-vcoms .btn{justify-self:start}
 .mat-vcom{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;background:#f1f5fd;border-radius:12px;padding:8px 12px;margin-bottom:6px}
 .mat-vcom p{margin:2px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}.mat-vcom small{color:#5b6784;font-weight:600}.mat-vcom button{flex:none}
+.pdv-card-mas{grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:4px;padding:4px}.pdv-card-mas .pdv-th{height:64px;border-radius:6px;cursor:zoom-in}

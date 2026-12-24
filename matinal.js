@@ -2078,8 +2078,16 @@ async function matEjecPanel(body) {
         const m = g.media[0], src = sb.storage.from('pdv-fotos').getPublicUrl(m.ruta).data.publicUrl, marco = el('div', 'pdv-card-img');
         if (m.tipo === 'video') { const vi = el('video', 'pdv-th'); vi.src = src; vi.controls = true; vi.preload = 'metadata'; vi.setAttribute('playsinline', ''); marco.append(vi); }
         else { const im = el('img', 'pdv-th'); im.src = src; im.loading = 'lazy'; im.alt = 'Ejecución de ' + g.cliente; im.addEventListener('click', () => pdvVerFoto(src)); marco.append(im); }
-        if (g.media.length > 1) marco.append(el('span', 'pdv-card-tag', `+${g.media.length - 1} más`));
         card.append(marco);
+        if (g.media.length > 1) {   // el resto, en miniatura
+          const mas = el('div', 'pdv-gal pdv-card-mas');
+          for (const x of g.media.slice(1)) {
+            const s = sb.storage.from('pdv-fotos').getPublicUrl(x.ruta).data.publicUrl, t = el(x.tipo === 'video' ? 'video' : 'img', 'pdv-th'); t.src = s;
+            if (x.tipo === 'video') { t.controls = true; t.preload = 'metadata'; t.setAttribute('playsinline', ''); } else { t.loading = 'lazy'; t.alt = 'Ejecución de ' + g.cliente; t.addEventListener('click', () => pdvVerFoto(s)); }
+            mas.append(t);
+          }
+          card.append(mas);
+        }
       }
       info.append(el('b', null, clienteN(g.n, g.cliente)));
       const fila = el('div', 'pdv-card-meta'); if (g.categoria) fila.append(el('span', 'pdv-chip', g.categoria)); if (g.quien) fila.append(el('span', 'pdv-card-quien', '👤 ' + g.quien));

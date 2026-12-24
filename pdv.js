@@ -402,6 +402,7 @@ async function pdvHistorial() {
 
 
 /* ---------- Vendedor: relevamiento corto ---------- */
+const PDV_MAX_FOTOS = 10;
 function pdvPintarVend() {
   const c = pdv.cliente, e = pdv.estado, f = $('#pdvFicha'); f.replaceChildren();
   const top = el('div', 'pdv-top');
@@ -423,16 +424,33 @@ function pdvPintarVend() {
   if (auto) pregunta('¿Tiene secundaria con nuestros productos? *', 'secundaria');
   if (auto) pregunta('Verificá: ¿estamos en la exhibición primaria (góndola)? *', 'primaria_ok');
   if (auto && e.primaria_ok === false) f.append(el('p', 'pdv-alerta', '⚠ No estamos en la góndola primaria: hay que conseguir el lugar.'));
-  // foto de ejecución final
-  const fb = el('div', 'pdv-blq'); fb.append(el('h4', null, 'Foto de ejecución final del punto de venta *'));
-  const lab = el('label', 'btn ghost pdv-mb'), inp = el('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.hidden = true;   // sin capture: cámara o galería
-  inp.addEventListener('change', async () => {
-    if (!inp.files[0]) return;
-    const blob = await pdvComprimir(inp.files[0]); pdv.media.forEach(m => URL.revokeObjectURL(m.url));
-    pdv.media = [{ tipo: 'foto', blob, url: URL.createObjectURL(blob), mime: blob.type || 'image/jpeg' }]; pdvPintarVend();
-  });
-  lab.append(el('span', null, pdv.media.length ? '📷 Cambiar foto' : '📷 Sacar o elegir foto'), inp); fb.append(lab);
-  if (pdv.media.length) { const im = el('img', 'pdv-img'); im.src = pdv.media[0].url; fb.append(im); }
+  // fotos de ejecución final: una o varias
+  const fb = el('div', 'pdv-blq'), hay = pdv.media.length; fb.append(el('h4', null, 'Fotos de ejecución final del punto de venta *'));
+  fb.append(el('small', 'pdv-nota', `Podés cargar más de una (hasta ${PDV_MAX_FOTOS}).`));
+  if (hay < PDV_MAX_FOTOS) {
+    const lab = el('label', 'btn ghost pdv-mb'), inp = el('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.multiple = true; inp.hidden = true;   // sin capture: cámara o galería
+    inp.addEventListener('change', async () => {
+      const elegidas = [...inp.files].filter(a => !a.type || /^image\//.test(a.type)); if (!elegidas.length) return;
+      const lugar = PDV_MAX_FOTOS - pdv.media.length; inp.disabled = true;
+      for (const a of elegidas.slice(0, lugar)) {
+        let blob; try { blob = await pdvComprimir(a); } catch (err) { alert(`No se pudo leer la foto "${a.name}".`); continue; }
+        if (pdv.cliente !== c) return;   // cambió de punto de venta mientras se preparaban
+        pdv.media.push({ tipo: 'foto', blob, url: URL.createObjectURL(blob), mime: blob.type || 'image/jpeg' });
+      }
+      pdvPintarVend();
+      if (elegidas.length > lugar) alert(`Se pueden cargar hasta ${PDV_MAX_FOTOS} fotos: quedaron las primeras.`);
+    });
+    lab.append(el('span', null, hay ? '📷 Agregar otra foto' : '📷 Sacar o elegir fotos'), inp); fb.append(lab);
+  }
+  if (hay) {
+    const gal = el('div', 'pdv-gal');
+    pdv.media.forEach((m, k) => {
+      const w = el('figure', 'pdv-mw'), im = el('img', 'pdv-th'), q = el('button', 'pdv-x', '✕'); im.src = m.url; im.alt = `Foto ${k + 1}`; im.addEventListener('click', () => pdvVerFoto(m.url));
+      q.type = 'button'; q.setAttribute('aria-label', `Quitar foto ${k + 1}`); q.addEventListener('click', () => { URL.revokeObjectURL(m.url); pdv.media.splice(pdv.media.indexOf(m), 1); pdvPintarVend(); });
+      w.append(im, q); gal.append(w);
+    });
+    fb.append(el('small', 'pdv-nota', `${hay} foto${hay === 1 ? '' : 's'} para guardar`), gal);
+  }
   f.append(fb);
   const g = el('button', 'btn', 'Guardar'); g.type = 'button'; g.id = 'pdvGuardar';
   const msg = el('p', 'msg', ''); msg.id = 'pdvMsg'; msg.setAttribute('role', 'status');
@@ -442,19 +460,24 @@ function pdvPintarVend() {
 async function pdvGuardarVend() {
   const e = pdv.estado, c = pdv.cliente, msg = $('#pdvMsg'), btn = $('#pdvGuardar');
   const auto = e.categoria === 'Autoservicio';
-  const falta = !e.categoria ? 'la categoría (esperá un segundo y probá de nuevo)' : e.afiche == null ? 'el afiche en la puerta' : (e.liviano == null || e.pesado == null) ? 'el material POP' : auto && e.secundaria == null ? 'la secundaria' : auto && e.primaria_ok == null ? 'la exhibición primaria' : !pdv.media.length ? 'la foto de ejecución final' : '';
+  const falta = !e.categoria ? 'la categoría (esperá un segundo y probá de nuevo)' : e.afiche == null ? 'el afiche en la puerta' : (e.liviano == null || e.pesado == null) ? 'el material POP' : auto && e.secundaria == null ? 'la secundaria' : auto && e.primaria_ok == null ? 'la exhibición primaria' : !pdv.media.length ? 'al menos una foto de ejecución final' : '';
   if (falta) { msg.className = 'msg err'; msg.textContent = 'Falta completar: ' + falta + '.'; return; }
   btn.disabled = true; msg.className = 'msg'; msg.textContent = 'Guardando…';
   try {
-    const gid = crypto.randomUUID(), path = `${c.n}/${gid}-1.jpg`, m = pdv.media[0];
-    const up = await sb.storage.from('pdv-fotos').upload(path, m.blob, { contentType: m.mime, upsert: false });
-    if (up.error) throw new Error('No se pudo subir la foto: ' + up.error.message);
+    const gid = crypto.randomUUID(), fotos = [...pdv.media], subidas = [];
+    for (const [k, m] of fotos.entries()) {
+      if (fotos.length > 1) msg.textContent = `Subiendo foto ${k + 1} de ${fotos.length}…`;
+      const path = `${c.n}/${gid}-${k + 1}.jpg`, up = await sb.storage.from('pdv-fotos').upload(path, m.blob, { contentType: m.mime, upsert: false });
+      if (up.error) throw new Error(`No se pudo subir la foto ${k + 1}: ${up.error.message}`);
+      subidas.push({ gestion_id: gid, n: c.n, tipo: 'foto', ruta: path, orden: k + 1 });
+    }
+    msg.textContent = 'Guardando…';
     const r = await sb.from('pdv_gestiones').insert({ id: gid, n: c.n, categoria: e.categoria, afiche_puerta: e.afiche, pop_liviano: e.liviano, pop_pesado: e.pesado, pop: !!(e.liviano || e.pesado), secundaria: auto ? e.secundaria : null, primaria_ok: auto ? e.primaria_ok : null });
     if (r.error) throw new Error(r.error.message);
-    const r2 = await sb.from('pdv_media').insert({ gestion_id: gid, n: c.n, tipo: 'foto', ruta: path, orden: 1 });
+    const r2 = await sb.from('pdv_media').insert(subidas);
     if (r2.error) throw new Error(r2.error.message);
     pdv.estado = { categoria: e.categoria, situacion: '', afiche: null, liviano: null, pesado: null, secundaria: null, primaria_ok: null, comentario: '', precios: {}, extra: {} }; pdv.media = [];
-    pdvPintarVend(); $('#pdvMsg').textContent = '✓ Guardado. La foto ya está en el repositorio del mes.';
+    pdvPintarVend(); $('#pdvMsg').textContent = fotos.length > 1 ? `✓ Guardado. Las ${fotos.length} fotos ya están en el repositorio del mes.` : '✓ Guardado. La foto ya está en el repositorio del mes.';
     pdvRepositorio();
   } catch (err) { msg.className = 'msg err'; msg.textContent = /does not exist|schema cache|row-level security/i.test(err.message) ? 'No se pudo guardar (permisos). Avisá al administrador.' : err.message; btn.disabled = false; }
 }

@@ -64,7 +64,6 @@ async function pedCargar() {
   kp.append(...[['Pedidos', nf0.format(filas.length)], ['Clientes', nf0.format(clientes)], ['Kg total', nf0.format(kg.tot)], ['Bees · Vendo', `${bees} · ${filas.length - bees}`]]
     .map(([t, v]) => { const c = el('div', 'kcard'); c.append(el('small', null, t), el('b', null, v)); return c; }));
   if (!filas.length) { lista.append(el('p', 'hint', `No hay pedidos cargados el ${pedTituloDia(ped.fecha)}.`)); return; }
-  const tablaKg = pedTablaKg(filas); kp.after(tablaKg);   // lo primero: kg de cada vendedor, separados por proveedor
   // Alerta arriba de todo: pedidos que pueden estar duplicados (mismo cliente y productos en común)
   const du = await sb.rpc('pedidos_duplicados', { p_fecha: ped.fecha, p_vendedor: esJefe && ped.vend ? Number(ped.vend) : null });
   const dups = (du.data || []).filter(x => esJefe || x.id_vendedor === perfilActual.idVendedor);
@@ -97,7 +96,8 @@ async function pedCargar() {
     }
     lista.append(al);
   }
-  tablaKg.after(pedGraficos(filas));
+  kp.after(pedGraficos(filas));
+  lista.append(pedTablaKg(filas));   // al final del apartado: kg de cada vendedor, con sus pedidos al tocarlo
 }
 function pedIr(f) { ped.fecha = f; pedCargar(); }
 document.querySelectorAll('[data-sub="ped"]').forEach(b => b.addEventListener('click', () => { ped.fecha = pedHoyIso(); ped.vend = ''; const s = $('#pedVend'); if (s) s.value = ''; pedCargar(); }));

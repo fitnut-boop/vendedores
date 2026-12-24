@@ -15,7 +15,7 @@ const MAT_TEMAS = [
   { k: 'ejecucion', ico: '📸', n: 'Ejecución', ayuda: 'Cómo gestionar las ejecuciones y en qué hacer foco. Las fotos nuevas se cargan desde el Gestor de PDV.', texto: true },
   { k: 'stock', ico: '📦', n: 'Stock', ayuda: 'Productos con muchos días de stock que hay que salir a vender y los de pocos días, para cuidar la venta.', archivos: true, texto: true },
   { k: 'altas', ico: '🆕', n: 'Análisis ABM', ayuda: 'Altas, bajas y reactivaciones de clientes por vendedor: quiénes entraron, quiénes dejaron de comprar y quiénes volvieron. El plazo es para el detalle de altas.', meses: true },
-  { k: 'concursos', ico: '🏆', n: 'Concursos', ayuda: 'La información que va a aparecer en la reunión.', archivos: true, texto: true },
+  { k: 'concursos', ico: '🏆', n: 'Fórmula N', ayuda: 'Cómo viene el equipo en el concurso de Nestlé: puntos, premio y los clientes de la ruta donde todavía se puede sumar. Se calcula solo; si querés, agregá un texto o archivos.', archivos: true, texto: true },
   { k: 'segmentos', ico: '🏷️', n: 'Revisión de segmentos', ayuda: 'Cada semana los vendedores revisan el segmento de los clientes de un día de su ruta (en 5 semanas pasan por todos). Lo que haya que cambiar le llega por mail a Administración y a Comercial.' },
   { k: 'nuevos', ico: '✨', n: 'Nuevos productos', ayuda: 'Subí la foto de cada producto nuevo y, si querés, un comentario debajo de cada una.', archivos: true }
 ];
@@ -29,7 +29,7 @@ function matPlan(f) {
     r.temas.push('agenda');
     if (semana === 1) { r.rec = 'mes'; r.cierre = true; } else if (semana === 3) r.temas.push('altas'); else if (semana === 2 || semana === 4) r.temas.push('stock', 'rechazos');
   } else if (dow === 3) r.temas.push('ejecucion', 'ctasctes');
-  else if (dow === 5) { r.rec = 'sem'; r.pendientes.push('concursos'); }
+  else if (dow === 5) { r.rec = 'sem'; r.temas.push('concursos'); }
   if (r.rec) r.temas.push('reconocimientos');
   return r;
 }
@@ -145,6 +145,7 @@ async function matVirtual(m) {
     { k: 'pedidos', ico: '🧾', n: 'Pedidos cargados', t: 'Pedidos cargados', d: conDatos('pedidos') },
     { k: 'entregas', ico: '🚚', n: 'Entregados', t: 'Pedidos entregados y no entregados', d: conDatos('entregas') },
     { k: 'ruta', ico: '🗺️', n: 'Ruta', t: (esJefe ? 'La ruta ' : 'Tu ruta ') + deDia, d: conDatos('ruta') },
+    { k: 'concursos', ico: '🏆', n: 'Fórmula N', t: 'Fórmula N', d: (s, body) => fnMatinal(body, m) },
     { k: 'compromiso', ico: '🎯', n: 'Compromiso', t: (esJefe ? 'Compromiso ' : 'Tu compromiso ') + deDia, d: (s, body) => {
       matCumplimiento(body, m.fecha, { paso: '1', titulo: '¿Cumpliste lo del día anterior?', tituloJefe: '¿Cumplieron lo del día anterior?', ayuda: 'Los pedidos cargados ese día contra lo comprometido.', soloId: soloYo, ids });
       matCumplimiento(body, m.fecha, { paso: '2', hace: 14, titulo: 'La última vez que hiciste esta ruta', tituloJefe: 'La última vez que hicieron esta ruta', ayuda: 'Mismo día de la semana, hace dos semanas.', soloId: soloYo, ids });
@@ -221,7 +222,7 @@ function matAvanceMio(body, av, miId) {
 }
 
 // Vista del calendario de temas del mes (para ver qué toca cada día)
-const MAT_PLAN_NOMBRES = { agenda: 'Agenda de Mati', stock: 'Stock', rechazos: 'Rechazos', altas: 'Análisis ABM', ejecucion: 'Ejecuciones', ctasctes: 'Ctas ctes', concursos: 'Concursos (pendiente)' };
+const MAT_PLAN_NOMBRES = { agenda: 'Agenda de Mati', stock: 'Stock', rechazos: 'Rechazos', altas: 'Análisis ABM', ejecucion: 'Ejecuciones', ctasctes: 'Ctas ctes', concursos: 'Fórmula N' };
 function matCalendarioPlan() {
   const det = el('details', 'card mat-plan'); det.append(el('summary', null, '📅 Calendario de temas del mes'));
   const cuerpo = el('div'); det.append(cuerpo);
@@ -537,10 +538,10 @@ async function matReunion() {
   // Paneles: Mati los ve todos y va liberando uno por uno; los vendedores ven solo los que Mati ya liberó (en la reunión cerrada, todos)
   const todosT = MAT_TEMAS.filter(t => matOb(t, m) || (m.temas.find(x => x.k === t.k) || {}).on);
   const lib = m.estado === 'cerrada' ? 999 : (Number(m.pagina_liberada) || 1);
-  // En el celular no se muestran Stock, Análisis ABM ni Concursos (solo en la compu)
+  // En el celular no se muestran Stock ni Análisis ABM (solo en la compu)
   const movil = window.matchMedia('(max-width: 768px)').matches;
   const activos = todosT.filter(t => esJefe || (!['avance', 'reconocimientos'].includes(t.k) && todosT.indexOf(t) < lib));
-  const soloCompu = t => movil && ['stock', 'altas', 'concursos'].includes(t.k);
+  const soloCompu = t => movil && ['stock', 'altas'].includes(t.k);
 
   const port = el('section', 'mat-portada');
   port.append(el('small', null, m.tipo === 'matinal' ? 'Matinal' : 'Vespertina'), el('h2', null, matFecha(m.fecha)), el('p', null, esJefe ? `${activos.length} paneles · arrancá por el avance y tocá “Siguiente” para mostrarle el próximo panel a los vendedores` : 'Cada panel aparece acá cuando Mati lo abre en la reunión'));
@@ -925,12 +926,13 @@ function matCuerpo(body, t, e, datos, per, miId, av, extra) {
     });
   } else {
     if (t.k === 'stock' && esJefe) matStock(body, extra && extra.stock);
+    if (t.k === 'concursos') fnMatinal(body, mat.actual);
     if (e.txt) body.append(el('p', 'mat-txt', e.txt));
     const fs = mat.archivos.filter(a => a.tema === t.k);
     if (t.k === 'ejecucion') matEjecucion(body, fs);
     else if (t.k === 'nuevos') matNuevos(body, fs);
     else if (fs.length) body.append(matArchivosLinks(fs));
-    if (!e.txt && !fs.length && t.k !== 'ejecucion' && !(t.k === 'stock' && esJefe)) body.append(el('p', 'hint', 'Mati no cargó nada para este tema.'));
+    if (!e.txt && !fs.length && t.k !== 'ejecucion' && t.k !== 'concursos' && !(t.k === 'stock' && esJefe)) body.append(el('p', 'hint', 'Mati no cargó nada para este tema.'));
   }
 }
 

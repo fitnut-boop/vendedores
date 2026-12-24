@@ -276,6 +276,25 @@ export function agruparArticulos(lineas: any[]) {
   return [...por.entries()].sort((x, y) => x[0].localeCompare(y[0])).map(([, f]) => ({ ...f, bultos: Math.round(f.bultos * 1000) / 1000 }));
 }
 
+// Neto por día, vendedor, cliente y artículo para la Fórmula N. subtotalNeto ya viene con signo: las notas de crédito restan solas. Los combos no entran (entran sus componentes).
+export function agruparFormulaN(lineas: any[]) {
+  const DOC = new Set(['FACTURA', 'NOTA DE CREDITO', 'FALTANTE DE LIQUIDACION', 'SOBRANTE DE LIQUIDACION']);
+  const si = (v: any) => v === true || txt(v).toUpperCase() === 'SI';
+  const por = new Map<string, any>(), arts = new Map<number, any>();
+  for (const l of lineas) {
+    if (si(l.anulado) || si(l.esCombo) || !DOC.has(txt(l.dsDocumento).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase())) continue;
+    const fecha = txt(l.fechaComprobate).slice(0, 10), v = num(l.idVendedor), c = num(l.idCliente), a = num(l.idArticulo);
+    if (!fecha || v == null || c == null || a == null) continue;
+    const k = fecha + '|' + v + '|' + c + '|' + a, f = por.get(k) ?? { fecha, id_vendedor: v, id_cliente: c, id_articulo: a, neto: 0 };
+    f.neto += num(l.subtotalNeto) ?? 0; por.set(k, f);
+    arts.set(a, { id_articulo: a, descripcion: txt(l.dsArticuloEstadistico), proveedor: txt(l.proveedor) });
+  }
+  return {
+    filas: [...por.entries()].sort((x, y) => (x[0] < y[0] ? -1 : 1)).map(([, f]) => ({ ...f, neto: Math.round(f.neto * 1000) / 1000 })),
+    articulos: [...arts.values()].sort((x, y) => x.id_articulo - y.id_articulo),
+  };
+}
+
 // Kilos por bulto y proveedor de cada artículo, deducidos de las líneas facturadas (unimedtotal = kg de la línea).
 // Sirven para estimar los kilos de los pedidos pendientes, que casi nunca traen el peso.
 export function pesosArticulos(lineas: any[]) {
@@ -412,8 +431,15 @@ async function syncVentas(chess: Chess, db: any, anterior: boolean) {
   const estadoPeso = await guardarSiCambio(db, 'articulos_peso_' + desde.slice(0, 7), pa, 'guardar_articulos_peso', { filas: pa });
   const pr = primerasCuit(crudas);
   const estadoPrim = await guardarSiCambio(db, 'primeras_' + desde.slice(0, 7), [pr], 'guardar_primeras', { p_cuits: pr.cuits, p_clientes: pr.clientes });
+  // Fórmula N: si algo falla acá no corta la sincronización de ventas
+  let formulaN = '';
+  try {
+    const fn = agruparFormulaN(crudas);
+    formulaN = await guardarSiCambio(db, 'formula_n_' + desde.slice(0, 7), [fn], 'guardar_fn', { p_desde: desde, p_hasta: hasta, p_filas: fn.filas, p_articulos: fn.articulos });
+    const { error } = await db.rpc('fn_padron', { p_periodo: desde }); if (error) throw new Error('fn_padron: ' + error.message);
+  } catch (e) { formulaN = 'error: ' + (e instanceof Error ? e.message : String(e)); }
   const proveedores = [...new Set(filas.map((f: any) => f.proveedor))];
-  return { desde, hasta, lineas: crudas.length, filas: filas.length, articulosConPeso: pesos.size, lineasSinPeso: filas.sinPeso, sinPesoTop: filas.top, proveedores, estado, articulos: art.length, estadoArt, pesos: pa.length, estadoPeso, cuits: pr.cuits.length, estadoPrim };
+  return { desde, hasta, lineas: crudas.length, filas: filas.length, articulosConPeso: pesos.size, lineasSinPeso: filas.sinPeso, sinPesoTop: filas.top, proveedores, estado, articulos: art.length, estadoArt, pesos: pa.length, estadoPeso, cuits: pr.cuits.length, estadoPrim, formulaN };
 }
 
 // Kilos por artículo de uno o más meses seguidos hacia atrás desde "mes" (AAAA-MM). La categoría se resuelve en la base (articulos_cat + segmentos manuales),

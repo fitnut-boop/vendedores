@@ -358,8 +358,9 @@ for (const [id, set, render] of [['#segPendKg', v => { pendKg = v; }, () => rend
 document.querySelectorAll('.subtabs button[data-v]').forEach(b => b.addEventListener('click', () => {
   vistaRes = b.dataset.v;
   document.querySelectorAll('.subtabs button[data-v]').forEach(x => x.classList.toggle('on', x === b));
-  $('#vistaRes').hidden = vistaRes !== 'res'; $('#vistaBees').hidden = vistaRes !== 'bees'; $('#vistaCat').hidden = vistaRes !== 'cat';
+  $('#vistaRes').hidden = vistaRes !== 'res'; $('#vistaBees').hidden = vistaRes !== 'bees'; $('#vistaCat').hidden = vistaRes !== 'cat'; $('#vistaFn').hidden = vistaRes !== 'fn';
   if (vistaRes === 'bees') renderBees();
+  if (vistaRes === 'fn') renderFormulaN();
   if (vistaRes === 'cat') { $('#catMes').textContent = `${NOMBRE_MES(mesRes)} ${mesRes.getFullYear()}`; cargarCategorias(); }
 }));
 document.addEventListener('tabcambio', e => { if (e.detail === 'res') cargarResumen(); });

@@ -2027,3 +2027,13 @@ body.tem #tab-res .bfina i{background:linear-gradient(90deg,var(--tr1),var(--tr2
 .mat-vcom{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;background:#f1f5fd;border-radius:12px;padding:8px 12px;margin-bottom:6px}
 .mat-vcom p{margin:2px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}.mat-vcom small{color:#5b6784;font-weight:600}.mat-vcom button{flex:none}
 .pdv-card-mas{grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:4px;padding:4px}.pdv-card-mas .pdv-th{height:64px;border-radius:6px;cursor:zoom-in}
+/* Resumen: casillas para comparar contra el mes y el año anterior */
+.cmp-op{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0 12px;font-size:14px}
+.cmp-op span{color:var(--muted);font-weight:600}
+.cmp-op label{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:var(--card);cursor:pointer;font-weight:600}
+.cmp-op label:has(input:checked){border-color:var(--navy);background:var(--hl)}
+.cmp-op input{width:18px;height:18px;min-height:0;margin:0;padding:0;flex:none;accent-color:var(--navy)}
+.tb-w>.k-cmp{margin:0;padding:0 0 6px 86px;border-top:0;font-size:12.5px;gap:4px 8px}
+@media(min-width:760px){.tb-w>.k-cmp{padding-left:106px}}
+@media(max-width:759px){.tb-w>.k-cmp{padding-left:0}.cmp-op span{flex-basis:100%}.cmp-op label{flex:1 1 0;justify-content:center;padding:0 8px;white-space:nowrap}}
+.cmp-op label[hidden]{display:none}.kcard .k-cmp{position:relative;z-index:1}

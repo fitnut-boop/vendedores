@@ -12,7 +12,9 @@ const estadoDe = p => (p == null ? 'nd' : p >= 100 ? 'ok' : p >= 85 ? 'med' : 'b
 const NOMBRE_MES = m => MESES[m.getMonth()].charAt(0).toUpperCase() + MESES[m.getMonth()].slice(1);
 
 let mesRes = primerDia(new Date());
-let cmpMes = true;            // siempre se compara contra el mes anterior (hasta el mismo día)
+// Comparaciones opcionales (casillas del Resumen, apagadas de entrada): contra el mes y el año anterior, hasta el mismo día. Se recuerda en el dispositivo.
+const cmpRes = { mes: false, anio: false };
+try { const g = JSON.parse(localStorage.getItem('resComparar') || '{}'); cmpRes.mes = g.mes === true; cmpRes.anio = g.anio === true; } catch (e) {}
 let pendKg = false, pendCcc = false, pendTot = false;   // pendTot: sumar lo pendiente a las tarjetas generales   // solo jefes: en cada gráfico (kg / clientes con compra), ver solo lo facturado o sumar lo pendiente de facturar
 let kgSel = 'total';          // 'total' | 'nestle' | 'otros'
 let vistaRes = 'res';         // 'res' | 'bees'
@@ -164,31 +166,35 @@ async function cargarResumen() {
     if (!rp.error) pend = new Map((rp.data || []).map(x => [x.id_vendedor, x]));
   }
   if (!pend) pendKg = pendCcc = pendTot = false;
-  // Comparativo opcional contra el mes anterior, hasta el mismo día del mes (o el mes completo si el mes elegido ya cerró)
-  let prev = null;
-  if (cmpMes) {
-    const pi = new Date(mesRes.getFullYear(), mesRes.getMonth() - 1, 1), ult = new Date(pi.getFullYear(), pi.getMonth() + 1, 0);
-    const dia = info.estado === 'en curso' ? Math.min(new Date().getDate(), ult.getDate()) : ult.getDate();
-    const ph = new Date(pi.getFullYear(), pi.getMonth(), dia);
-    const rc = await sb.rpc('tablero_publico', { desde: iso(pi), hasta: iso(ph) });
-    if (!rc.error) {
-      const n = v => Number(v) || 0, tot = { kg: 0, nes: 0, otr: 0, ccc: 0, altas: 0 }, porId = new Map();
-      for (const f of rc.data || []) { tot.kg += n(f.kg_total); tot.nes += n(f.kg_nestle); tot.otr += n(f.kg_otros); tot.ccc += n(f.clientes_con_compra); tot.altas += n(f.altas); porId.set(f.id_vendedor, f); }
-      prev = { tot, porId, mes: NOMBRE_MES(pi), dia, completo: info.estado !== 'en curso' };
-    }
-  }
-  resDatos = { filas, info, pend, prev, objDe: ov?.data && ov.data !== iso(info.ini) ? ov.data : null };
+  let cmps, tildes;
+  do { tildes = JSON.stringify(cmpRes); cmps = await traerComparaciones(info); } while (tildes !== JSON.stringify(cmpRes));   // por si tildó algo mientras cargaba
+  if (iso(info.ini) !== iso(mesRes)) return;   // cambió de mes mientras cargaba
+  resDatos = { filas, info, pend, cmps, objDe: ov?.data && ov.data !== iso(info.ini) ? ov.data : null };
   syncModo();
   renderResumen();
 }
 
-// Línea de comparación de una tarjeta: "Oct al día 6: 4.980 kg  ▲ +10%"
-function lineaCmp(actual, anterior, fmt) {
-  const d = el('div', 'k-cmp'), p = resDatos.prev;
-  const cambio = anterior > 0 ? (actual - anterior) / anterior * 100 : null;
-  d.append(el('span', null, `${p.mes}${p.completo ? '' : ' al día ' + p.dia}: ${fmt(anterior)}`));
-  if (cambio != null) d.append(el('b', cambio >= 0 ? 'sube' : 'baja', `${cambio >= 0 ? '▲ +' : '▼ '}${nf0.format(cambio)}%`));
-  return d;
+// Trae lo tildado en "Comparar con". Mes en curso: hasta el mismo día del mes; mes cerrado: el mes completo.
+async function traerComparaciones(info) {
+  const n = v => Number(v) || 0, base = info.ini;
+  const una = async meses => {
+    const pi = new Date(base.getFullYear(), base.getMonth() - meses, 1), ult = new Date(pi.getFullYear(), pi.getMonth() + 1, 0).getDate();
+    const completo = info.estado !== 'en curso', dia = completo ? ult : Math.min(new Date().getDate(), ult);
+    const c = { et: `${NOMBRE_MES(pi).slice(0, 3)} ${pi.getFullYear()}${completo ? '' : ' al día ' + dia}`, tot: { kg: 0, nes: 0, otr: 0, ccc: 0, altas: 0 }, porId: new Map(), hay: false };
+    const r = sb ? await sb.rpc('tablero_comparar', { desde: iso(pi), hasta: iso(new Date(pi.getFullYear(), pi.getMonth(), dia)) }) : { error: true };
+    for (const f of r.error ? [] : r.data || []) { c.hay = true; c.tot.kg += n(f.kg_total); c.tot.nes += n(f.kg_nestle); c.tot.otr += n(f.kg_otros); c.tot.ccc += n(f.clientes_con_compra); c.tot.altas += n(f.altas); c.porId.set(f.id_vendedor, f); }
+    return c;
+  };
+  return Promise.all([...(cmpRes.mes ? [una(1)] : []), ...(cmpRes.anio ? [una(12)] : [])]);
+}
+// Una línea por comparación tildada: "Nov 2026 al día 24: 4.980 kg  ▲ +10%"
+function lineasCmp(actual, valorDe, fmt) {
+  return resDatos.cmps.map(c => {
+    const d = el('div', 'k-cmp'), ant = c.hay ? valorDe(c) : null, cambio = ant > 0 ? (actual - ant) / ant * 100 : null;
+    d.append(el('span', null, `${c.et}: ${!c.hay ? 'sin datos' : ant == null ? 'sin ventas' : fmt(ant)}`));
+    if (cambio != null) d.append(el('b', cambio >= 0 ? 'sube' : 'baja', `${cambio >= 0 ? '▲ +' : '▼ '}${nf0.format(cambio)}%`));
+    return d;
+  });
 }
 
 // Marca el botón activo y explica qué se está viendo
@@ -261,14 +267,14 @@ function renderResumen() {
   }
 
   // Tarjetas
-  const P = resDatos.prev, cm = (act, ant, fmt) => (P ? [lineaCmp(act, ant, fmt)] : []);
-  const lin = (obj, act, ant) => [obj > 0 ? `Objetivo ${kgTxt(obj)}` : 'Sin objetivo cargado', ...cm(act, P?.tot[ant], kgTxt)];
+  const cm = (act, k, fmt) => lineasCmp(act, c => c.tot[k], fmt);
+  const lin = (obj, act, ant) => [obj > 0 ? `Objetivo ${kgTxt(obj)}` : 'Sin objetivo cargado', ...cm(act, ant, kgTxt)];
   const K = $('#kCards'); K.replaceChildren(
     tarjeta('Total kg', kgTxt(tot.kg), T.pct, lin(tot.objKg, tot.kg, 'kg'), '', T.est),
     tarjeta('Nestlé · kg', kgTxt(tot.nes), N.pct, lin(tot.objNes, tot.nes, 'nes'), '', N.est),
     tarjeta('Purina + Hileret · kg', kgTxt(tot.otr), O.pct, lin(tot.objOtr, tot.otr, 'otr'), '', O.est),
-    tarjeta('Clientes con compra', nf0.format(tot.ccc), cccPct, [tot.objCcc > 0 ? `Objetivo ${nf0.format(tot.objCcc)} clientes` : 'Sin objetivo', ...cm(tot.ccc, P?.tot.ccc, nf0.format)], '', cccEst),
-    tarjeta('Altas', nf0.format(tot.altas), null, ['Clientes nuevos: alta en el mes y con compra', ...cm(tot.altas, P?.tot.altas, nf0.format)], 'sin-medidor')
+    tarjeta('Clientes con compra', nf0.format(tot.ccc), cccPct, [tot.objCcc > 0 ? `Objetivo ${nf0.format(tot.objCcc)} clientes` : 'Sin objetivo', ...cm(tot.ccc, 'ccc', nf0.format)], '', cccEst),
+    tarjeta('Altas', nf0.format(tot.altas), null, ['Clientes nuevos: alta en el mes y con compra', ...cm(tot.altas, 'altas', nf0.format)], 'sin-medidor')
   );
   est.textContent = (conPend ? 'Simulación: las tarjetas suman lo facturado más los pedidos pendientes de facturar; lo oficial es lo facturado. ' : '') + (info.estado === 'en curso' ? `Mes en curso: ${info.trab} de ${info.habiles} días hábiles trabajados. Los números son lo vendido hasta hoy; el estado indica si van en ritmo de llegar al objetivo. ` : '') +
     (resDatos.objDe ? `Los objetivos de ${NOMBRE_MES(mesRes)} todavía no están cargados: se usan los de ${NOMBRE_MES(new Date(resDatos.objDe + 'T12:00:00'))} hasta que aparezcan. ` : '') +
@@ -295,10 +301,9 @@ function renderBarrasKg() {
   const maxA = Math.max(1, ...items.map(i => i.a));
   cont.replaceChildren();
   for (const i of items) {
-    const pv = resDatos.prev?.porId.get(i.f.id_vendedor), pa = pv ? Number(kgSel === 'total' ? pv.kg_total : kgSel === 'nestle' ? pv.kg_nestle : pv.kg_otros) : null;
-    const vsPrev = pa != null ? ` · ${resDatos.prev.mes}${resDatos.prev.completo ? '' : ' al día ' + resDatos.prev.dia}: ${kgTxt(pa)}${pa > 0 ? ` (${i.a >= pa ? '+' : ''}${nf0.format((i.a - pa) / pa * 100)}%)` : ''}` : '';
-    const detalle = `${pm ? 'Facturado + pendiente' : 'Real'} ${kgTxt(i.a)} · ${i.o > 0 ? `Objetivo ${kgTxt(i.o)} (${nf0.format(i.pct)}% logrado)` : 'sin objetivo cargado'}${vsPrev}`;
-    cont.append(filaBarra(i.f.nombre, i.pct, valorFila(i.est, kgTxt(i.a)), detalle, i.a / maxA * 100, i.est || undefined));
+    const detalle = `${pm ? 'Facturado + pendiente' : 'Real'} ${kgTxt(i.a)} · ${i.o > 0 ? `Objetivo ${kgTxt(i.o)} (${nf0.format(i.pct)}% logrado)` : 'sin objetivo cargado'}`;
+    const fb = filaBarra(i.f.nombre, i.pct, valorFila(i.est, kgTxt(i.a)), detalle, i.a / maxA * 100, i.est || undefined);
+    fb.append(...lineasCmp(i.a, c => { const v = c.porId.get(i.f.id_vendedor); return v ? Number(v[campo]) || 0 : null; }, kgTxt)); cont.append(fb);
   }
   if (!items.length) cont.append(el('p', 'hint', 'Sin datos para este mes.'));
 }
@@ -312,8 +317,9 @@ function renderBarrasCcc() {
   cont.replaceChildren();
   for (const i of items) {
     const p = proyectar(i.real, resDatos.info), est = i.pct == null || p == null ? null : estadoDe(p / i.o * 100);
-    cont.append(filaBarra(i.f.nombre, i.pct, valorFila(est, `${nf0.format(i.real)} clientes`),
-      `${nf0.format(i.real)} clientes con compra${pc ? ' (facturado + pendiente)' : ''} de ${nf0.format(i.o)} de objetivo (${nf0.format(i.f.pct_cobertura)}% de su padrón activo de ${nf0.format(i.f.cartera)})`, 0, est || undefined));
+    const fb = filaBarra(i.f.nombre, i.pct, valorFila(est, `${nf0.format(i.real)} clientes`),
+      `${nf0.format(i.real)} clientes con compra${pc ? ' (facturado + pendiente)' : ''} de ${nf0.format(i.o)} de objetivo (${nf0.format(i.f.pct_cobertura)}% de su padrón activo de ${nf0.format(i.f.cartera)})`, 0, est || undefined);
+    fb.append(...lineasCmp(i.real, c => { const v = c.porId.get(i.f.id_vendedor); return v ? Number(v.clientes_con_compra) || 0 : null; }, n => `${nf0.format(n)} clientes`)); cont.append(fb);
   }
   if (!items.length) cont.append(el('p', 'hint', 'Sin datos para este mes.'));
   // nota con la regla del objetivo
@@ -333,6 +339,15 @@ async function renderBees() {
 }
 
 /* ---------- Eventos ---------- */
+for (const [id, k] of [['#cmpMes', 'mes'], ['#cmpAnio', 'anio']]) {
+  const ch = $(id); ch.checked = cmpRes[k];
+  ch.addEventListener('change', async () => {
+    cmpRes[k] = ch.checked; try { localStorage.setItem('resComparar', JSON.stringify(cmpRes)); } catch (e) {}
+    const d = resDatos; if (!d) return;
+    const t = JSON.stringify(cmpRes), c = await traerComparaciones(d.info); if (resDatos !== d || t !== JSON.stringify(cmpRes)) return;
+    d.cmps = c; renderResumen();
+  });
+}
 document.querySelectorAll('.seg button[data-k]').forEach(b => b.addEventListener('click', () => {
   kgSel = b.dataset.k;
   document.querySelectorAll('.seg button[data-k]').forEach(x => x.classList.toggle('on', x === b));
